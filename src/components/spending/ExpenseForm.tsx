@@ -6,7 +6,8 @@ import { toDayString } from '../../utils/formatters';
 import { Input, Button } from '../common';
 
 interface ExpenseFormProps {
-  onSuccess?: () => void;
+  /** Called with the new expense's YYYY-MM-DD date */
+  onSuccess?: (date: string) => void;
 }
 
 const ExpenseForm = ({ onSuccess }: ExpenseFormProps) => {
@@ -34,7 +35,7 @@ const ExpenseForm = ({ onSuccess }: ExpenseFormProps) => {
     setCategory('other');
     setDate(toDayString(new Date()));
 
-    onSuccess?.();
+    onSuccess?.(date);
   }, [amount, category, description, date, dispatch, onSuccess]);
 
   const categories = Object.entries(CATEGORY_CONFIG) as [ExpenseCategory, typeof CATEGORY_CONFIG[ExpenseCategory]][];

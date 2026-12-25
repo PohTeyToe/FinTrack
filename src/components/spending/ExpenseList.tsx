@@ -6,12 +6,15 @@ import { CATEGORY_CONFIG, Expense } from '../../types';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 
 interface ExpenseListProps {
+  /** Expenses to show; every stored expense when omitted */
+  expenses?: Expense[];
   limit?: number;
   showDelete?: boolean;
 }
 
-const ExpenseList = ({ limit, showDelete = true }: ExpenseListProps) => {
-  const expenses = useSelector((state: RootState) => state.expenses.expenses);
+const ExpenseList = ({ expenses: selectedExpenses, limit, showDelete = true }: ExpenseListProps) => {
+  const allExpenses = useSelector((state: RootState) => state.expenses.expenses);
+  const expenses = selectedExpenses ?? allExpenses;
   const dispatch = useDispatch();
 
   const displayedExpenses = useMemo(() => {
@@ -47,7 +50,9 @@ const ExpenseList = ({ limit, showDelete = true }: ExpenseListProps) => {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
           </svg>
         </div>
-        <p className="text-gray-400">No expenses recorded yet</p>
+        <p className="text-gray-400">
+          {allExpenses.length === 0 ? 'No expenses recorded yet' : 'No expenses in the selected month'}
+        </p>
       </div>
     );
   }

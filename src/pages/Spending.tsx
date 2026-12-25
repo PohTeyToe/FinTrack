@@ -18,6 +18,7 @@ const Spending = () => {
 
   // Filter expenses by selected month
   const filteredExpenses = useMemo(() => {
+    if (selectedMonth === 'all') return expenses;
     const [year, month] = selectedMonth.split('-').map(Number);
     return expenses.filter((expense: Expense) => {
       const expenseDate = parseDay(expense.date);
@@ -65,6 +66,15 @@ const Spending = () => {
     return options;
   }, []);
 
+  // Show the month a new expense went into, so it doesn't seem to disappear
+  const handleExpenseAdded = (date: string) => {
+    const month = date.slice(0, 7);
+    if (selectedMonth !== 'all') {
+      setSelectedMonth(monthOptions.some(option => option.value === month) ? month : 'all');
+    }
+    setIsAddExpenseOpen(false);
+  };
+
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Page Header */}
@@ -85,6 +95,7 @@ const Spending = () => {
                 {option.label}
               </option>
             ))}
+            <option value="all">All months</option>
           </select>
           <Button onClick={() => setIsAddExpenseOpen(true)}>
             <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -112,7 +123,9 @@ const Spending = () => {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                   </svg>
                 </div>
-                <p className="text-gray-400 text-center">No expenses this month</p>
+                <p className="text-gray-400 text-center">
+                  {selectedMonth === 'all' ? 'No expenses recorded yet' : 'No expenses this month'}
+                </p>
                 <button
                   onClick={() => setIsAddExpenseOpen(true)}
                   className="mt-2 text-accent hover:text-accent-light text-sm transition-colors"
@@ -134,13 +147,13 @@ const Spending = () => {
         <div className="lg:col-span-2">
           <Card variant="default" padding="md">
             <CardHeader>
-              <CardTitle>All Expenses</CardTitle>
+              <CardTitle>Expenses</CardTitle>
               <span className="text-sm text-gray-400">
                 {filteredExpenses.length} transactions
               </span>
             </CardHeader>
             <div className="max-h-[600px] overflow-y-auto pr-2 -mr-2">
-              <ExpenseList />
+              <ExpenseList expenses={filteredExpenses} />
             </div>
           </Card>
         </div>
@@ -153,7 +166,7 @@ const Spending = () => {
         title="Add New Expense"
         size="md"
       >
-        <ExpenseForm onSuccess={() => setIsAddExpenseOpen(false)} />
+        <ExpenseForm onSuccess={handleExpenseAdded} />
       </Modal>
     </div>
   );
