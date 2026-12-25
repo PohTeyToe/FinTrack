@@ -1,4 +1,5 @@
-import { BrowserRouter as Router, Routes, Route, NavLink } from 'react-router-dom';
+import { useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route, NavLink, useLocation, useNavigationType } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { store } from './store/store';
 import Dashboard from './pages/Dashboard';
@@ -97,16 +98,26 @@ const Navigation = () => {
 };
 
 // Layout component
-const Layout = ({ children }: { children: React.ReactNode }) => (
-  <div className="min-h-screen bg-dark-900">
-    <Navigation />
-    <main className="pt-24 md:pt-20 pb-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto">
-        {children}
-      </div>
-    </main>
-  </div>
-);
+const Layout = ({ children }: { children: React.ReactNode }) => {
+  const { pathname } = useLocation();
+  const navigationType = useNavigationType();
+
+  // Start a newly opened page at the top; Back and Forward are left to the browser
+  useEffect(() => {
+    if (navigationType === 'PUSH') window.scrollTo(0, 0);
+  }, [pathname, navigationType]);
+
+  return (
+    <div className="min-h-screen bg-dark-900">
+      <Navigation />
+      <main className="pt-24 md:pt-20 pb-8 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto">
+          {children}
+        </div>
+      </main>
+    </div>
+  );
+};
 
 function App() {
   return (

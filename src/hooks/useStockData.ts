@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { StockQuote, StockSearchResult } from '../types';
 import { fetchStockQuote, searchStocks } from '../utils/api';
 
@@ -16,24 +16,26 @@ export function useStockData(symbol: string | null): UseStockDataReturn {
   const [quote, setQuote] = useState<StockQuote | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const latestRequest = useRef(0);
 
   const fetchData = useCallback(async () => {
-    if (!symbol) {
-      setQuote(null);
-      return;
-    }
+    // Replies to anything but the latest request are ignored
+    const request = ++latestRequest.current;
 
-    setIsLoading(true);
+    setQuote(null);
     setError(null);
+    setIsLoading(Boolean(symbol));
+    if (!symbol) return;
 
     try {
       const data = await fetchStockQuote(symbol);
-      setQuote(data);
+      if (request === latestRequest.current) setQuote(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch stock data');
-      setQuote(null);
+      if (request === latestRequest.current) {
+        setError(err instanceof Error ? err.message : 'Failed to fetch stock data');
+      }
     } finally {
-      setIsLoading(false);
+      if (request === latestRequest.current) setIsLoading(false);
     }
   }, [symbol]);
 

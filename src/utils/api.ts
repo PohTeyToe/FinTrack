@@ -54,7 +54,7 @@ export const fetchStockQuote = async (symbol: string): Promise<StockQuote> => {
     };
   } catch (error) {
     console.error('Error fetching stock quote:', error);
-    throw new Error(`Market data unavailable for ${symbol}. The backend may be unreachable.`);
+    throw new Error(`Market data unavailable for ${symbol}. The backend may be unreachable or need a sign-in.`);
   }
 };
 

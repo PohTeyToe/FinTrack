@@ -18,7 +18,7 @@ const AddStockModal = ({ isOpen, onClose }: AddStockModalProps) => {
   const [selectedStock, setSelectedStock] = useState<StockSearchResult | null>(null);
   const [shares, setShares] = useState('');
   const [avgCost, setAvgCost] = useState('');
-  const { quote, isLoading: isLoadingQuote } = useStockData(selectedStock?.symbol ?? null);
+  const { quote, isLoading: isLoadingQuote, error: quoteError } = useStockData(selectedStock?.symbol ?? null);
 
   // Debounced search
   useEffect(() => {
@@ -148,6 +148,10 @@ const AddStockModal = ({ isOpen, onClose }: AddStockModalProps) => {
                   {quote.changePercent >= 0 ? '+' : ''}{quote.changePercent.toFixed(2)}%
                 </span>
               </div>
+            )}
+
+            {quoteError && (
+              <p className="mt-3 text-sm text-loss">{quoteError}</p>
             )}
           </div>
         )}

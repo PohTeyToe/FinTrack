@@ -18,7 +18,7 @@ const AddToWatchlistModal = ({ isOpen, onClose }: AddToWatchlistModalProps) => {
   const { results, isSearching, search, clearResults } = useStockSearch();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStock, setSelectedStock] = useState<StockSearchResult | null>(null);
-  const { quote, isLoading: isLoadingQuote } = useStockData(selectedStock?.symbol ?? null);
+  const { quote, isLoading: isLoadingQuote, error: quoteError } = useStockData(selectedStock?.symbol ?? null);
 
   // Debounced search
   useEffect(() => {
@@ -156,6 +156,10 @@ const AddToWatchlistModal = ({ isOpen, onClose }: AddToWatchlistModalProps) => {
                   {quote.changePercent >= 0 ? '+' : ''}{quote.changePercent.toFixed(2)}%
                 </span>
               </div>
+            )}
+
+            {quoteError && (
+              <p className="mt-3 text-sm text-loss">{quoteError}</p>
             )}
 
             {isAlreadyInWatchlist && (

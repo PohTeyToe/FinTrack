@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useSelector } from 'react-redux';
+import { Link } from 'react-router-dom';
 import { RootState } from '../store/store';
 import { TimeRange, SpendingByCategory, ExpenseCategory, CATEGORY_CONFIG, Expense } from '../types';
 import { usePortfolioHistory } from '../hooks/usePortfolio';
@@ -113,12 +114,12 @@ const Dashboard = () => {
           <Card variant="default" padding="md">
             <CardHeader>
               <CardTitle>Watchlist</CardTitle>
-              <a
-                href="/watchlist"
+              <Link
+                to="/watchlist"
                 className="text-sm text-accent hover:text-accent-light transition-colors"
               >
                 View all →
-              </a>
+              </Link>
             </CardHeader>
             <WatchlistCard compact />
           </Card>
@@ -127,12 +128,12 @@ const Dashboard = () => {
           <Card variant="default" padding="md">
             <CardHeader>
               <CardTitle>Spending Summary</CardTitle>
-              <a
-                href="/spending"
+              <Link
+                to="/spending"
                 className="text-sm text-accent hover:text-accent-light transition-colors"
               >
                 View all →
-              </a>
+              </Link>
             </CardHeader>
             <SpendingSummary />
           </Card>
