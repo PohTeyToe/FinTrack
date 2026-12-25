@@ -1,5 +1,5 @@
 // Redux store with localStorage persistence
-import { configureStore, combineReducers } from '@reduxjs/toolkit';
+import { configureStore, combineReducers, createAction } from '@reduxjs/toolkit';
 import portfolioReducer from './portfolioSlice';
 import watchlistReducer from './watchlistSlice';
 import expensesReducer from './expensesSlice';
@@ -53,19 +53,42 @@ const saveState = (state: RootState) => {
   }
 };
 
+// Replaces everything in one step, so a half-updated state is never saved or shown
+const replaceState = createAction<RootState>('store/replaceState');
+
+const reducer: typeof rootReducer = (state, action) =>
+  replaceState.match(action) ? action.payload : rootReducer(state, action);
+
 export const store = configureStore({
-  reducer: rootReducer,
+  reducer,
   preloadedState: loadState(),
 });
 
-// Subscribe to store changes and save to localStorage
-let saveTimeout: ReturnType<typeof setTimeout>;
+// Save every change straight away, except one that another tab has just saved
+let received: RootState | undefined;
 store.subscribe(() => {
-  // Debounce saves to avoid excessive localStorage writes
-  clearTimeout(saveTimeout);
-  saveTimeout = setTimeout(() => {
-    saveState(store.getState());
-  }, 1000);
+  const state = store.getState();
+  if (state !== received) saveState(state);
+});
+
+// Take over what another tab saved, or this tab's next save would undo it.
+// Loading flags and errors are not saved, so each tab keeps its own.
+window.addEventListener('storage', (event) => {
+  if (event.key !== 'fintrack-state') return;
+  const saved = loadState();
+  if (!saved) return;
+
+  const { portfolio, watchlist, expenses } = store.getState();
+  received = {
+    portfolio: {
+      ...portfolio,
+      holdings: saved.portfolio.holdings,
+      historicalData: saved.portfolio.historicalData,
+    },
+    watchlist: { ...watchlist, items: saved.watchlist.items },
+    expenses: { ...expenses, expenses: saved.expenses.expenses },
+  };
+  store.dispatch(replaceState(received));
 });
 
 export type AppDispatch = typeof store.dispatch;
