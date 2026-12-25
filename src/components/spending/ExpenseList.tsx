@@ -71,24 +71,24 @@ const ExpenseList = ({ expenses: selectedExpenses, limit, showDelete = true }: E
               return (
                 <div
                   key={expense.id}
-                  className="flex items-center justify-between p-3 bg-dark-700/50 rounded-xl hover:bg-dark-700 transition-colors animate-fade-in"
+                  className="flex items-center justify-between gap-3 p-3 bg-dark-700/50 rounded-xl hover:bg-dark-700 transition-colors animate-fade-in"
                   style={{ animationDelay: `${index * 30}ms` }}
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
                     <div
-                      className="w-10 h-10 rounded-lg flex items-center justify-center text-lg"
+                      className="w-10 h-10 shrink-0 rounded-lg flex items-center justify-center text-lg"
                       style={{ backgroundColor: `${config.color}20` }}
                     >
                       {config.icon}
                     </div>
-                    <div>
-                      <p className="text-sm font-medium text-white">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-white [overflow-wrap:anywhere]">
                         {expense.description}
                       </p>
                       <p className="text-xs text-gray-500">{config.label}</p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3 shrink-0">
                     <span className="text-sm font-semibold text-white">
                       -{formatCurrency(expense.amount)}
                     </span>

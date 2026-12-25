@@ -40,7 +40,7 @@ export const NoticeProvider = ({ children }: { children: ReactNode }) => {
       <div role="status" className="fixed inset-x-4 bottom-4 z-50 flex justify-center pointer-events-none">
         {notice && (
           <div className="pointer-events-auto flex items-center gap-4 px-4 py-3 bg-dark-600 border border-dark-400 rounded-xl shadow-xl shadow-black/40 text-sm text-white animate-slide-up">
-            <span>{notice.text}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">{notice.text}</span>
             <button
               onClick={() => store.dispatch(replaceState(notice.before))}
               className="font-semibold text-accent-light hover:text-white transition-colors"

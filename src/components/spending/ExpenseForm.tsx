@@ -10,6 +10,8 @@ interface ExpenseFormProps {
   onSuccess?: (date: string) => void;
 }
 
+const MAX_AMOUNT = 100_000;
+
 const ExpenseForm = ({ onSuccess }: ExpenseFormProps) => {
   const dispatch = useDispatch();
   const announce = useNotice();
@@ -18,10 +20,13 @@ const ExpenseForm = ({ onSuccess }: ExpenseFormProps) => {
   const [description, setDescription] = useState('');
   const [date, setDate] = useState(toDayString(new Date()));
 
+  const isTooHigh = parseFloat(amount) > MAX_AMOUNT;
+  const isValid = parseFloat(amount) > 0 && !isTooHigh;
+
   const handleSubmit = useCallback((e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!amount || parseFloat(amount) <= 0) return;
+    if (!isValid) return;
 
     const expense = {
       amount: parseFloat(amount),
@@ -38,7 +43,7 @@ const ExpenseForm = ({ onSuccess }: ExpenseFormProps) => {
     setDate(toDayString(new Date()));
 
     onSuccess?.(date);
-  }, [amount, category, description, date, dispatch, announce, onSuccess]);
+  }, [amount, isValid, category, description, date, dispatch, announce, onSuccess]);
 
   const categories = Object.entries(CATEGORY_CONFIG) as [ExpenseCategory, typeof CATEGORY_CONFIG[ExpenseCategory]][];
 
@@ -50,7 +55,9 @@ const ExpenseForm = ({ onSuccess }: ExpenseFormProps) => {
         type="number"
         placeholder="0.00"
         min="0.01"
+        max={MAX_AMOUNT}
         step="0.01"
+        error={isTooHigh ? `Up to ${formatCurrency(MAX_AMOUNT)}.` : undefined}
         value={amount}
         onChange={(e) => setAmount(e.target.value)}
         leftIcon={<span className="text-gray-500 text-lg">$</span>}
@@ -109,7 +116,7 @@ const ExpenseForm = ({ onSuccess }: ExpenseFormProps) => {
         type="submit"
         variant="primary"
         className="w-full"
-        disabled={!amount || parseFloat(amount) <= 0}
+        disabled={!isValid}
       >
         Add Expense
       </Button>

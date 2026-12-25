@@ -79,3 +79,47 @@ describe('store with two tabs open', () => {
     expect(tab.getState()).toBe(before);
   });
 });
+
+describe('store in a new month', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 0, 30, 10));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const visit = async () => (await openTab()).getState();
+  const newest = (state: Awaited<ReturnType<typeof visit>>) => state.expenses.expenses[0].date;
+
+  it('keeps a change for the rest of the month and starts fresh in the next one', async () => {
+    (await openTab()).dispatch(removeHolding('1'));
+    vi.setSystemTime(new Date(2026, 0, 31, 10));
+    expect((await visit()).portfolio.holdings).toHaveLength(4);
+
+    vi.setSystemTime(new Date(2026, 1, 1, 10));
+    const state = await visit();
+    expect(state.portfolio.holdings).toHaveLength(5);
+    expect(newest(state)).toBe('2026-02-01');
+  });
+
+  it('drops a save from before the month was stored', async () => {
+    (await openTab()).dispatch(removeHolding('1'));
+    const { month, ...old } = JSON.parse(localStorage.getItem('fintrack-demo')!);
+    expect(month).toBe('2026-01');
+    localStorage.setItem('fintrack-demo', JSON.stringify(old));
+    expect((await visit()).portfolio.holdings).toHaveLength(5);
+  });
+
+  it('starts fresh in a tab that stayed open', async () => {
+    const tab = await openTab();
+    tab.dispatch(removeHolding('1'));
+    vi.setSystemTime(new Date(2026, 1, 1, 10));
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(tab.getState().portfolio.holdings).toHaveLength(5);
+    expect(newest(tab.getState())).toBe('2026-02-01');
+    expect(localStorage.getItem('fintrack-demo')).toBeNull();
+  });
+});

@@ -131,7 +131,7 @@ const WatchlistCard = ({ compact = false }: WatchlistCardProps) => {
     <Card variant="default" padding="md">
       <CardHeader>
         <CardTitle>Watchlist</CardTitle>
-        <span className="text-sm text-gray-400">{items.length} stocks</span>
+        <span className="text-sm text-gray-400">{items.length} {items.length === 1 ? 'stock' : 'stocks'}</span>
       </CardHeader>
 
       {items.length === 0 ? (

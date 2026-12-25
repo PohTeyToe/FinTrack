@@ -1,7 +1,7 @@
 // The demo's made-up data. Everything here is fixed, so the same figures show on every load:
 // only the dates move, so that the sample always ends at the current day.
 import { ChartDataPoint, Expense, ExpenseCategory, Holding, WatchlistItem } from '../types';
-import { toDayString } from '../utils/formatters';
+import { toCents, toDayString } from '../utils/formatters';
 
 export interface SampleStock {
   symbol: string;
@@ -98,14 +98,28 @@ const recentWeekdays = (today: Date, count: number): string[] => {
   return days;
 };
 
+/** What a holding is worth and cost. Each figure is in whole cents, so the rows add up to the totals */
+export const holdingTotals = ({ shares, avgCost, currentPrice, dailyChange }: Omit<Holding, 'id'>) => {
+  const value = toCents(shares * currentPrice);
+  const cost = toCents(shares * avgCost);
+  const gain = toCents(value - cost);
+  return {
+    value,
+    cost,
+    gain,
+    gainPercent: cost > 0 ? (gain / cost) * 100 : 0,
+    dayChange: toCents(value - toCents(shares * (currentPrice - dailyChange))),
+  };
+};
+
 /** What the given holdings were worth on each of the last 52 weeks' trading days */
 export const holdingsHistory = (holdings: Holding[], today: Date): ChartDataPoint[] =>
   recentWeekdays(today, HISTORY_LENGTH).map((date, i) => ({
     date,
-    value: holdings.reduce(
-      (sum, { symbol, shares, currentPrice }) => sum + shares * (priceHistory(symbol)[i] ?? currentPrice),
+    value: toCents(holdings.reduce(
+      (sum, { symbol, shares, currentPrice }) => sum + toCents(shares * (priceHistory(symbol)[i] ?? currentPrice)),
       0
-    ),
+    )),
   }));
 
 // ---------- Starting state ----------

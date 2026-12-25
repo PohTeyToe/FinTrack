@@ -18,7 +18,11 @@ const SpendingSummary = ({ month }: SpendingSummaryProps) => {
   const [year, monthNumber] = shownMonth.split('-').map(Number);
   const previous = new Date(year, monthNumber - 2, 1);
   const previousMonth = toDayString(previous).slice(0, 7);
-  const previousName = previous.toLocaleDateString('en-US', { month: 'long' });
+  // January is compared with a month of the year before, so that one says its year
+  const previousName = previous.toLocaleDateString('en-US', {
+    month: 'long',
+    year: previous.getFullYear() === year ? undefined : 'numeric',
+  });
 
   const { total, previousTotal, percentChange } = useMemo(() => {
     const sum = (list: typeof expenses) => list.reduce((amount, expense) => amount + expense.amount, 0);

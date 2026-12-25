@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { addHolding } from '../../store/portfolioSlice';
 import { RootState } from '../../store/store';
-import { quoteOf, SAMPLE_STOCKS, SampleStock } from '../../data/sampleData';
+import { holdingTotals, quoteOf, SAMPLE_STOCKS, SampleStock } from '../../data/sampleData';
 import { formatChange, formatCurrency, getChangeColor } from '../../utils/formatters';
 import { Modal, Input, Button, StockPicker, useNotice } from '../common';
 
@@ -12,6 +12,10 @@ interface AddStockModalProps {
   /** Stock to start with, so only the shares and cost are left to fill in */
   symbol?: string;
 }
+
+// Far above any real holding, and small enough that the figures fit on a phone
+const MAX_SHARES = 10_000;
+const MAX_COST = 10_000;
 
 const AddStockForm = ({ onClose, symbol }: Omit<AddStockModalProps, 'isOpen'>) => {
   const dispatch = useDispatch();
@@ -26,7 +30,9 @@ const AddStockForm = ({ onClose, symbol }: Omit<AddStockModalProps, 'isOpen'>) =
   const held = holdings.find((h) => h.symbol === stock?.symbol);
   const count = parseFloat(shares);
   const cost = parseFloat(avgCost);
-  const isValid = stock !== null && count > 0 && cost > 0;
+  const maxShares = MAX_SHARES - (held?.shares ?? 0);
+  const isValid = stock !== null && count > 0 && count <= maxShares && cost > 0 && cost <= MAX_COST;
+  const totals = isValid ? holdingTotals({ ...quoteOf(stock), shares: count, avgCost: cost }) : null;
 
   const handleSelect = (next: SampleStock | null) => {
     setStock(next);
@@ -52,7 +58,9 @@ const AddStockForm = ({ onClose, symbol }: Omit<AddStockModalProps, 'isOpen'>) =
             label="Number of Shares"
             type="number"
             min="0.001"
+            max={maxShares}
             step="0.001"
+            error={count > maxShares ? `The demo holds up to ${MAX_SHARES.toLocaleString('en-US')} shares of a stock.` : undefined}
             value={shares}
             onChange={(e) => setShares(e.target.value)}
           />
@@ -60,7 +68,9 @@ const AddStockForm = ({ onClose, symbol }: Omit<AddStockModalProps, 'isOpen'>) =
             label="Cost per Share"
             type="number"
             min="0.01"
+            max={MAX_COST}
             step="0.01"
+            error={cost > MAX_COST ? `Up to ${formatCurrency(MAX_COST)}.` : undefined}
             value={avgCost}
             onChange={(e) => setAvgCost(e.target.value)}
             leftIcon={<span className="text-gray-500">$</span>}
@@ -68,19 +78,19 @@ const AddStockForm = ({ onClose, symbol }: Omit<AddStockModalProps, 'isOpen'>) =
         </div>
       )}
 
-      {isValid && (
+      {totals && (
         <div className="mb-6 p-4 bg-dark-700/50 rounded-xl space-y-2">
           <div className="flex justify-between text-sm">
             <span className="text-gray-400">Total Cost</span>
-            <span className="text-white">{formatCurrency(count * cost)}</span>
+            <span className="text-white">{formatCurrency(totals.cost)}</span>
           </div>
           <div className="flex justify-between text-sm">
             <span className="text-gray-400">Current Value</span>
-            <span className="text-white">{formatCurrency(count * stock.price)}</span>
+            <span className="text-white">{formatCurrency(totals.value)}</span>
           </div>
           <div className="flex justify-between text-sm pt-2 border-t border-dark-500">
             <span className="text-gray-400">Gain/Loss</span>
-            <span className={getChangeColor(stock.price - cost)}>{formatChange(count * (stock.price - cost))}</span>
+            <span className={getChangeColor(totals.gain)}>{formatChange(totals.gain)}</span>
           </div>
         </div>
       )}

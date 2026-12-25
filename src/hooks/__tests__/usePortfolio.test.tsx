@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import portfolioReducer from '../../store/portfolioSlice';
-import { sampleHoldings } from '../../data/sampleData';
+import { holdingTotals, sampleHoldings } from '../../data/sampleData';
 import { Holding, TimeRange } from '../../types';
 import { usePortfolioHistory, usePortfolioSummary } from '../usePortfolio';
 
@@ -43,6 +43,27 @@ describe('usePortfolioHistory', () => {
     ['1Y', '2025-02-11'],
   ])('starts the %s range on %s', (range, day) => {
     expect(renderRange(range).result.current.points[0].date).toBe(day);
+  });
+
+  it.each<[TimeRange, string]>([
+    ['1M', '2026-03-02'], // Feb 28 is a Saturday
+    ['3M', '2025-12-31'],
+  ])('starts the %s range in the right month on March 31', (range, day) => {
+    vi.setSystemTime(new Date(2026, 2, 31, 10));
+    expect(renderRange(range).result.current.points[0].date).toBe(day);
+  });
+
+  it('adds up holdings of part shares to the cent', () => {
+    const parts = sampleHoldings().map((h) => ({ ...h, shares: h.shares / 7 + 0.333, avgCost: h.avgCost / 3 }));
+    const { points, summary } = renderRange('1Y', parts).result.current;
+    const cents = (key: 'value' | 'gain') =>
+      parts.reduce((sum, h) => sum + Math.round(holdingTotals(h)[key] * 100), 0);
+    expect(Math.round(summary.totalValue * 100)).toBe(cents('value'));
+    expect(Math.round(summary.totalGain * 100)).toBe(cents('gain'));
+
+    const [before, last] = points.slice(-2).map((point) => point.value);
+    expect(last).toBe(summary.totalValue);
+    expect(last - before).toBeCloseTo(summary.dailyChange, 6);
   });
 
   it('moves on with the date in a tab left open, with the same figures', () => {

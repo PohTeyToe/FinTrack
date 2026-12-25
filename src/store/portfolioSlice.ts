@@ -23,7 +23,7 @@ const portfolioSlice = createSlice({
     addHolding: (state, action: PayloadAction<Omit<Holding, 'id'>>) => {
       const held = state.holdings.find(h => h.symbol === action.payload.symbol);
       if (held) {
-        const shares = held.shares + action.payload.shares;
+        const shares = Number((held.shares + action.payload.shares).toFixed(3)); // the form allows thousandths
         held.avgCost = (held.avgCost * held.shares + action.payload.avgCost * action.payload.shares) / shares;
         held.shares = shares;
         return;

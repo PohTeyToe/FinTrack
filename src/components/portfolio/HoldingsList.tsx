@@ -1,6 +1,7 @@
 import { useSelector, useDispatch } from 'react-redux';
 import { RootState } from '../../store/store';
 import { removeHolding } from '../../store/portfolioSlice';
+import { holdingTotals } from '../../data/sampleData';
 import { Holding } from '../../types';
 import { formatChange, formatCurrency, formatPercent, getChangeColor } from '../../utils/formatters';
 import { Card, CardHeader, CardTitle, useNotice } from '../common';
@@ -11,9 +12,7 @@ interface HoldingsListProps {
 }
 
 const HoldingRow = ({ holding, index, onRemove }: { holding: Holding; index: number; onRemove: () => void }) => {
-  const totalValue = holding.currentPrice * holding.shares;
-  const totalGain = (holding.currentPrice - holding.avgCost) * holding.shares;
-  const totalGainPercent = ((holding.currentPrice - holding.avgCost) / holding.avgCost) * 100;
+  const { value, gain, gainPercent } = holdingTotals(holding);
 
   return (
     <div
@@ -46,9 +45,9 @@ const HoldingRow = ({ holding, index, onRemove }: { holding: Holding; index: num
       </div>
 
       <div className="text-right sm:w-40">
-        <p className="font-semibold text-white">{formatCurrency(totalValue)}</p>
-        <p className={`text-sm ${getChangeColor(totalGain)}`}>
-          {formatChange(totalGain)} <span className="block sm:inline">({formatPercent(totalGainPercent)})</span>
+        <p className="font-semibold text-white">{formatCurrency(value)}</p>
+        <p className={`text-sm ${getChangeColor(gain)}`}>
+          {formatChange(gain)} <span className="block sm:inline">({formatPercent(gainPercent)})</span>
         </p>
       </div>
 

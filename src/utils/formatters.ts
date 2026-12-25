@@ -22,6 +22,11 @@ export const formatCurrency = (value: number, compact = false): string => {
 };
 
 /**
+ * Round to whole cents, the way formatCurrency shows it
+ */
+export const toCents = (value: number): number => Number(value.toFixed(2));
+
+/**
  * Format a number as percentage
  */
 export const formatPercent = (value: number, includeSign = true): string => {
@@ -49,6 +54,15 @@ export const toDayString = (date: Date): string => {
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${date.getFullYear()}-${month}-${day}`;
+};
+
+/**
+ * The same day a number of months earlier, or that month's last day if it is shorter
+ */
+export const monthsBefore = (date: Date, months: number): Date => {
+  const month = date.getMonth() - months;
+  const lastDay = new Date(date.getFullYear(), month + 1, 0).getDate();
+  return new Date(date.getFullYear(), month, Math.min(date.getDate(), lastDay));
 };
 
 /**

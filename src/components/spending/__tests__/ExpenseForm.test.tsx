@@ -37,6 +37,16 @@ describe('ExpenseForm', () => {
     expect(screen.getByText('Add Expense')).not.toBeDisabled();
   });
 
+  it('does not accept more than $100,000', () => {
+    renderWithStore(<ExpenseForm />);
+    const input = screen.getByPlaceholderText('0.00');
+    fireEvent.change(input, { target: { value: '100000.01' } });
+    expect(screen.getByText('Add Expense')).toBeDisabled();
+    expect(screen.getByText('Up to $100,000.00.')).toBeInTheDocument();
+    fireEvent.change(input, { target: { value: '100000' } });
+    expect(screen.getByText('Add Expense')).toBeEnabled();
+  });
+
   it('renders all five category buttons', () => {
     renderWithStore(<ExpenseForm />);
     expect(screen.getByText('Food')).toBeInTheDocument();

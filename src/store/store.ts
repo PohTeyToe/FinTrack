@@ -3,6 +3,7 @@ import { configureStore, combineReducers, createAction } from '@reduxjs/toolkit'
 import portfolioReducer from './portfolioSlice';
 import watchlistReducer from './watchlistSlice';
 import expensesReducer from './expensesSlice';
+import { toDayString } from '../utils/formatters';
 
 const rootReducer = combineReducers({
   portfolio: portfolioReducer,
@@ -16,14 +17,21 @@ export type RootState = ReturnType<typeof rootReducer>;
 // Not the older 'fintrack-state', which holds random figures that no longer match the sample prices
 export const STORAGE_KEY = 'fintrack-demo';
 
-// Load state from localStorage
+const currentMonth = () => toDayString(new Date()).slice(0, 7);
+
+// Month the data on screen belongs to
+let month = currentMonth();
+
+// Load state from localStorage. A save from an earlier month has no expenses in this one, so it is
+// left out and the visitor starts with fresh sample data
 const loadState = (): RootState | undefined => {
   try {
     const serializedState = localStorage.getItem(STORAGE_KEY);
     if (serializedState === null) {
       return undefined;
     }
-    return JSON.parse(serializedState) as RootState;
+    const { month: savedMonth, ...saved } = JSON.parse(serializedState) as RootState & { month?: string };
+    return savedMonth === currentMonth() ? saved : undefined;
   } catch {
     return undefined;
   }
@@ -33,6 +41,7 @@ const loadState = (): RootState | undefined => {
 const saveState = (state: RootState) => {
   try {
     const serializedState = JSON.stringify({
+      month,
       portfolio: {
         holdings: state.portfolio.holdings,
         isLoading: false,
@@ -73,6 +82,7 @@ export const store = configureStore({
 
 // Nothing stays saved after a reset, so the next visit gets sample data that ends on its own day
 export const resetDemoData = () => {
+  month = currentMonth();
   store.dispatch(resetDemo());
   localStorage.removeItem(STORAGE_KEY);
 };
@@ -90,6 +100,7 @@ window.addEventListener('storage', (event) => {
   if (event.key !== STORAGE_KEY) return;
   const saved = loadState();
   if (!saved) return;
+  month = currentMonth();
 
   const { portfolio, watchlist, expenses } = store.getState();
   received = {
@@ -98,6 +109,11 @@ window.addEventListener('storage', (event) => {
     expenses: { ...expenses, expenses: saved.expenses.expenses },
   };
   store.dispatch(replaceState(received));
+});
+
+// The same fresh start for a tab that stayed open into a new month
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && month !== currentMonth()) resetDemoData();
 });
 
 export type AppDispatch = typeof store.dispatch;

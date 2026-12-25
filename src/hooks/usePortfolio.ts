@@ -2,8 +2,8 @@ import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { RootState } from '../store/store';
 import { PortfolioSummary, ChartDataPoint, TimeRange, Holding } from '../types';
-import { holdingsHistory } from '../data/sampleData';
-import { parseDay, toDayString } from '../utils/formatters';
+import { holdingsHistory, holdingTotals } from '../data/sampleData';
+import { monthsBefore, parseDay, toCents, toDayString } from '../utils/formatters';
 
 /**
  * Hook for computing portfolio summary statistics
@@ -23,23 +23,14 @@ export function usePortfolioSummary(): PortfolioSummary {
       };
     }
 
-    const totalValue = holdings.reduce(
-      (sum: number, h: Holding) => sum + h.currentPrice * h.shares,
-      0
-    );
+    const totals = holdings.map(holdingTotals);
+    const sum = (key: 'value' | 'cost' | 'dayChange') => toCents(totals.reduce((total, h) => total + h[key], 0));
 
-    const totalCost = holdings.reduce(
-      (sum: number, h: Holding) => sum + h.avgCost * h.shares,
-      0
-    );
-
-    const totalGain = totalValue - totalCost;
+    const totalValue = sum('value');
+    const totalCost = sum('cost');
+    const totalGain = toCents(totalValue - totalCost);
     const totalGainPercent = totalCost > 0 ? (totalGain / totalCost) * 100 : 0;
-
-    const dailyChange = holdings.reduce(
-      (sum: number, h: Holding) => sum + h.dailyChange * h.shares,
-      0
-    );
+    const dailyChange = sum('dayChange');
 
     const previousValue = totalValue - dailyChange;
     const dailyChangePercent = previousValue > 0 ? (dailyChange / previousValue) * 100 : 0;
@@ -67,11 +58,13 @@ export function usePortfolioHistory(timeRange: TimeRange): ChartDataPoint[] {
     if (holdings.length === 0) return [];
     const history = holdingsHistory(holdings, parseDay(today));
 
-    const start = parseDay(history[history.length - 1].date);
-    if (timeRange === '1W') start.setDate(start.getDate() - 7);
-    if (timeRange === '1M') start.setMonth(start.getMonth() - 1);
-    if (timeRange === '3M') start.setMonth(start.getMonth() - 3);
-    if (timeRange === '1Y') start.setFullYear(start.getFullYear() - 1);
+    const end = parseDay(history[history.length - 1].date);
+    const start = {
+      '1W': new Date(end.getFullYear(), end.getMonth(), end.getDate() - 7),
+      '1M': monthsBefore(end, 1),
+      '3M': monthsBefore(end, 3),
+      '1Y': monthsBefore(end, 12),
+    }[timeRange];
     return history.filter((point) => parseDay(point.date) >= start);
   }, [holdings, timeRange, today]);
 }
@@ -108,19 +101,12 @@ export function usePortfolioAllocation(): AllocationItem[] {
   const holdings = useSelector((state: RootState) => state.portfolio.holdings);
 
   return useMemo(() => {
-    const totalValue = holdings.reduce(
-      (sum: number, h: Holding) => sum + h.currentPrice * h.shares,
-      0
-    );
+    const items = holdings.map((h: Holding) => ({ symbol: h.symbol, name: h.name, value: holdingTotals(h).value }));
+    const totalValue = items.reduce((sum, item) => sum + item.value, 0);
 
-    return holdings.map((holding: Holding) => ({
-      symbol: holding.symbol,
-      name: holding.name,
-      value: holding.currentPrice * holding.shares,
-      percentage: totalValue > 0 
-        ? ((holding.currentPrice * holding.shares) / totalValue) * 100 
-        : 0,
-    })).sort((a: AllocationItem, b: AllocationItem) => b.value - a.value);
+    return items
+      .map((item) => ({ ...item, percentage: totalValue > 0 ? (item.value / totalValue) * 100 : 0 }))
+      .sort((a, b) => b.value - a.value);
   }, [holdings]);
 }
 

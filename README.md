@@ -23,7 +23,7 @@ The live demo is the React dashboard on sample data. Its prices, holdings and sp
 - **Holdings:** add stocks from a built-in list of 12 at sample prices, remove them, and see the gain on each
 - **Spending:** add and delete expenses, see a month's total by category, and compare it with the month before
 - **Watchlist:** add and remove stocks, see the day's biggest gainer and loser, and add a watched stock to the portfolio
-- **Your changes** are saved in your browser. Every add or delete can be undone, and "Reset demo data" brings the sample back
+- **Your changes** are saved in your browser until the month ends. A new month starts with fresh sample data. Every add or delete can be undone, and "Reset demo data" brings the sample back
 
 The figures are fixed and come from one place ([`src/data/sampleData.ts`](./src/data/sampleData.ts)), so the chart, the gain and the monthly totals always agree.
 
@@ -244,10 +244,10 @@ curl -X POST http://localhost:8000/api/watchlist/ \
 ## Testing
 
 ```bash
-# Frontend (112 tests)
+# Frontend
 npm test
 
-# Backend (75 tests)
+# Backend
 cd backend && pytest
 ```
 

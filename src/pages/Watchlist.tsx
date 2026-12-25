@@ -20,6 +20,8 @@ const Watchlist = () => {
       : 0,
   };
 
+  const stocks = (count: number) => (count === 1 ? 'stock' : 'stocks');
+
   // Top movers
   const topGainer = [...watchlist].sort((a, b) => b.dailyChangePercent - a.dailyChangePercent)[0];
   const topLoser = [...watchlist].sort((a, b) => a.dailyChangePercent - b.dailyChangePercent)[0];
@@ -45,17 +47,17 @@ const Watchlist = () => {
         <Card variant="gradient" padding="md">
           <p className="text-sm text-gray-400 mb-1">Watching</p>
           <p className="text-2xl font-bold text-white">{watchlist.length}</p>
-          <p className="text-xs text-gray-500 mt-1">stocks</p>
+          <p className="text-xs text-gray-500 mt-1">{stocks(watchlist.length)}</p>
         </Card>
         <Card variant="gradient" padding="md">
           <p className="text-sm text-gray-400 mb-1">Gainers</p>
           <p className="text-2xl font-bold text-gain">{summary.gainers}</p>
-          <p className="text-xs text-gray-500 mt-1">stocks up</p>
+          <p className="text-xs text-gray-500 mt-1">{stocks(summary.gainers)} up</p>
         </Card>
         <Card variant="gradient" padding="md">
           <p className="text-sm text-gray-400 mb-1">Losers</p>
           <p className="text-2xl font-bold text-loss">{summary.losers}</p>
-          <p className="text-xs text-gray-500 mt-1">stocks down</p>
+          <p className="text-xs text-gray-500 mt-1">{stocks(summary.losers)} down</p>
         </Card>
         <Card variant="gradient" padding="md">
           <p className="text-sm text-gray-400 mb-1">Avg. Day Change</p>

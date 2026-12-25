@@ -47,6 +47,21 @@ describe('expense dates in Toronto', () => {
     expect(formatDate('2026-11-01', 'relative')).toBe('Yesterday');
   });
 
+  it('names the year of the month before January', () => {
+    vi.setSystemTime(new Date('2027-01-05T09:00:00-05:00'));
+    const store = makeStore([
+      { id: '1', amount: 20, category: 'food', description: 'Lunch', date: '2027-01-02' },
+      { id: '2', amount: 40, category: 'food', description: 'Dinner', date: '2026-12-02' },
+    ]);
+    render(
+      <Provider store={store}>
+        <SpendingSummary />
+      </Provider>
+    );
+    expect(screen.getByText('December 2026 Total')).toBeInTheDocument();
+    expect(screen.getByText(/vs the same days of December 2026/)).toHaveTextContent('-50.00%');
+  });
+
   it('counts the 1st in its own month', () => {
     const store = makeStore([
       { id: '1', amount: 1000, category: 'bills', description: 'Rent', date: '2026-12-01' },

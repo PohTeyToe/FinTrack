@@ -49,6 +49,20 @@ describe('AddStockModal', () => {
     expect(screen.getByText(/No match/)).toBeInTheDocument();
   });
 
+  it('stops at 10,000 shares of a stock, counting the ones already held', () => {
+    open('AAPL');
+    const shares = screen.getByLabelText('Number of Shares');
+    fireEvent.change(shares, { target: { value: '9986' } });
+    expect(screen.getByText(/up to 10,000 shares/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add to Portfolio' })).toBeDisabled();
+    fireEvent.change(shares, { target: { value: '9985' } });
+    expect(screen.getByRole('button', { name: 'Add to Portfolio' })).toBeEnabled();
+
+    fireEvent.change(screen.getByLabelText('Cost per Share'), { target: { value: '10000.01' } });
+    expect(screen.getByText('Up to $10,000.00.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add to Portfolio' })).toBeDisabled();
+  });
+
   it.each(['0', '-1', ''])('does not accept %j shares', (shares) => {
     open('DIS');
     fireEvent.change(screen.getByLabelText('Number of Shares'), { target: { value: shares } });
