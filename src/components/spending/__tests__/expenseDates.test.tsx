@@ -87,3 +87,28 @@ describe('expense dates in Toronto', () => {
     expect(new Set(expenses.map((e) => e.date))).toEqual(new Set(['2026-12-25']));
   });
 });
+
+describe('expense date box', () => {
+  it.each([
+    ['no date', ''],
+    ['the year 26', '0026-12-25'],
+  ])('does not save an expense with %s', (_, badDate) => {
+    const store = makeStore([]);
+    const { container } = render(
+      <Provider store={store}>
+        <ExpenseForm />
+      </Provider>
+    );
+    const dateInput = container.querySelector('input[type="date"]') as HTMLInputElement;
+    fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '10' } });
+
+    // Clicked, because fireEvent.submit would skip the form's own checks
+    fireEvent.change(dateInput, { target: { value: badDate } });
+    fireEvent.click(screen.getByText('Add Expense'));
+    expect(store.getState().expenses.expenses).toEqual([]);
+
+    fireEvent.change(dateInput, { target: { value: '2024-02-10' } });
+    fireEvent.click(screen.getByText('Add Expense'));
+    expect(store.getState().expenses.expenses.map((e) => e.date)).toEqual(['2024-02-10']);
+  });
+});

@@ -97,7 +97,9 @@ const ExpenseForm = ({ onSuccess }: ExpenseFormProps) => {
         type="date"
         value={date}
         onChange={(e) => setDate(e.target.value)}
+        min="2000-01-01"
         max={toDayString(new Date())}
+        required
       />
 
       {/* Submit */}
