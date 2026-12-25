@@ -57,12 +57,6 @@ const Dashboard = () => {
           <h1 className="text-3xl font-bold text-white">Dashboard</h1>
           <p className="text-gray-400 mt-1">Track your investments and spending</p>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="flex items-center gap-2 px-3 py-1.5 bg-gain/10 text-gain text-sm rounded-full">
-            <span className="w-2 h-2 bg-gain rounded-full animate-pulse"></span>
-            Markets Open
-          </span>
-        </div>
       </div>
 
       {/* Portfolio Summary Cards */}

@@ -110,7 +110,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
   return (
     <div className="min-h-screen bg-dark-900">
       <Navigation />
-      <main className="pt-24 md:pt-20 pb-8 px-4 sm:px-6 lg:px-8">
+      <main className="pt-36 md:pt-20 pb-8 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto">
           {children}
         </div>

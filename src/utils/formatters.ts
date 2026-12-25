@@ -67,9 +67,10 @@ export const formatDate = (dateString: string, format: 'short' | 'long' | 'relat
     if (diffDays === 0) return 'Today';
     if (diffDays === 1) return 'Yesterday';
     if (diffDays < 7) return `${diffDays} days ago`;
-    if (diffDays < 30) return `${Math.floor(diffDays / 7)} weeks ago`;
-    if (diffDays < 365) return `${Math.floor(diffDays / 30)} months ago`;
-    return `${Math.floor(diffDays / 365)} years ago`;
+    const ago = (count: number, unit: string) => `${count} ${unit}${count === 1 ? '' : 's'} ago`;
+    if (diffDays < 30) return ago(Math.floor(diffDays / 7), 'week');
+    if (diffDays < 365) return ago(Math.floor(diffDays / 30), 'month');
+    return ago(Math.floor(diffDays / 365), 'year');
   }
   
   if (format === 'long') {
