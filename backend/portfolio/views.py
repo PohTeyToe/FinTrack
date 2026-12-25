@@ -66,7 +66,7 @@ class PortfolioViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        serializer = TransactionSerializer(data=request.data)
+        serializer = TransactionSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         serializer.save(holding=holding)
         return Response(serializer.data, status=status.HTTP_201_CREATED)

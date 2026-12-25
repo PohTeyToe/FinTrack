@@ -4,9 +4,24 @@ from rest_framework import serializers
 from .models import Holding, Portfolio, Transaction
 
 
+class OwnPortfolioField(serializers.PrimaryKeyRelatedField):
+    """Portfolio id, limited to the requesting user's portfolios."""
+
+    def get_queryset(self):
+        return Portfolio.objects.filter(user=self.context["request"].user)
+
+
+class OwnHoldingField(serializers.PrimaryKeyRelatedField):
+    """Holding id, limited to the requesting user's holdings."""
+
+    def get_queryset(self):
+        return Holding.objects.filter(portfolio__user=self.context["request"].user)
+
+
 class TransactionSerializer(serializers.ModelSerializer):
     """Serializer for buy/sell/dividend transactions."""
 
+    holding = OwnHoldingField()
     total_amount = serializers.ReadOnlyField()
 
     class Meta:
@@ -40,6 +55,7 @@ class TransactionSerializer(serializers.ModelSerializer):
 class HoldingSerializer(serializers.ModelSerializer):
     """Serializer for stock holdings with computed fields."""
 
+    portfolio = OwnPortfolioField()
     market_value = serializers.ReadOnlyField()
     total_cost = serializers.ReadOnlyField()
     gain_loss = serializers.ReadOnlyField()

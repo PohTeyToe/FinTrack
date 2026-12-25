@@ -6,9 +6,17 @@ from rest_framework import serializers
 from .models import SpendingCategory, SpendingEntry
 
 
+class OwnCategoryField(serializers.PrimaryKeyRelatedField):
+    """Category id, limited to the requesting user's categories."""
+
+    def get_queryset(self):
+        return SpendingCategory.objects.filter(user=self.context["request"].user)
+
+
 class SpendingEntrySerializer(serializers.ModelSerializer):
     """Serializer for individual spending entries."""
 
+    category = OwnCategoryField()
     category_name = serializers.CharField(source="category.name", read_only=True)
     category_color = serializers.CharField(source="category.color", read_only=True)
 
