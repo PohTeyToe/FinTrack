@@ -146,7 +146,7 @@ export const formatChartDate = (dateString: string, range: string): string => {
     case '1Y':
       return date.toLocaleDateString('en-US', { month: 'short' });
     default:
-      return date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+      return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
   }
 };
 
