@@ -302,11 +302,11 @@ See live links at the top of this README.
 ## Testing
 
 ```bash
-# Frontend (47 tests)
-cd frontend && npm test
+# Frontend (84 tests)
+npm test
 
-# Backend (61 tests)
-cd backend && python manage.py test
+# Backend (70 tests)
+cd backend && pytest
 ```
 
 ## Known Issues
