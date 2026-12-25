@@ -75,6 +75,7 @@ const Dashboard = () => {
           <Card variant="default" padding="md">
             <CardHeader>
               <CardTitle>Portfolio Performance</CardTitle>
+              <span className="text-sm text-gray-400">Sample history</span>
             </CardHeader>
             <PortfolioChart
               data={historicalData}

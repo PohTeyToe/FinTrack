@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { RootState } from '../store/store';
 import { PortfolioSummary, ChartDataPoint, TimeRange, Holding } from '../types';
+import { parseDay, toDayString } from '../utils/formatters';
 
 /**
  * Hook for computing portfolio summary statistics
@@ -54,10 +55,24 @@ export function usePortfolioSummary(): PortfolioSummary {
 }
 
 /**
- * Hook for filtering historical data based on time range
+ * Hook for filtering historical data based on time range.
+ * The stored history is made-up sample data, so it is scaled and dated to end today at the current total.
  */
 export function usePortfolioHistory(timeRange: TimeRange): ChartDataPoint[] {
-  const historicalData = useSelector((state: RootState) => state.portfolio.historicalData);
+  const storedHistory = useSelector((state: RootState) => state.portfolio.historicalData);
+  const { totalValue } = usePortfolioSummary();
+  const today = toDayString(new Date()); // a dependency below, so a tab left open moves on with the date
+
+  const historicalData = useMemo((): ChartDataPoint[] => {
+    const lastIndex = storedHistory.length - 1;
+    if (lastIndex < 0 || totalValue === 0) return [];
+
+    const end = parseDay(today);
+    return storedHistory.map((point: ChartDataPoint, i: number) => ({
+      date: toDayString(new Date(end.getFullYear(), end.getMonth(), end.getDate() - (lastIndex - i))),
+      value: totalValue * (point.value / storedHistory[lastIndex].value),
+    }));
+  }, [storedHistory, totalValue, today]);
 
   return useMemo(() => {
     if (historicalData.length === 0) return [];
@@ -87,7 +102,7 @@ export function usePortfolioHistory(timeRange: TimeRange): ChartDataPoint[] {
         return historicalData;
     }
 
-    return historicalData.filter((point: ChartDataPoint) => new Date(point.date) >= startDate);
+    return historicalData.filter((point: ChartDataPoint) => parseDay(point.date) >= startDate);
   }, [historicalData, timeRange]);
 }
 

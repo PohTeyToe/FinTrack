@@ -134,7 +134,7 @@ export const truncateText = (text: string, maxLength: number): string => {
  * Format chart date labels based on time range
  */
 export const formatChartDate = (dateString: string, range: string): string => {
-  const date = new Date(dateString);
+  const date = parseDay(dateString);
   
   switch (range) {
     case '1W':

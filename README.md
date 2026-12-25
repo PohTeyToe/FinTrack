@@ -130,7 +130,7 @@ src/
 
 ### Custom Hooks
 - `usePortfolioSummary` - Calculates portfolio statistics
-- `usePortfolioHistory` - Filters chart data by time range
+- `usePortfolioHistory` - Sample history scaled to the current total, filtered by time range
 - `useStockData` - Fetches and caches stock quotes
 - `useLocalStorage` - Syncs state with localStorage
 
