@@ -38,16 +38,32 @@ export const formatChange = (value: number): string => {
 };
 
 /**
- * Format a date string
+ * Parse a stored YYYY-MM-DD day as local midnight (a bare date string is read as UTC)
+ */
+export const parseDay = (day: string): Date => new Date(`${day}T00:00:00`);
+
+/**
+ * Local calendar day as YYYY-MM-DD
+ */
+export const toDayString = (date: Date): string => {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+};
+
+/**
+ * Format a stored YYYY-MM-DD day
  */
 export const formatDate = (dateString: string, format: 'short' | 'long' | 'relative' = 'short'): string => {
-  const date = new Date(dateString);
+  const date = parseDay(dateString);
   
   if (format === 'relative') {
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+    const today = parseDay(toDayString(new Date()));
+    const diffMs = today.getTime() - date.getTime();
+    // Rounded because a daylight-saving change makes a day 23 or 25 hours long
+    const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
     
+    if (diffDays === -1) return 'Tomorrow';
     if (diffDays === 0) return 'Today';
     if (diffDays === 1) return 'Yesterday';
     if (diffDays < 7) return `${diffDays} days ago`;

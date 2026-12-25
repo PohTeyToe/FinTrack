@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react';
 import { useDispatch } from 'react-redux';
 import { addExpense } from '../../store/expensesSlice';
 import { ExpenseCategory, CATEGORY_CONFIG } from '../../types';
+import { toDayString } from '../../utils/formatters';
 import { Input, Button } from '../common';
 
 interface ExpenseFormProps {
@@ -13,7 +14,7 @@ const ExpenseForm = ({ onSuccess }: ExpenseFormProps) => {
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState<ExpenseCategory>('other');
   const [description, setDescription] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(toDayString(new Date()));
 
   const handleSubmit = useCallback((e: React.FormEvent) => {
     e.preventDefault();
@@ -31,7 +32,7 @@ const ExpenseForm = ({ onSuccess }: ExpenseFormProps) => {
     setAmount('');
     setDescription('');
     setCategory('other');
-    setDate(new Date().toISOString().split('T')[0]);
+    setDate(toDayString(new Date()));
 
     onSuccess?.();
   }, [amount, category, description, date, dispatch, onSuccess]);
@@ -95,7 +96,7 @@ const ExpenseForm = ({ onSuccess }: ExpenseFormProps) => {
         type="date"
         value={date}
         onChange={(e) => setDate(e.target.value)}
-        max={new Date().toISOString().split('T')[0]}
+        max={toDayString(new Date())}
       />
 
       {/* Submit */}

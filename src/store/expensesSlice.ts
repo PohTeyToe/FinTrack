@@ -1,6 +1,7 @@
 // Expense state management
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { Expense, ExpenseCategory } from '../types';
+import { toDayString } from '../utils/formatters';
 
 interface ExpensesState {
   expenses: Expense[];
@@ -53,7 +54,7 @@ const generateMockExpenses = (): Expense[] => {
       amount: Math.round(amount * 100) / 100,
       category,
       description,
-      date: date.toISOString().split('T')[0],
+      date: toDayString(date),
     });
   }
 

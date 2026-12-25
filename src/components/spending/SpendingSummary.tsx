@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../store/store';
 import { SpendingByCategory, CATEGORY_CONFIG, ExpenseCategory, Expense } from '../../types';
-import { formatCurrency, formatPercent } from '../../utils/formatters';
+import { formatCurrency, formatPercent, parseDay } from '../../utils/formatters';
 import { Card } from '../common';
 
 const SpendingSummary = () => {
@@ -26,7 +26,7 @@ const SpendingSummary = () => {
     };
 
     expenses.forEach((expense: Expense) => {
-      const expenseDate = new Date(expense.date);
+      const expenseDate = parseDay(expense.date);
       
       if (expenseDate >= thisMonthStart) {
         thisMonthTotal += expense.amount;

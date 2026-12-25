@@ -5,6 +5,7 @@ import { SpendingByCategory, ExpenseCategory, CATEGORY_CONFIG, Expense } from '.
 import { Card, CardHeader, CardTitle, Button, Modal } from '../components/common';
 import { SpendingPieChart } from '../components/charts';
 import { BudgetSummary, ExpenseForm, ExpenseList, SpendingSummary } from '../components/spending';
+import { parseDay } from '../utils/formatters';
 
 const Spending = () => {
   const [isAddExpenseOpen, setIsAddExpenseOpen] = useState(false);
@@ -19,7 +20,7 @@ const Spending = () => {
   const filteredExpenses = useMemo(() => {
     const [year, month] = selectedMonth.split('-').map(Number);
     return expenses.filter((expense: Expense) => {
-      const expenseDate = new Date(expense.date);
+      const expenseDate = parseDay(expense.date);
       return expenseDate.getFullYear() === year && expenseDate.getMonth() === month - 1;
     });
   }, [expenses, selectedMonth]);

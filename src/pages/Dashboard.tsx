@@ -8,6 +8,7 @@ import { PortfolioChart, SpendingPieChart } from '../components/charts';
 import { PortfolioSummary, HoldingsList, AddStockModal } from '../components/portfolio';
 import { WatchlistCard } from '../components/watchlist';
 import { ExpenseList, SpendingSummary } from '../components/spending';
+import { parseDay } from '../utils/formatters';
 
 const Dashboard = () => {
   const [timeRange, setTimeRange] = useState<TimeRange>('1M');
@@ -30,7 +31,7 @@ const Dashboard = () => {
 
     let total = 0;
     expenses.forEach((expense: Expense) => {
-      if (new Date(expense.date) >= thisMonthStart) {
+      if (parseDay(expense.date) >= thisMonthStart) {
         categoryTotals[expense.category] += expense.amount;
         total += expense.amount;
       }
