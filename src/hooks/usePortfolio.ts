@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { RootState } from '../store/store';
 import { PortfolioSummary, ChartDataPoint, TimeRange, Holding } from '../types';
+import { holdingsHistory } from '../data/sampleData';
 import { parseDay, toDayString } from '../utils/formatters';
 
 /**
@@ -55,55 +56,24 @@ export function usePortfolioSummary(): PortfolioSummary {
 }
 
 /**
- * Hook for filtering historical data based on time range.
- * The stored history is made-up sample data, so it is scaled and dated to end today at the current total.
+ * What the current holdings were worth over the chosen range, from the sample price history.
+ * The last point is the current total and the step before it is the day change.
  */
 export function usePortfolioHistory(timeRange: TimeRange): ChartDataPoint[] {
-  const storedHistory = useSelector((state: RootState) => state.portfolio.historicalData);
-  const { totalValue } = usePortfolioSummary();
+  const holdings = useSelector((state: RootState) => state.portfolio.holdings);
   const today = toDayString(new Date()); // a dependency below, so a tab left open moves on with the date
 
-  const historicalData = useMemo((): ChartDataPoint[] => {
-    const lastIndex = storedHistory.length - 1;
-    if (lastIndex < 0 || totalValue === 0) return [];
-
-    const end = parseDay(today);
-    return storedHistory.map((point: ChartDataPoint, i: number) => ({
-      date: toDayString(new Date(end.getFullYear(), end.getMonth(), end.getDate() - (lastIndex - i))),
-      value: totalValue * (point.value / storedHistory[lastIndex].value),
-    }));
-  }, [storedHistory, totalValue, today]);
-
   return useMemo(() => {
-    if (historicalData.length === 0) return [];
+    if (holdings.length === 0) return [];
+    const history = holdingsHistory(holdings, parseDay(today));
 
-    const now = new Date();
-    let startDate: Date;
-
-    switch (timeRange) {
-      case '1W':
-        startDate = new Date(now);
-        startDate.setDate(now.getDate() - 7);
-        break;
-      case '1M':
-        startDate = new Date(now);
-        startDate.setMonth(now.getMonth() - 1);
-        break;
-      case '3M':
-        startDate = new Date(now);
-        startDate.setMonth(now.getMonth() - 3);
-        break;
-      case '1Y':
-        startDate = new Date(now);
-        startDate.setFullYear(now.getFullYear() - 1);
-        break;
-      case 'ALL':
-      default:
-        return historicalData;
-    }
-
-    return historicalData.filter((point: ChartDataPoint) => parseDay(point.date) >= startDate);
-  }, [historicalData, timeRange]);
+    const start = parseDay(history[history.length - 1].date);
+    if (timeRange === '1W') start.setDate(start.getDate() - 7);
+    if (timeRange === '1M') start.setMonth(start.getMonth() - 1);
+    if (timeRange === '3M') start.setMonth(start.getMonth() - 3);
+    if (timeRange === '1Y') start.setFullYear(start.getFullYear() - 1);
+    return history.filter((point) => parseDay(point.date) >= start);
+  }, [holdings, timeRange, today]);
 }
 
 /**

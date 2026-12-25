@@ -13,10 +13,13 @@ const rootReducer = combineReducers({
 // Infer root state type from root reducer
 export type RootState = ReturnType<typeof rootReducer>;
 
+// Not the older 'fintrack-state', which holds random figures that no longer match the sample prices
+export const STORAGE_KEY = 'fintrack-demo';
+
 // Load state from localStorage
 const loadState = (): RootState | undefined => {
   try {
-    const serializedState = localStorage.getItem('fintrack-state');
+    const serializedState = localStorage.getItem(STORAGE_KEY);
     if (serializedState === null) {
       return undefined;
     }
@@ -32,7 +35,6 @@ const saveState = (state: RootState) => {
     const serializedState = JSON.stringify({
       portfolio: {
         holdings: state.portfolio.holdings,
-        historicalData: state.portfolio.historicalData,
         isLoading: false,
         error: null,
       },
@@ -47,22 +49,33 @@ const saveState = (state: RootState) => {
         error: null,
       },
     });
-    localStorage.setItem('fintrack-state', serializedState);
+    localStorage.setItem(STORAGE_KEY, serializedState);
   } catch {
     // Ignore write errors
   }
 };
 
 // Replaces everything in one step, so a half-updated state is never saved or shown
-const replaceState = createAction<RootState>('store/replaceState');
+export const replaceState = createAction<RootState>('store/replaceState');
 
-const reducer: typeof rootReducer = (state, action) =>
-  replaceState.match(action) ? action.payload : rootReducer(state, action);
+// Puts the sample data back
+export const resetDemo = createAction('store/resetDemo');
+
+const reducer: typeof rootReducer = (state, action) => {
+  if (replaceState.match(action)) return action.payload;
+  return rootReducer(resetDemo.match(action) ? undefined : state, action);
+};
 
 export const store = configureStore({
   reducer,
   preloadedState: loadState(),
 });
+
+// Nothing stays saved after a reset, so the next visit gets sample data that ends on its own day
+export const resetDemoData = () => {
+  store.dispatch(resetDemo());
+  localStorage.removeItem(STORAGE_KEY);
+};
 
 // Save every change straight away, except one that another tab has just saved
 let received: RootState | undefined;
@@ -74,17 +87,13 @@ store.subscribe(() => {
 // Take over what another tab saved, or this tab's next save would undo it.
 // Loading flags and errors are not saved, so each tab keeps its own.
 window.addEventListener('storage', (event) => {
-  if (event.key !== 'fintrack-state') return;
+  if (event.key !== STORAGE_KEY) return;
   const saved = loadState();
   if (!saved) return;
 
   const { portfolio, watchlist, expenses } = store.getState();
   received = {
-    portfolio: {
-      ...portfolio,
-      holdings: saved.portfolio.holdings,
-      historicalData: saved.portfolio.historicalData,
-    },
+    portfolio: { ...portfolio, holdings: saved.portfolio.holdings },
     watchlist: { ...watchlist, items: saved.watchlist.items },
     expenses: { ...expenses, expenses: saved.expenses.expenses },
   };

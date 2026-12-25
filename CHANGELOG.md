@@ -1,5 +1,20 @@
 # Changelog
 
+## [Unreleased] - 2026-12
+
+### Changed
+- The dashboard runs on fixed sample data, labelled on every page; nothing is random any more
+- Add Stock and Add to Watchlist work from a built-in list of stocks at sample prices
+- Adding a watched stock to the portfolio asks for the shares and cost first
+- The spending page compares the chosen month, not always the current one
+- README separates what the live demo does from what the API does
+
+### Added
+- "Reset demo data", undo for every add and delete, and a page for unknown addresses
+
+### Removed
+- Budget card, bell and avatar, which did nothing in the demo
+
 ## [Unreleased] - 2026-03
 
 ### Added

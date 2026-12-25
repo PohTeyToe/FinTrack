@@ -1,40 +1,28 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Provider } from 'react-redux';
-import { configureStore } from '@reduxjs/toolkit';
-import expensesReducer from '../../../store/expensesSlice';
-import portfolioReducer from '../../../store/portfolioSlice';
-import watchlistReducer from '../../../store/watchlistSlice';
+import { resetDemoData, store } from '../../../store/store';
 import AddToWatchlistModal from '../AddToWatchlistModal';
 
 describe('AddToWatchlistModal', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
-  });
-
-  it('shows a message when the quote cannot be loaded', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401 }));
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    const store = configureStore({
-      reducer: {
-        expenses: expensesReducer,
-        portfolio: portfolioReducer,
-        watchlist: watchlistReducer,
-      },
-    });
+  beforeEach(() => {
+    resetDemoData();
     render(
       <Provider store={store}>
         <AddToWatchlistModal isOpen onClose={vi.fn()} />
       </Provider>
     );
+  });
 
-    fireEvent.change(screen.getByPlaceholderText('Search by symbol or name...'), {
-      target: { value: 'JPM' },
-    });
-    fireEvent.click(await screen.findByText('JPM'));
+  it('adds a stock from the list at its sample price', () => {
+    fireEvent.change(screen.getByLabelText('Search Stock'), { target: { value: 'jpm' } });
+    fireEvent.click(screen.getByText('JPM'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add to Watchlist' }));
+    expect(store.getState().watchlist.items.map((i) => i.symbol)).toEqual(['AMD', 'META', 'AMZN', 'NFLX', 'JPM']);
+    expect(store.getState().watchlist.items[4].currentPrice).toBe(198.47);
+  });
 
-    expect(await screen.findByText(/Market data unavailable for JPM/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add to Watchlist' })).toBeDisabled();
+  it('does not offer a stock that is already on the list', () => {
+    expect(screen.getByRole('button', { name: /AMD.*In watchlist/ })).toBeDisabled();
   });
 });

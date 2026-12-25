@@ -1,13 +1,16 @@
 import { useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, NavLink, useLocation, useNavigationType } from 'react-router-dom';
 import { Provider } from 'react-redux';
-import { store } from './store/store';
+import { resetDemoData, store } from './store/store';
+import { NoticeProvider, useNotice } from './components/common';
 import Dashboard from './pages/Dashboard';
 import Spending from './pages/Spending';
 import Watchlist from './pages/Watchlist';
+import NotFound from './pages/NotFound';
 
 // Navigation component
 const Navigation = () => {
+  const announce = useNotice();
   const navItems = [
     { to: '/', label: 'Dashboard', icon: (
       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -29,10 +32,10 @@ const Navigation = () => {
 
   return (
     <nav className="fixed top-0 left-0 right-0 z-40 bg-dark-900/80 backdrop-blur-xl border-b border-dark-700">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
+      <div className="px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto flex items-center justify-between h-16">
           {/* Logo */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-accent to-accent-light flex items-center justify-center">
               <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
@@ -61,16 +64,20 @@ const Navigation = () => {
             ))}
           </div>
 
-          {/* User menu placeholder */}
-          <div className="flex items-center gap-3">
-            <button className="p-2 text-gray-400 hover:text-white hover:bg-dark-700 rounded-xl transition-colors">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-              </svg>
+          {/* The one label that covers every page, and the way back to it */}
+          <div className="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm">
+            <span
+              className="px-2.5 py-1 rounded-full bg-amber-400/10 text-amber-300 font-medium whitespace-nowrap"
+              title="Prices, holdings and spending are made up"
+            >
+              Sample data
+            </span>
+            <button
+              onClick={() => announce('The sample data is back.', resetDemoData)}
+              className="px-2 py-1.5 text-gray-300 hover:text-white hover:bg-dark-700 rounded-lg transition-colors whitespace-nowrap"
+            >
+              Reset demo data
             </button>
-            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-accent to-gain flex items-center justify-center text-white font-semibold text-sm">
-              U
-            </div>
           </div>
         </div>
       </div>
@@ -110,7 +117,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
   return (
     <div className="min-h-screen bg-dark-900">
       <Navigation />
-      <main className="pt-36 md:pt-20 pb-8 px-4 sm:px-6 lg:px-8">
+      <main className="pt-40 md:pt-24 pb-8 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto">
           {children}
         </div>
@@ -123,13 +130,16 @@ function App() {
   return (
     <Provider store={store}>
       <Router>
-        <Layout>
-          <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/spending" element={<Spending />} />
-            <Route path="/watchlist" element={<Watchlist />} />
-          </Routes>
-        </Layout>
+        <NoticeProvider>
+          <Layout>
+            <Routes>
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/spending" element={<Spending />} />
+              <Route path="/watchlist" element={<Watchlist />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Layout>
+        </NoticeProvider>
       </Router>
     </Provider>
   );

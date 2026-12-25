@@ -1,29 +1,27 @@
-.PHONY: install dev test lint migrate seed docker-up docker-down
+.PHONY: install dev-api dev-web test migrate seed docker-up docker-down
 
 install:
-	pip install -r requirements.txt
-	cd frontend && npm install
+	pip install -r backend/requirements.txt
+	npm install
 
-dev:
-	python manage.py runserver & cd frontend && npm run dev
+dev-api:
+	cd backend && python manage.py runserver
+
+dev-web:
+	npm run dev
 
 test:
-	python manage.py test
-	cd frontend && npm test
-
-lint:
-	flake8 .
-	cd frontend && npm run lint
+	cd backend && pytest
+	npm test
 
 migrate:
-	python manage.py makemigrations
-	python manage.py migrate
+	cd backend && python manage.py migrate
 
 seed:
-	python manage.py loaddata fixtures/demo_portfolio.json
+	cd backend && python manage.py loaddata fixtures/demo_data.json
 
 docker-up:
 	docker-compose up -d --build
 
 docker-down:
-	docker-compose down -v
+	docker-compose down

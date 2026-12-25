@@ -59,7 +59,7 @@ describe('expense dates in Toronto', () => {
       </Provider>
     );
     expect(screen.getByText('This Month').nextElementSibling).toHaveTextContent('$1,000.00');
-    expect(screen.getByText('Last Month Total').nextElementSibling).toHaveTextContent('$530.00');
+    expect(screen.getByText('November Total').nextElementSibling).toHaveTextContent('$530.00');
   });
 
   it('defaults a new expense to the local day in the evening', () => {
@@ -78,13 +78,10 @@ describe('expense dates in Toronto', () => {
     expect(dateInput.value).toBe('2026-12-25');
   });
 
-  it('generates demo expenses no later than the local day', async () => {
-    const random = vi.spyOn(Math, 'random').mockReturnValue(0);
-    vi.resetModules();
-    const { default: reducer } = await import('../../../store/expensesSlice');
-    random.mockRestore();
-    const { expenses } = reducer(undefined, { type: '@@INIT' });
-    expect(new Set(expenses.map((e) => e.date))).toEqual(new Set(['2026-12-25']));
+  it('generates demo expenses no later than the local day', () => {
+    vi.setSystemTime(new Date('2026-12-22T20:00:00-05:00')); // already the 23rd in UTC, which has an expense
+    const { expenses } = expensesReducer(undefined, { type: '@@INIT' });
+    expect(expenses[0].date).toBe('2026-12-22');
   });
 });
 

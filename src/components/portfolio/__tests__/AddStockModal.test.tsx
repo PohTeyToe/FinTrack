@@ -1,40 +1,57 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Provider } from 'react-redux';
-import { configureStore } from '@reduxjs/toolkit';
-import expensesReducer from '../../../store/expensesSlice';
-import portfolioReducer from '../../../store/portfolioSlice';
-import watchlistReducer from '../../../store/watchlistSlice';
+import { resetDemoData, store } from '../../../store/store';
 import AddStockModal from '../AddStockModal';
 
+const open = (symbol?: string) => {
+  const onClose = vi.fn();
+  render(
+    <Provider store={store}>
+      <AddStockModal isOpen onClose={onClose} symbol={symbol} />
+    </Provider>
+  );
+  return onClose;
+};
+
+const add = () => fireEvent.click(screen.getByRole('button', { name: 'Add to Portfolio' }));
+const holding = (symbol: string) => store.getState().portfolio.holdings.find((h) => h.symbol === symbol);
+
 describe('AddStockModal', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
+  beforeEach(resetDemoData);
+
+  it('adds a stock from the list at its sample price', () => {
+    const onClose = open();
+    expect(screen.getByRole('button', { name: 'Add to Portfolio' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Search Stock'), { target: { value: 'disney' } });
+    fireEvent.click(screen.getByText('DIS'));
+    fireEvent.change(screen.getByLabelText('Number of Shares'), { target: { value: '4' } });
+    add();
+
+    expect(holding('DIS')).toMatchObject({ shares: 4, avgCost: 112.35, currentPrice: 112.35 });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('shows a message when the quote cannot be loaded', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401 }));
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    const store = configureStore({
-      reducer: {
-        expenses: expensesReducer,
-        portfolio: portfolioReducer,
-        watchlist: watchlistReducer,
-      },
-    });
-    render(
-      <Provider store={store}>
-        <AddStockModal isOpen onClose={vi.fn()} />
-      </Provider>
-    );
+  it('joins shares of a stock already held, at the average cost', () => {
+    open('AAPL');
+    expect(screen.getByText(/You already hold 15 of AAPL/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Number of Shares'), { target: { value: '5' } });
+    fireEvent.change(screen.getByLabelText('Cost per Share'), { target: { value: '182.50' } });
+    add();
 
-    fireEvent.change(screen.getByPlaceholderText('Search by symbol or name...'), {
-      target: { value: 'NFLX' },
-    });
-    fireEvent.click(await screen.findByText('NFLX'));
+    expect(store.getState().portfolio.holdings).toHaveLength(5);
+    expect(holding('AAPL')).toMatchObject({ shares: 20, avgCost: 152.5 });
+  });
 
-    expect(await screen.findByText(/Market data unavailable for NFLX/)).toBeInTheDocument();
+  it('says so when nothing matches', () => {
+    open();
+    fireEvent.change(screen.getByLabelText('Search Stock'), { target: { value: 'zzz' } });
+    expect(screen.getByText(/No match/)).toBeInTheDocument();
+  });
+
+  it.each(['0', '-1', ''])('does not accept %j shares', (shares) => {
+    open('DIS');
+    fireEvent.change(screen.getByLabelText('Number of Shares'), { target: { value: shares } });
     expect(screen.getByRole('button', { name: 'Add to Portfolio' })).toBeDisabled();
   });
 });

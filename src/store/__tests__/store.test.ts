@@ -11,7 +11,7 @@ const openTab = async () => {
 // A browser tells the other tabs about a save; jsdom has only one window, so the tests do it by hand
 const announceSave = () =>
   window.dispatchEvent(
-    new StorageEvent('storage', { key: 'fintrack-state', newValue: localStorage.getItem('fintrack-state') })
+    new StorageEvent('storage', { key: 'fintrack-demo', newValue: localStorage.getItem('fintrack-demo') })
   );
 
 const lunch = { amount: 50, category: 'food' as const, description: 'Lunch in tab B', date: '2026-12-24' };
@@ -47,7 +47,7 @@ describe('store with two tabs open', () => {
   it('saves a change straight away', async () => {
     const tab = await openTab();
     tab.dispatch(addExpense(lunch));
-    expect(localStorage.getItem('fintrack-state')).toContain('Lunch in tab B');
+    expect(localStorage.getItem('fintrack-demo')).toContain('Lunch in tab B');
   });
 
   it('takes over a save without saving it again, and keeps its own loading flag', async () => {
@@ -59,7 +59,6 @@ describe('store with two tabs open', () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
     announceSave();
     expect(tabA.getState().expenses.expenses).toEqual(tabB.getState().expenses.expenses);
-    expect(tabA.getState().portfolio.historicalData).toEqual(tabB.getState().portfolio.historicalData);
     expect(tabA.getState().expenses.isLoading).toBe(true);
     expect(setItem).not.toHaveBeenCalled();
 
@@ -68,9 +67,9 @@ describe('store with two tabs open', () => {
   });
 
   it.each([
-    ['unreadable', () => localStorage.setItem('fintrack-state', '{"portfolio":')],
-    ['empty', () => localStorage.setItem('fintrack-state', '')],
-    ['removed', () => localStorage.removeItem('fintrack-state')],
+    ['unreadable', () => localStorage.setItem('fintrack-demo', '{"portfolio":')],
+    ['empty', () => localStorage.setItem('fintrack-demo', '')],
+    ['removed', () => localStorage.removeItem('fintrack-demo')],
   ])('keeps what it has when the saved text is %s', async (_, spoil) => {
     const tab = await openTab();
     tab.dispatch(addExpense(lunch));

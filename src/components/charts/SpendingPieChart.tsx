@@ -5,7 +5,6 @@ import {
   Cell,
   ResponsiveContainer,
   Tooltip,
-  Legend,
 } from 'recharts';
 import { SpendingByCategory, CATEGORY_CONFIG, ExpenseCategory } from '../../types';
 import { formatCurrency } from '../../utils/formatters';
@@ -54,24 +53,6 @@ const SpendingPieChart = ({ data, isLoading = false }: SpendingPieChartProps) =>
     return null;
   };
 
-  // Custom legend
-  const CustomLegend = ({ payload }: { payload?: Array<{ value: string; color: string }> }) => {
-    if (!payload) return null;
-    return (
-      <div className="flex flex-wrap justify-center gap-4 mt-4">
-        {payload.map((entry, index) => (
-          <div key={index} className="flex items-center gap-2">
-            <div
-              className="w-3 h-3 rounded-full"
-              style={{ backgroundColor: entry.color }}
-            />
-            <span className="text-xs text-gray-400">{entry.value}</span>
-          </div>
-        ))}
-      </div>
-    );
-  };
-
   if (isLoading) {
     return (
       <div className="h-[300px] flex items-center justify-center">
@@ -97,7 +78,7 @@ const SpendingPieChart = ({ data, isLoading = false }: SpendingPieChartProps) =>
       </div>
 
       {/* Pie chart */}
-      <div className="h-[250px]">
+      <div className="h-[200px]">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie
@@ -121,7 +102,6 @@ const SpendingPieChart = ({ data, isLoading = false }: SpendingPieChartProps) =>
               ))}
             </Pie>
             <Tooltip content={<CustomTooltip />} />
-            <Legend content={<CustomLegend />} />
           </PieChart>
         </ResponsiveContainer>
       </div>

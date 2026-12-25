@@ -4,7 +4,7 @@ import { RootState } from '../store/store';
 import { SpendingByCategory, ExpenseCategory, CATEGORY_CONFIG, Expense } from '../types';
 import { Card, CardHeader, CardTitle, Button, Modal } from '../components/common';
 import { SpendingPieChart } from '../components/charts';
-import { BudgetSummary, ExpenseForm, ExpenseList, SpendingSummary } from '../components/spending';
+import { ExpenseForm, ExpenseList, SpendingSummary } from '../components/spending';
 import { parseDay } from '../utils/formatters';
 
 const Spending = () => {
@@ -86,6 +86,7 @@ const Spending = () => {
         <div className="flex items-center gap-3">
           {/* Month Selector */}
           <select
+            aria-label="Month"
             value={selectedMonth}
             onChange={(e) => setSelectedMonth(e.target.value)}
             className="bg-dark-700 border border-dark-500 text-white rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent/50"
@@ -98,7 +99,7 @@ const Spending = () => {
             <option value="all">All months</option>
           </select>
           <Button onClick={() => setIsAddExpenseOpen(true)}>
-            <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
             Add Expense
@@ -137,10 +138,7 @@ const Spending = () => {
           </Card>
 
           {/* Summary Stats */}
-          <SpendingSummary />
-
-          {/* Budget Tracking */}
-          <BudgetSummary />
+          {selectedMonth !== 'all' && <SpendingSummary month={selectedMonth} />}
         </div>
 
         {/* Expense List */}
@@ -149,10 +147,10 @@ const Spending = () => {
             <CardHeader>
               <CardTitle>Expenses</CardTitle>
               <span className="text-sm text-gray-400">
-                {filteredExpenses.length} transactions
+                {filteredExpenses.length} {filteredExpenses.length === 1 ? 'transaction' : 'transactions'}
               </span>
             </CardHeader>
-            <div className="max-h-[600px] overflow-y-auto pr-2 -mr-2">
+            <div className="max-h-[770px] overflow-y-auto pr-2 -mr-2">
               <ExpenseList expenses={filteredExpenses} />
             </div>
           </Card>

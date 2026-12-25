@@ -1,151 +1,103 @@
 # FinTrack - Personal Finance Dashboard
 
-Full-stack portfolio tracker and spending manager for individual investors. Tracks holdings with live market data, calculates returns over configurable windows, and visualizes spending patterns -- all in one dashboard instead of scattered spreadsheets.
+A portfolio tracker and spending manager: a React dashboard, and a Django REST API with pandas analytics and market data from yfinance.
 
-**Live Demo:** [Frontend](https://fintrack-dashboard-dusky.vercel.app) | [Backend API](https://fintrack-api-4lux.onrender.com/api/)
+**Live demo:** https://fintrack-dashboard-dusky.vercel.app
+
+The live demo is the React dashboard on sample data. Its prices, holdings and spending are made up, it runs entirely in your browser, and it is not connected to the API. The API in `backend/` runs locally with the steps below.
 
 ## Screenshots
 
 ### Dashboard
 ![Dashboard](./screenshots/dashboard.png)
-*Portfolio overview with interactive performance chart and holdings list*
 
-### Spending Tracker
+### Spending
 ![Spending](./screenshots/spending.png)
-*Expense tracking with category breakdown pie chart*
 
-### Mobile View
-![Mobile](./screenshots/mobile.png)
-*Fully responsive design for mobile devices*
+### Phone
+<img src="./screenshots/mobile.png" alt="Dashboard on a phone" width="300" />
 
-## Features
+## What the live demo does
 
-### Portfolio Dashboard
-- **Real-time portfolio tracking** with total value and daily change
-- **Interactive line charts** showing portfolio performance (1W, 1M, 3M, 1Y views)
-- **Holdings management** with current price, daily change, and total value
-- **Visual indicators** - green for gains, red for losses
+- **Portfolio:** total value, gain, day change, and a chart of what your holdings were worth over the past week, month, 3 months or year
+- **Holdings:** add stocks from a built-in list of 12 at sample prices, remove them, and see the gain on each
+- **Spending:** add and delete expenses, see a month's total by category, and compare it with the month before
+- **Watchlist:** add and remove stocks, see the day's biggest gainer and loser, and add a watched stock to the portfolio
+- **Your changes** are saved in your browser. Every add or delete can be undone, and "Reset demo data" brings the sample back
 
-### Spending Tracker
-- **Expense entry** with amount, category, date, and description
-- **Pie chart breakdown** by category (Food, Transport, Entertainment, Bills, Other)
-- **Monthly comparison** showing spending trends
-- **Category insights** with percentage breakdown
-- **Budget tracking** with per-category limits and over-budget alerts
+The figures are fixed and come from one place ([`src/data/sampleData.ts`](./src/data/sampleData.ts)), so the chart, the gain and the monthly totals always agree.
 
-### Watchlist
-- **Track stocks** without owning them
-- **Quick view** of price and daily change
-- **Easy add to portfolio** from watchlist
-- **Top movers** highlighting best/worst performers
+## What the backend does
 
-### Data Export
-- **CSV export** for portfolio holdings and transactions
-- **CSV export** for spending entries
+These are API features in `backend/`, covered by its tests. The dashboard has no sign-in screen yet, so none of them show in the demo.
 
-### Design
-- **Dark mode by default** - easy on the eyes
-- **Clean, minimal UI** inspired by modern finance apps
-- **Smooth animations** on data updates and page transitions
-- **Fully responsive** - works on mobile
+- **Accounts:** token sign-up, sign-in and sign-out. Each user sees only their own data
+- **Portfolios:** create, read, update and delete portfolios, holdings and transactions (buy, sell, dividend)
+- **Market data:** quotes and price history from yfinance, cached for 5 minutes
+- **Returns:** a portfolio's value over 1W, 1M, 3M, 1Y or 5 years, built with pandas from historical prices
+- **Allocation:** weight per sector and a diversification score
+- **Spending analytics:** category breakdown, unusual months, rolling averages with a trend line, and a report for any date range
+- **Budgets:** a limit per category, with what is spent, what is left and whether it is over
+- **CSV export:** holdings with transactions, and spending
+- **Watchlist:** watched stocks with a target price and notes
 
 ## Tech Stack
 
 | Technology | Purpose |
 |-|-|
-| **Django + DRF** | Backend API with ORM and browsable API |
-| **PostgreSQL** | Relational database with JSON column support |
-| **pandas + yfinance** | Portfolio analytics and live market data |
-| **React 18** | UI library with hooks |
-| **TypeScript** | Type safety and better DX |
-| **Redux Toolkit** | Global state management |
-| **Tailwind CSS** | Utility-first styling |
-| **Recharts** | Data visualization |
-| **Docker Compose** | Local development environment |
+| **React 18 + TypeScript** | Dashboard |
+| **Redux Toolkit** | State, saved to localStorage |
+| **Tailwind CSS** | Styling |
+| **Recharts** | Portfolio and spending charts |
+| **Django + DRF** | API, admin and browsable API |
+| **PostgreSQL** | Database |
+| **pandas + yfinance** | Analytics and market data |
+| **Docker Compose** | Runs everything locally |
 
 ## Architecture Decisions
 
-- **Django over FastAPI** — Django's built-in admin interface provides immediate data management UI without building custom CRUD views. The ORM with migrations handles schema evolution as the portfolio model grew. DRF (Django REST Framework) provides serializers, viewsets, and browsable API for faster API development.
+- **Django over FastAPI:** the built-in admin gives a data management UI without custom views, migrations handle schema changes, and DRF provides serializers, viewsets and a browsable API.
 
-- **pandas for portfolio analytics** — Single-user scale data (hundreds of holdings, not millions) makes pandas the right tool. Rich financial functions (rolling windows, percentage changes, resampling) integrate naturally with yfinance data. NumPy operations handle returns calculations efficiently.
+- **pandas for analytics:** a personal portfolio is hundreds of rows, not millions. Rolling windows, resampling and grouping fit naturally with yfinance data.
 
-- **yfinance for market data** — Free, no API key required, covers all major exchanges. Good enough for a personal portfolio tracker where real-time data isn't critical. The `download()` API handles batch requests for multiple tickers efficiently.
+- **yfinance for market data:** free, needs no API key and covers the major exchanges. Prices can be delayed, which is fine for a personal tracker. `download()` fetches several tickers in one call.
 
-- **Redux Toolkit for frontend state** — Centralized portfolio state prevents prop-drilling across dashboard components. RTK Query handles API caching and invalidation automatically. Redux DevTools simplify debugging state changes during development.
+- **Redux Toolkit for state:** holdings, watchlist and expenses are shared by several pages. One store also makes saving, undo and reset simple.
 
-- **PostgreSQL over SQLite** — Needed concurrent read/write access for background data refresh jobs. JSON column support stores flexible metadata per holding. Better date/time functions for financial time series queries.
+- **PostgreSQL over SQLite:** several gunicorn workers can read and write at the same time.
 
 ## Getting Started
 
-### Prerequisites
+### Dashboard
 
-- Node.js 18+ and npm
+Needs Node.js 18+.
 
-### Installation
+```bash
+git clone https://github.com/PohTeyToe/FinTrack.git
+cd FinTrack
+npm install
+npm run dev
+```
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/PohTeyToe/fintrack.git
-   cd fintrack
-   ```
-
-2. **Install dependencies**
-   ```bash
-   npm install
-   ```
-
-3. **Start the development server**
-   ```bash
-   npm run dev
-   ```
-
-4. **Open your browser**
-   Navigate to `http://localhost:3000`
+It opens at `http://localhost:3000`, on the same sample data as the live demo.
 
 ## Project Structure
 
 ```
-src/
-├── components/
-│   ├── charts/           # Chart components (Portfolio, Spending, Mini)
-│   ├── common/           # Reusable UI components
-│   ├── portfolio/        # Portfolio-specific components
-│   ├── spending/         # Spending tracker components
-│   └── watchlist/        # Watchlist components
-├── hooks/                # Custom React hooks
-├── pages/                # Page components
-├── store/                # Redux slices and store
-├── types/                # TypeScript interfaces
-├── utils/                # Utility functions
-├── App.tsx               # Root component
-└── main.tsx              # Entry point
+src/                      # React dashboard
+├── components/           # charts, common, portfolio, spending, watchlist
+├── data/                 # The demo's sample data
+├── hooks/                # Portfolio totals and history
+├── pages/                # Dashboard, Spending, Watchlist
+├── services/api.ts       # Typed client for the API, not used by the pages yet
+├── store/                # Redux slices, saving, reset
+└── utils/                # Formatting
+backend/                  # Django API
+├── portfolio/            # Portfolios, holdings, market data, returns
+├── analytics/            # Spending, budgets, reports
+├── watchlist/            # Watched stocks
+└── fixtures/             # Demo data for a local database
 ```
-
-## Key Features Explained
-
-### State Management
-- **Redux Toolkit** for predictable state updates
-- **localStorage persistence** - your data survives refresh
-- **Optimistic updates** for snappy UX
-
-### Custom Hooks
-- `usePortfolioSummary` - Calculates portfolio statistics
-- `usePortfolioHistory` - Sample history scaled to the current total, filtered by time range
-- `useStockData` - Fetches and caches stock quotes
-- `useLocalStorage` - Syncs state with localStorage
-
-### Data Visualization
-- **Area charts** for portfolio performance
-- **Pie charts** for spending breakdown
-- **Mini sparklines** for quick stock trends
-
-## Responsive Design
-
-The app is fully responsive with:
-- Mobile-first approach
-- Collapsible navigation on small screens
-- Touch-friendly interactions
-- Optimized chart sizes for different viewports
 
 ## Backend Setup
 
@@ -159,10 +111,7 @@ cp .env.example .env
 |-|-|-|
 | `DJANGO_SECRET_KEY` | `dev-secret-key-change-me` | Django secret key (change in prod) |
 | `DJANGO_DEBUG` | `True` | Debug mode toggle |
-| `DB_HOST` | `localhost` | PostgreSQL host |
-| `DB_NAME` | `fintrack` | Database name |
-| `DB_USER` | `fintrack` | Database user |
-| `DB_PASSWORD` | `fintrack` | Database password |
+| `DATABASE_URL` | `postgresql://fintrack:fintrack@localhost:5432/fintrack` | PostgreSQL connection |
 
 Start everything with Docker:
 
@@ -170,12 +119,15 @@ Start everything with Docker:
 docker-compose up -d
 ```
 
+The API is then at `http://localhost:8000/api/` and the dashboard at `http://localhost`.
+
 Or run the backend manually (requires a local PostgreSQL instance):
 
 ```bash
 cd backend
 pip install -r requirements.txt
 python manage.py migrate
+python manage.py loaddata fixtures/demo_data.json   # optional
 python manage.py runserver
 ```
 
@@ -232,12 +184,12 @@ curl http://localhost:8000/api/portfolios/1/returns/?period=1M \
 curl -X POST http://localhost:8000/api/holdings/ \
   -H "Content-Type: application/json" \
   -H "Authorization: Token <token>" \
-  -d '{"portfolio": 1, "symbol": "AAPL", "shares": "10", "avg_cost": "150.00", "sector": "technology"}'
+  -d '{"portfolio": 1, "symbol": "AAPL", "shares": "10", "avg_cost": "150.00", "current_price": "175.00", "sector": "technology"}'
 ```
 
 **Spending analytics (3-month pattern analysis)**
 ```bash
-curl http://localhost:8000/api/analytics/spending/patterns/?period=3M \
+curl http://localhost:8000/api/analytics/spending/breakdown/?period=3M \
   -H "Authorization: Token <token>"
 ```
 
@@ -286,38 +238,31 @@ curl -X POST http://localhost:8000/api/watchlist/ \
 
 ## Deployment
 
-### Frontend (Vercel)
-1. Connect the repository on [Vercel](https://vercel.com)
-2. Set `VITE_API_BASE_URL` to your Render backend URL
-3. Deploy — `vercel.json` configures the build automatically
-
-### Backend (Render)
-1. Connect the repository on [Render](https://render.com)
-2. Create a new Blueprint from `render.yaml`
-3. Render will provision the PostgreSQL database and Django service automatically
-4. Demo data is loaded automatically on first deploy
-
-See live links at the top of this README.
+- **Dashboard:** Vercel, configured by `vercel.json`. It needs no settings, since it runs on sample data.
+- **Backend:** `render.yaml` describes the service and its database for [Render](https://render.com). There is no public API to try at the moment.
 
 ## Testing
 
 ```bash
-# Frontend (84 tests)
+# Frontend (112 tests)
 npm test
 
-# Backend (70 tests)
+# Backend (75 tests)
 cd backend && pytest
 ```
 
 ## Known Issues
 
-- Market data refresh is synchronous — large portfolios (50+ tickers) can timeout on the API call
+- The dashboard and the API are not connected yet; that needs a sign-in screen
+- A holding's current price in the API is stored, not refreshed from yfinance
+- Prices for the returns endpoint are fetched during the request, so large portfolios can time out
 - Returns calculation assumes all transactions are in USD; no multi-currency support
 - yfinance occasionally returns stale data for less-traded securities
-- Portfolio allocation chart doesn't account for pending sell orders
+- Price alerts have a table and an endpoint, but nothing triggers them yet
 
 ## Roadmap
 
+- [ ] Sign-in screen, and the dashboard on the API's data
 - [ ] Background task queue (Celery) for async market data refresh
 - [ ] Multi-currency portfolio support with exchange rate conversion
 - [ ] Tax-loss harvesting analysis and suggestions

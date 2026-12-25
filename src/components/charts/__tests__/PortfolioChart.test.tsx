@@ -34,7 +34,6 @@ describe('PortfolioChart', () => {
     expect(screen.getByText('1M')).toBeInTheDocument();
     expect(screen.getByText('3M')).toBeInTheDocument();
     expect(screen.getByText('1Y')).toBeInTheDocument();
-    expect(screen.getByText('ALL')).toBeInTheDocument();
   });
 
   it('calls onTimeRangeChange when a range button is clicked', () => {

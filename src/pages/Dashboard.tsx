@@ -8,7 +8,7 @@ import { Card, CardHeader, CardTitle } from '../components/common';
 import { PortfolioChart, SpendingPieChart } from '../components/charts';
 import { PortfolioSummary, HoldingsList, AddStockModal } from '../components/portfolio';
 import { WatchlistCard } from '../components/watchlist';
-import { ExpenseList, SpendingSummary } from '../components/spending';
+import { ExpenseList } from '../components/spending';
 import { parseDay } from '../utils/formatters';
 
 const Dashboard = () => {
@@ -66,10 +66,10 @@ const Dashboard = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Portfolio Chart - Takes 2 columns */}
         <div className="lg:col-span-2">
-          <Card variant="default" padding="md">
+          <Card variant="default" padding="md" className="h-full flex flex-col">
             <CardHeader>
               <CardTitle>Portfolio Performance</CardTitle>
-              <span className="text-sm text-gray-400">Sample history</span>
+              <span className="hidden sm:inline text-sm text-gray-400">Your current holdings</span>
             </CardHeader>
             <PortfolioChart
               data={historicalData}
@@ -119,10 +119,10 @@ const Dashboard = () => {
             <WatchlistCard compact />
           </Card>
 
-          {/* Spending Summary */}
+          {/* Recent Transactions */}
           <Card variant="default" padding="md">
             <CardHeader>
-              <CardTitle>Spending Summary</CardTitle>
+              <CardTitle>Recent Expenses</CardTitle>
               <Link
                 to="/spending"
                 className="text-sm text-accent hover:text-accent-light transition-colors"
@@ -130,15 +130,7 @@ const Dashboard = () => {
                 View all →
               </Link>
             </CardHeader>
-            <SpendingSummary />
-          </Card>
-
-          {/* Recent Transactions */}
-          <Card variant="default" padding="md">
-            <CardHeader>
-              <CardTitle>Recent Expenses</CardTitle>
-            </CardHeader>
-            <ExpenseList limit={3} showDelete={false} />
+            <ExpenseList limit={2} showDelete={false} />
           </Card>
         </div>
       </div>

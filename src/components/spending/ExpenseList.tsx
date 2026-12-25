@@ -4,6 +4,7 @@ import { RootState } from '../../store/store';
 import { removeExpense } from '../../store/expensesSlice';
 import { CATEGORY_CONFIG, Expense } from '../../types';
 import { formatCurrency, formatDate } from '../../utils/formatters';
+import { useNotice } from '../common';
 
 interface ExpenseListProps {
   /** Expenses to show; every stored expense when omitted */
@@ -16,6 +17,7 @@ const ExpenseList = ({ expenses: selectedExpenses, limit, showDelete = true }: E
   const allExpenses = useSelector((state: RootState) => state.expenses.expenses);
   const expenses = selectedExpenses ?? allExpenses;
   const dispatch = useDispatch();
+  const announce = useNotice();
 
   const displayedExpenses = useMemo(() => {
     return limit ? expenses.slice(0, limit) : expenses;
@@ -38,9 +40,8 @@ const ExpenseList = ({ expenses: selectedExpenses, limit, showDelete = true }: E
     );
   }, [displayedExpenses]);
 
-  const handleRemove = (id: string) => {
-    dispatch(removeExpense(id));
-  };
+  const handleRemove = ({ id, description, amount }: Expense) =>
+    announce(`Deleted ${description}, ${formatCurrency(amount)}.`, () => dispatch(removeExpense(id)));
 
   if (expenses.length === 0) {
     return (
@@ -93,7 +94,8 @@ const ExpenseList = ({ expenses: selectedExpenses, limit, showDelete = true }: E
                     </span>
                     {showDelete && (
                       <button
-                        onClick={() => handleRemove(expense.id)}
+                        onClick={() => handleRemove(expense)}
+                        aria-label={`Delete ${expense.description}`}
                         className="p-1.5 text-gray-500 hover:text-loss hover:bg-loss/10 rounded-lg transition-colors"
                       >
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

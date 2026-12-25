@@ -1,6 +1,7 @@
 // Watchlist state management
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { WatchlistItem } from '../types';
+import { sampleWatchlist } from '../data/sampleData';
 
 interface WatchlistState {
   items: WatchlistItem[];
@@ -8,44 +9,8 @@ interface WatchlistState {
   error: string | null;
 }
 
-// Mock initial watchlist data
-const initialWatchlist: WatchlistItem[] = [
-  {
-    id: '1',
-    symbol: 'AMD',
-    name: 'Advanced Micro Devices',
-    currentPrice: 145.67,
-    dailyChange: 3.21,
-    dailyChangePercent: 2.25,
-  },
-  {
-    id: '2',
-    symbol: 'META',
-    name: 'Meta Platforms Inc.',
-    currentPrice: 505.42,
-    dailyChange: -8.15,
-    dailyChangePercent: -1.59,
-  },
-  {
-    id: '3',
-    symbol: 'AMZN',
-    name: 'Amazon.com Inc.',
-    currentPrice: 185.30,
-    dailyChange: 2.45,
-    dailyChangePercent: 1.34,
-  },
-  {
-    id: '4',
-    symbol: 'NFLX',
-    name: 'Netflix Inc.',
-    currentPrice: 478.92,
-    dailyChange: 11.23,
-    dailyChangePercent: 2.40,
-  },
-];
-
 const initialState: WatchlistState = {
-  items: initialWatchlist,
+  items: sampleWatchlist(),
   isLoading: false,
   error: null,
 };

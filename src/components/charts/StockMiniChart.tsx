@@ -1,58 +1,48 @@
-import { useMemo } from 'react';
-import { LineChart, Line, ResponsiveContainer } from 'recharts';
+import { priceHistory } from '../../data/sampleData';
+
+/** About a month of trading days */
+const DAYS = 22;
+const WIDTH = 100;
+const HEIGHT = 40;
 
 interface StockMiniChartProps {
-  data?: number[];
-  isPositive?: boolean;
-  height?: number;
+  symbol: string;
+  className?: string;
 }
 
-// Generate mock mini chart data
-const generateMockData = (isPositive: boolean) => {
-  const data = [];
-  let value = 100;
-  const trend = isPositive ? 0.02 : -0.02;
+/** The stock's sample price over the last month, green when it ended higher than it began */
+const StockMiniChart = ({ symbol, className = 'w-20 h-10' }: StockMiniChartProps) => {
+  const prices = priceHistory(symbol).slice(-DAYS);
+  if (prices.length === 0) return <div className={className} />;
 
-  for (let i = 0; i < 20; i++) {
-    const change = (Math.random() - 0.5) * 3 + trend * 5;
-    value = Math.max(90, Math.min(110, value + change));
-    data.push({ value });
-  }
-
-  return data;
-};
-
-const StockMiniChart = ({
-  data,
-  isPositive = true,
-  height = 40,
-}: StockMiniChartProps) => {
-  const chartData = useMemo(() => {
-    if (data && data.length > 0) {
-      return data.map((value) => ({ value }));
-    }
-    return generateMockData(isPositive);
-  }, [data, isPositive]);
-
-  const color = isPositive ? '#00d395' : '#ff5252';
+  const low = Math.min(...prices);
+  const high = Math.max(...prices);
+  const points = prices
+    .map((price, i) => {
+      const x = (i / (prices.length - 1)) * WIDTH;
+      const y = HEIGHT - 3 - ((price - low) / (high - low)) * (HEIGHT - 6);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(' ');
 
   return (
-    <div style={{ height, width: 80 }}>
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={chartData}>
-          <Line
-            type="monotone"
-            dataKey="value"
-            stroke={color}
-            strokeWidth={1.5}
-            dot={false}
-            animationDuration={500}
-          />
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
+    <svg
+      className={`${className} ${prices[prices.length - 1] >= prices[0] ? 'text-gain' : 'text-loss'}`}
+      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+      preserveAspectRatio="none"
+      role="img"
+      aria-label={`${symbol} over the last month`}
+    >
+      <polyline
+        points={points}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.5}
+        strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
   );
 };
 
 export default StockMiniChart;
-

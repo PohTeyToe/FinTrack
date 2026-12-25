@@ -1,9 +1,8 @@
 /**
- * API service module for communicating with the Django backend.
+ * Typed client for the main endpoints of the Django API in backend/.
  *
- * Provides typed functions for every backend endpoint.
- * Falls back to the existing frontend mock data when the
- * backend is unreachable (development without Docker).
+ * The pages do not use it yet: they run on the sample data in data/sampleData.ts,
+ * because the frontend has no sign-in screen and the API requires a token.
  */
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';

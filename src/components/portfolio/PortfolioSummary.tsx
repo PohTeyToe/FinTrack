@@ -28,7 +28,7 @@ const PortfolioSummary = () => {
       ),
     },
     {
-      label: "Today's Change",
+      label: 'Day Change',
       value: formatChange(summary.dailyChange),
       change: summary.dailyChangePercent,
       isGain: summary.dailyChange >= 0,

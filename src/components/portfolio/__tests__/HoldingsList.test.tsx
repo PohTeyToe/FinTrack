@@ -38,7 +38,7 @@ function makeStore(holdings = mockHoldings) {
       expenses: expensesReducer,
     },
     preloadedState: {
-      portfolio: { holdings, historicalData: [], isLoading: false, error: null },
+      portfolio: { holdings, isLoading: false, error: null },
     },
   });
 }

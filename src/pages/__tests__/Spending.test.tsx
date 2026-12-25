@@ -5,9 +5,6 @@ import { configureStore } from '@reduxjs/toolkit';
 import expensesReducer from '../../store/expensesSlice';
 import Spending from '../Spending';
 
-// The budget card loads from the backend, which these tests do not need
-vi.mock('../../components/spending/BudgetSummary', () => ({ default: () => null }));
-
 function renderSpending(expenses: Array<{ id: string; amount: number; category: 'food' | 'bills'; description: string; date: string }>) {
   const store = configureStore({
     reducer: { expenses: expensesReducer },
@@ -41,12 +38,12 @@ describe('Spending month selector', () => {
 
   it('lists only the selected month, matching the count', () => {
     renderSpending(expenses);
-    expect(screen.getByText('1 transactions')).toBeInTheDocument();
+    expect(screen.getByText('1 transaction')).toBeInTheDocument();
     expect(screen.getByText('December lunch')).toBeInTheDocument();
     expect(screen.queryByText('November power')).toBeNull();
 
     selectMonth('2026-11');
-    expect(screen.getByText('1 transactions')).toBeInTheDocument();
+    expect(screen.getByText('1 transaction')).toBeInTheDocument();
     expect(screen.getByText('November power')).toBeInTheDocument();
     expect(screen.queryByText('December lunch')).toBeNull();
   });
@@ -85,6 +82,14 @@ describe('Spending month selector', () => {
 
   it('shows a fall in spending without a plus sign', () => {
     renderSpending(expenses);
-    expect(screen.getByText(/vs last month/)).toHaveTextContent('-75.00% vs last month');
+    expect(screen.getByText(/vs the same days/)).toHaveTextContent('-75.00% vs the same days of November');
+  });
+
+  it('gives the total of the selected month, not the current one', () => {
+    renderSpending(expenses);
+    selectMonth('2026-11');
+    expect(screen.queryByText('This Month')).toBeNull();
+    expect(screen.getByText('November 2026', { selector: 'p' }).nextElementSibling).toHaveTextContent('$80.00');
+    expect(screen.getByText('October Total').nextElementSibling).toHaveTextContent('$0.00');
   });
 });

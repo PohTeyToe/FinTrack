@@ -1,94 +1,16 @@
 // Portfolio state management with Redux Toolkit
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
-import { Holding, ChartDataPoint } from '../types';
+import { Holding } from '../types';
+import { sampleHoldings } from '../data/sampleData';
 
 interface PortfolioState {
   holdings: Holding[];
-  historicalData: ChartDataPoint[];
   isLoading: boolean;
   error: string | null;
 }
 
-// Mock initial holdings data
-const initialHoldings: Holding[] = [
-  {
-    id: '1',
-    symbol: 'AAPL',
-    name: 'Apple Inc.',
-    shares: 15,
-    avgCost: 142.50,
-    currentPrice: 178.72,
-    dailyChange: 2.34,
-    dailyChangePercent: 1.33,
-  },
-  {
-    id: '2',
-    symbol: 'GOOGL',
-    name: 'Alphabet Inc.',
-    shares: 8,
-    avgCost: 98.20,
-    currentPrice: 141.80,
-    dailyChange: -1.25,
-    dailyChangePercent: -0.87,
-  },
-  {
-    id: '3',
-    symbol: 'MSFT',
-    name: 'Microsoft Corp.',
-    shares: 12,
-    avgCost: 285.00,
-    currentPrice: 378.91,
-    dailyChange: 4.56,
-    dailyChangePercent: 1.22,
-  },
-  {
-    id: '4',
-    symbol: 'TSLA',
-    name: 'Tesla Inc.',
-    shares: 5,
-    avgCost: 210.00,
-    currentPrice: 251.28,
-    dailyChange: -8.42,
-    dailyChangePercent: -3.24,
-  },
-  {
-    id: '5',
-    symbol: 'NVDA',
-    name: 'NVIDIA Corp.',
-    shares: 10,
-    avgCost: 420.00,
-    currentPrice: 495.22,
-    dailyChange: 12.85,
-    dailyChangePercent: 2.66,
-  },
-];
-
-// Generate mock historical data
-const generateHistoricalData = (): ChartDataPoint[] => {
-  const data: ChartDataPoint[] = [];
-  const today = new Date();
-  let value = 42000;
-  
-  for (let i = 365; i >= 0; i--) {
-    const date = new Date(today);
-    date.setDate(date.getDate() - i);
-    
-    // Add some realistic variation
-    const change = (Math.random() - 0.48) * 800;
-    value = Math.max(35000, Math.min(55000, value + change));
-    
-    data.push({
-      date: date.toISOString().split('T')[0],
-      value: Math.round(value * 100) / 100,
-    });
-  }
-  
-  return data;
-};
-
 const initialState: PortfolioState = {
-  holdings: initialHoldings,
-  historicalData: generateHistoricalData(),
+  holdings: sampleHoldings(),
   isLoading: false,
   error: null,
 };
@@ -97,7 +19,15 @@ const portfolioSlice = createSlice({
   name: 'portfolio',
   initialState,
   reducers: {
+    // More of a stock already held joins its row, at the average cost of both
     addHolding: (state, action: PayloadAction<Omit<Holding, 'id'>>) => {
+      const held = state.holdings.find(h => h.symbol === action.payload.symbol);
+      if (held) {
+        const shares = held.shares + action.payload.shares;
+        held.avgCost = (held.avgCost * held.shares + action.payload.avgCost * action.payload.shares) / shares;
+        held.shares = shares;
+        return;
+      }
       const newHolding: Holding = {
         ...action.payload,
         id: Date.now().toString(),

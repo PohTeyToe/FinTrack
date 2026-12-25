@@ -1,7 +1,7 @@
 // Expense state management
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
-import { Expense, ExpenseCategory } from '../types';
-import { toDayString } from '../utils/formatters';
+import { Expense } from '../types';
+import { sampleExpenses } from '../data/sampleData';
 
 interface ExpensesState {
   expenses: Expense[];
@@ -9,63 +9,12 @@ interface ExpensesState {
   error: string | null;
 }
 
-// Generate mock expenses for the past 2 months
-const generateMockExpenses = (): Expense[] => {
-  const expenses: Expense[] = [];
-  const categories: ExpenseCategory[] = ['food', 'transport', 'entertainment', 'bills', 'other'];
-  const descriptions: Record<ExpenseCategory, string[]> = {
-    food: ['Grocery shopping', 'Restaurant dinner', 'Coffee shop', 'Lunch takeout', 'Fast food'],
-    transport: ['Gas station', 'Uber ride', 'Bus pass', 'Parking fee', 'Car maintenance'],
-    entertainment: ['Movie tickets', 'Netflix subscription', 'Concert tickets', 'Video game', 'Books'],
-    bills: ['Electric bill', 'Internet bill', 'Phone bill', 'Water bill', 'Insurance'],
-    other: ['Amazon purchase', 'Gift', 'Clothes', 'Home supplies', 'Personal care'],
-  };
-
-  const today = new Date();
-  
-  for (let i = 0; i < 45; i++) {
-    const date = new Date(today);
-    date.setDate(date.getDate() - Math.floor(Math.random() * 60));
-    
-    const category = categories[Math.floor(Math.random() * categories.length)];
-    const descList = descriptions[category];
-    const description = descList[Math.floor(Math.random() * descList.length)];
-    
-    let amount: number;
-    switch (category) {
-      case 'food':
-        amount = 15 + Math.random() * 100;
-        break;
-      case 'transport':
-        amount = 10 + Math.random() * 80;
-        break;
-      case 'entertainment':
-        amount = 10 + Math.random() * 60;
-        break;
-      case 'bills':
-        amount = 50 + Math.random() * 150;
-        break;
-      default:
-        amount = 20 + Math.random() * 100;
-    }
-
-    expenses.push({
-      id: `exp-${i}`,
-      amount: Math.round(amount * 100) / 100,
-      category,
-      description,
-      date: toDayString(date),
-    });
-  }
-
-  return expenses.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-};
-
-const initialState: ExpensesState = {
-  expenses: generateMockExpenses(),
+// Worked out when the state is first needed, so a reset after midnight ends at the new day
+const initialState = (): ExpensesState => ({
+  expenses: sampleExpenses(new Date()),
   isLoading: false,
   error: null,
-};
+});
 
 const expensesSlice = createSlice({
   name: 'expenses',

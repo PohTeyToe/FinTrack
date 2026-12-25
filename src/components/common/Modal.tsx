@@ -50,6 +50,9 @@ const Modal = ({ isOpen, onClose, title, children, size = 'md' }: ModalProps) =>
       {/* Modal */}
       <div className="flex min-h-full items-center justify-center p-4">
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
           className={`
             relative w-full ${sizes[size]}
             bg-dark-800 border border-dark-600 rounded-2xl shadow-2xl
@@ -63,6 +66,7 @@ const Modal = ({ isOpen, onClose, title, children, size = 'md' }: ModalProps) =>
               <h2 className="text-xl font-semibold text-white">{title}</h2>
               <button
                 onClick={onClose}
+                aria-label="Close"
                 className="p-2 text-gray-400 hover:text-white hover:bg-dark-600 rounded-lg transition-colors"
               >
                 <svg

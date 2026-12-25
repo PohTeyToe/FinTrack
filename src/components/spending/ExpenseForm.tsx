@@ -2,8 +2,8 @@ import { useState, useCallback } from 'react';
 import { useDispatch } from 'react-redux';
 import { addExpense } from '../../store/expensesSlice';
 import { ExpenseCategory, CATEGORY_CONFIG } from '../../types';
-import { toDayString } from '../../utils/formatters';
-import { Input, Button } from '../common';
+import { formatCurrency, toDayString } from '../../utils/formatters';
+import { Input, Button, useNotice } from '../common';
 
 interface ExpenseFormProps {
   /** Called with the new expense's YYYY-MM-DD date */
@@ -12,6 +12,7 @@ interface ExpenseFormProps {
 
 const ExpenseForm = ({ onSuccess }: ExpenseFormProps) => {
   const dispatch = useDispatch();
+  const announce = useNotice();
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState<ExpenseCategory>('other');
   const [description, setDescription] = useState('');
@@ -22,12 +23,13 @@ const ExpenseForm = ({ onSuccess }: ExpenseFormProps) => {
 
     if (!amount || parseFloat(amount) <= 0) return;
 
-    dispatch(addExpense({
+    const expense = {
       amount: parseFloat(amount),
       category,
       description: description || CATEGORY_CONFIG[category].label,
       date,
-    }));
+    };
+    announce(`Added ${expense.description}, ${formatCurrency(expense.amount)}.`, () => dispatch(addExpense(expense)));
 
     // Reset form
     setAmount('');
@@ -36,7 +38,7 @@ const ExpenseForm = ({ onSuccess }: ExpenseFormProps) => {
     setDate(toDayString(new Date()));
 
     onSuccess?.(date);
-  }, [amount, category, description, date, dispatch, onSuccess]);
+  }, [amount, category, description, date, dispatch, announce, onSuccess]);
 
   const categories = Object.entries(CATEGORY_CONFIG) as [ExpenseCategory, typeof CATEGORY_CONFIG[ExpenseCategory]][];
 

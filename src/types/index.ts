@@ -30,26 +30,6 @@ export interface WatchlistItem {
   dailyChangePercent: number;
 }
 
-export interface StockQuote {
-  symbol: string;
-  name: string;
-  price: number;
-  change: number;
-  changePercent: number;
-  high: number;
-  low: number;
-  open: number;
-  previousClose: number;
-  volume: number;
-}
-
-export interface StockSearchResult {
-  symbol: string;
-  name: string;
-  type: string;
-  region: string;
-}
-
 export interface PortfolioSummary {
   totalValue: number;
   totalCost: number;
@@ -72,7 +52,7 @@ export interface SpendingByCategory {
   color: string;
 }
 
-export type TimeRange = '1W' | '1M' | '3M' | '1Y' | 'ALL';
+export type TimeRange = '1W' | '1M' | '3M' | '1Y';
 
 export interface ApiError {
   message: string;

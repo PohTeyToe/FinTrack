@@ -95,8 +95,8 @@ describe('truncateText', () => {
 });
 
 describe('formatChartDate', () => {
-  it('gives the full year on the ALL range, so a month cannot be read as a day', () => {
-    expect(formatChartDate('2025-12-10', 'ALL')).toBe('Dec 2025');
+  it('gives the full year on the 1Y range, so a month cannot be read as a day', () => {
+    expect(formatChartDate('2025-12-10', '1Y')).toBe('Dec 2025');
     expect(formatChartDate('2026-12-25', '1M')).toBe('Dec 25');
   });
 });

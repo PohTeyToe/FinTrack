@@ -33,7 +33,7 @@ const Watchlist = () => {
           <p className="text-gray-400 mt-1">Track stocks you're interested in</p>
         </div>
         <Button onClick={() => setIsAddModalOpen(true)}>
-          <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
           </svg>
           Add to Watchlist
@@ -48,21 +48,21 @@ const Watchlist = () => {
           <p className="text-xs text-gray-500 mt-1">stocks</p>
         </Card>
         <Card variant="gradient" padding="md">
-          <p className="text-sm text-gray-400 mb-1">Gainers Today</p>
+          <p className="text-sm text-gray-400 mb-1">Gainers</p>
           <p className="text-2xl font-bold text-gain">{summary.gainers}</p>
           <p className="text-xs text-gray-500 mt-1">stocks up</p>
         </Card>
         <Card variant="gradient" padding="md">
-          <p className="text-sm text-gray-400 mb-1">Losers Today</p>
+          <p className="text-sm text-gray-400 mb-1">Losers</p>
           <p className="text-2xl font-bold text-loss">{summary.losers}</p>
           <p className="text-xs text-gray-500 mt-1">stocks down</p>
         </Card>
         <Card variant="gradient" padding="md">
-          <p className="text-sm text-gray-400 mb-1">Avg. Change</p>
+          <p className="text-sm text-gray-400 mb-1">Avg. Day Change</p>
           <p className={`text-2xl font-bold ${summary.avgChange >= 0 ? 'text-gain' : 'text-loss'}`}>
             {formatPercent(summary.avgChange)}
           </p>
-          <p className="text-xs text-gray-500 mt-1">today</p>
+          <p className="text-xs text-gray-500 mt-1">across the list</p>
         </Card>
       </div>
 
@@ -92,7 +92,8 @@ const Watchlist = () => {
                 </div>
               </div>
               <div className="mt-4">
-                <StockMiniChart isPositive={true} height={50} />
+                <StockMiniChart symbol={topGainer.symbol} className="w-full h-12" />
+                <p className="mt-2 text-xs text-gray-400">Past month</p>
               </div>
             </Card>
           )}
@@ -120,7 +121,8 @@ const Watchlist = () => {
                 </div>
               </div>
               <div className="mt-4">
-                <StockMiniChart isPositive={false} height={50} />
+                <StockMiniChart symbol={topLoser.symbol} className="w-full h-12" />
+                <p className="mt-2 text-xs text-gray-400">Past month</p>
               </div>
             </Card>
           )}
