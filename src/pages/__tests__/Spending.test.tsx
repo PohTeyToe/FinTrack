@@ -117,7 +117,11 @@ it('keeps keyboard focus inside the expense dialog', () => {
   renderSpending(expenses);
   const open = screen.getByRole('button', { name: 'Add Expense' });
   open.focus();
+  // Only a modal dialog keeps focus inside, and jsdom can't tell the two apart
+  const showModal = vi.spyOn(HTMLDialogElement.prototype, 'showModal');
   fireEvent.click(open);
+  expect(showModal).toHaveBeenCalledOnce();
+  showModal.mockRestore();
   const dialog = screen.getByRole('dialog');
   expect(screen.getByLabelText('Amount')).toHaveFocus();
   expect(screen.getByRole('button', { name: /Other/ })).toHaveAttribute('aria-pressed', 'true');

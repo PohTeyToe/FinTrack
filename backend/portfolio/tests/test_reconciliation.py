@@ -64,3 +64,17 @@ def test_partial_history_does_not_report_a_subset_as_the_portfolio(user) -> None
     assert result["period_return"] is None
     assert result["daily_change"] is None
     assert client.get(url, {"period": "bad"}).status_code == 400
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("shares", [-1, 0])
+def test_a_holding_needs_shares_whichever_way_it_is_added(user, shares) -> None:
+    client = APIClient()
+    client.force_authenticate(user)
+    portfolio = Portfolio.objects.create(name="Example", user=user)
+    holding = {"symbol": "BBB", "name": "B", "shares": shares, "avg_cost": 30}
+    nested = client.post(f"/api/portfolios/{portfolio.pk}/holdings/", holding)
+    direct = client.post("/api/holdings/", {**holding, "portfolio": portfolio.pk})
+    assert (nested.status_code, direct.status_code) == (400, 400)
+    assert list(nested.data) == list(direct.data) == ["shares"]
+    assert not portfolio.holdings.exists()

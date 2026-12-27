@@ -24,7 +24,7 @@ it('reconciles the sample cards, chart, category totals and monthly filter', () 
   expect(screen.getByText('+1.15%')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: '1Y' }));
   expect(screen.getByText(/past year/)).toHaveTextContent('+25.68%');
-  expect(screen.getByText(/Current shares/)).toHaveTextContent('$11,593.10');
+  expect(screen.getByText(/past sample prices/)).toHaveTextContent('$11,593.10');
 
   const checkCategories = () => {
     for (const value of ['$395.84', '$263.30', '$153.55', '$61.80', '$52.98']) {

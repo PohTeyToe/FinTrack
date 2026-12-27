@@ -80,7 +80,8 @@ const buildHistory = ({ symbol, price, change, yearAgo }: SampleStock): number[]
     const share = i / last;
     return yearAgo * Math.pow(yesterday / yearAgo, share) * Math.exp(value - share * drift[last]);
   });
-  return [...prices, price];
+  // Prices are quoted in cents
+  return [...prices.map((value) => Math.round(value * 100) / 100), price];
 };
 
 const histories = new Map(SAMPLE_STOCKS.map((stock) => [stock.symbol, buildHistory(stock)]));

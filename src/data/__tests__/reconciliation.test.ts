@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { holdingTotals, holdingsHistory, quoteOf, SAMPLE_STOCKS } from '../sampleData';
+import { holdingTotals, holdingsHistory, priceHistory, quoteOf, SAMPLE_STOCKS } from '../sampleData';
 import reducer, { addHolding } from '../../store/portfolioSlice';
 
 it('rounds fractional positions half up and reconciles the two latest closes', () => {
@@ -14,4 +14,13 @@ it('rounds fractional positions half up and reconciles the two latest closes', (
   const merged = reducer(state, addHolding({ ...lot, avgCost: 150.03 }));
   const row = merged.holdings.find(h => h.symbol === 'AMD')!;
   expect(holdingTotals(row)).toMatchObject({ cost: 150.03, value: 145.67, gain: -4.36 });
+});
+
+it('prices the past in cents too, so a chart value is shares times the price of that day', () => {
+  for (const { symbol } of SAMPLE_STOCKS) {
+    for (const price of priceHistory(symbol)) expect(price).toBe(Number(price.toFixed(2)));
+  }
+  const amd = { ...quoteOf(SAMPLE_STOCKS.find(s => s.symbol === 'AMD')!), id: 'a', shares: 0.338, avgCost: 145.67 };
+  // 0.338 x $138.71 a week before
+  expect(holdingsHistory([amd], new Date(2026, 11, 27), '1W')[0].value).toBe(46.88);
 });

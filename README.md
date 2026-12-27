@@ -27,13 +27,6 @@ The live demo uses made-up prices, holdings and expenses. It runs entirely in yo
 - **Watchlist:** add and remove stocks, see the day's biggest gainer and loser, and add a watched stock to the portfolio
 - **Your changes** stay in local storage for the current month when the browser allows it. Undo the latest change within 10 seconds or use Reset demo data to start fresh.
 
-### How to check the numbers
-
-- [Sample prices and expenses](./src/data/sampleData.ts) are deterministic. The last quote falls on the most recent weekday. The simulation skips weekends and includes weekday holidays. It keeps share counts fixed and does not model deposits, sales or dividends.
-- Values are in USD. The demo rounds each purchase and each position to cents, with half cents rounded up. Day change compares the latest two position values. Percentage gains use cost as the denominator, while day changes use the previous value.
-- Spending follows local calendar dates. The demo starts with two full months and the current month through today. This month's percentage compares the same days of the previous month. Its full total is also shown. Screenshots reflect the day they were captured.
-- [Dashboard checks](./src/__tests__/balances.test.tsx) pin a sample date. [API checks](./backend/analytics/tests/test_reconciliation.py) use the separate November 2025 spending fixture and reconcile the CSVs with the API. The two samples have different holdings.
-
 ## What the backend does
 
 Run the API locally from `backend/`. The dashboard does not call it.
@@ -268,6 +261,13 @@ npm test
 # Backend
 cd backend && pytest
 ```
+
+### How to check the numbers
+
+- [Sample prices and expenses](./src/data/sampleData.ts) are deterministic. The last quote falls on the most recent weekday. The simulation skips weekends and includes weekday holidays. It keeps share counts fixed and does not model deposits, sales or dividends.
+- Values are in USD. The demo rounds every sample price, purchase and position to cents, with half cents rounded up. Day change compares the latest two position values. Percentage gains use cost as the denominator, while day changes use the previous value.
+- Spending follows local calendar dates. The demo starts with two full months and the current month through today. This month's percentage compares the same days of the previous month. Its full total is also shown. Screenshots reflect the day they were captured.
+- [Dashboard checks](./src/__tests__/balances.test.tsx) pin a sample date. [API checks](./backend/analytics/tests/test_reconciliation.py) use the separate November 2025 spending fixture and reconcile the CSVs with the API. The two samples have different holdings.
 
 ## Known Issues
 

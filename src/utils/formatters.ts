@@ -1,6 +1,15 @@
 // Formatting utilities for FinTrack
 
 /**
+ * Round halves away from zero. Binary fractions sit just beside them (1.005 is stored
+ * as 1.00499...), so drop the digits a number can't hold before rounding.
+ */
+export const roundTo = (value: number, digits: number): number => {
+  const scale = 10 ** digits;
+  return Math.sign(value) * Math.round(Number((Math.abs(value) * scale).toPrecision(13))) / scale;
+};
+
+/**
  * Format a number as currency (USD)
  */
 export const formatCurrency = (value: number, compact = false): string => {
@@ -18,7 +27,7 @@ export const formatCurrency = (value: number, compact = false): string => {
     currency: 'USD',
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(value);
+  }).format(roundTo(value, 2));
 };
 
 /**
@@ -26,7 +35,7 @@ export const formatCurrency = (value: number, compact = false): string => {
  */
 export const formatPercent = (value: number, includeSign = true): string => {
   const sign = includeSign && value > 0 ? '+' : '';
-  return `${sign}${value.toFixed(2)}%`;
+  return `${sign}${roundTo(value, 2).toFixed(2)}%`;
 };
 
 /**

@@ -55,12 +55,12 @@ const WatchlistRow = ({ item, index, compact, onAdd, onRemove }: WatchlistRowPro
       )}
 
       {/* Price */}
-      <div className={`text-right ${compact ? 'mx-2' : 'mx-3 sm:mx-4 w-20'}`}>
+      <div className={`text-right ${compact ? 'mx-2' : 'mx-3 sm:mx-4 w-24'}`}>
         <p className={`font-semibold text-white ${compact ? 'text-sm' : ''}`}>
           {formatCurrency(item.currentPrice)}
         </p>
         <p className={`${compact ? 'text-xs' : 'text-sm'} ${isPositive ? 'text-gain' : 'text-loss'}`}>
-          {formatPercent(item.dailyChangePercent)}
+          {formatPercent(item.dailyChangePercent)} <span className="text-gray-400">today</span>
         </p>
       </div>
 

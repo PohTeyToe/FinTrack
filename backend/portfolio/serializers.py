@@ -99,8 +99,8 @@ class HoldingCreateSerializer(serializers.ModelSerializer):
         model = Holding
         fields = ["symbol", "name", "shares", "avg_cost", "sector"]
 
-    def validate_symbol(self, value: str) -> str:
-        return value.upper().strip()
+    validate_symbol = HoldingSerializer.validate_symbol
+    validate_shares = HoldingSerializer.validate_shares
 
 
 class PortfolioSerializer(serializers.ModelSerializer):
