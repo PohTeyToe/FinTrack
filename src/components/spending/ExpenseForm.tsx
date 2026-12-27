@@ -3,7 +3,7 @@ import { useDispatch } from 'react-redux';
 import { addExpense } from '../../store/expensesSlice';
 import { ExpenseCategory, CATEGORY_CONFIG } from '../../types';
 import { formatCurrency, toDayString } from '../../utils/formatters';
-import { Input, Button, useNotice } from '../common';
+import { Input, Button, Slip, useNotice } from '../common';
 
 interface ExpenseFormProps {
   initialDate?: string;
@@ -32,7 +32,7 @@ const ExpenseForm = ({ initialDate, onSuccess }: ExpenseFormProps) => {
     const expense = {
       amount: parseFloat(amount),
       category,
-      description: description || CATEGORY_CONFIG[category].label,
+      description: description.trim() || CATEGORY_CONFIG[category].label,
       date,
     };
     announce(`Added ${expense.description}, ${formatCurrency(expense.amount)}.`, () => dispatch(addExpense(expense)));
@@ -49,77 +49,65 @@ const ExpenseForm = ({ initialDate, onSuccess }: ExpenseFormProps) => {
   const categories = Object.entries(CATEGORY_CONFIG) as [ExpenseCategory, typeof CATEGORY_CONFIG[ExpenseCategory]][];
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      {/* Amount */}
-      <Input
-        label="Amount"
-        type="number"
-        placeholder="0.00"
-        min="0.01"
-        max={MAX_AMOUNT}
-        step="0.01"
-        error={isTooHigh ? `Up to ${formatCurrency(MAX_AMOUNT)}.` : undefined}
-        value={amount}
-        onChange={(e) => setAmount(e.target.value)}
-        leftIcon={<span className="text-gray-500 text-lg">$</span>}
-      />
+    <form onSubmit={handleSubmit}>
+      {/* The slip being filled in turns into the paper of its category */}
+      <div className={`form-slip tone-${category}`}>
+        <Input
+          label="Amount"
+          type="number"
+          inputMode="decimal"
+          placeholder="0.00"
+          min="0.01"
+          max={MAX_AMOUNT}
+          step="0.01"
+          error={isTooHigh ? `Up to ${formatCurrency(MAX_AMOUNT)}.` : undefined}
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          leftIcon={<span className="narrow text-3xl font-extrabold">$</span>}
+          className="narrow text-4xl font-extrabold"
+        />
+        <div className="mt-4 grid gap-4 items-start sm:grid-cols-[1fr_11rem]">
+          <Input
+            label="Description (optional)"
+            type="text"
+            placeholder={`e.g., ${CATEGORY_CONFIG[category].label}`}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            maxLength={100}
+          />
+          <Input
+            label="Date"
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            min="2000-01-01"
+            max={toDayString(new Date())}
+            required
+          />
+        </div>
+      </div>
 
-      {/* Category */}
-      <div>
-        <label className="block text-sm font-medium text-gray-300 mb-2">
-          Category
-        </label>
-        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+      <fieldset className="mt-5">
+        <legend className="mb-1.5 text-sm font-bold">Category</legend>
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
           {categories.map(([key, config]) => (
             <button
               key={key}
               type="button"
               aria-pressed={category === key}
               onClick={() => setCategory(key)}
-              className={`
-                p-3 rounded-xl border transition-all duration-200 text-center
-                ${
-                  category === key
-                    ? 'border-accent bg-accent/10 text-white'
-                    : 'border-dark-500 bg-dark-700 text-gray-400 hover:border-dark-400'
-                }
-              `}
+              className={`flex flex-col items-center gap-1.5 border-2 py-3 text-[13px] font-semibold ${
+                category === key ? 'border-ink bg-ink text-paper' : 'border-rule hover:border-ink'
+              }`}
             >
-              <span className="text-2xl block mb-1">{config.icon}</span>
-              <span className="text-xs">{config.label.split(' ')[0]}</span>
+              <Slip category={key} className="h-8 w-8" />
+              <span className="narrow tracking-tight sm:tracking-normal">{config.label.split(' ')[0]}</span>
             </button>
           ))}
         </div>
-      </div>
+      </fieldset>
 
-      {/* Description */}
-      <Input
-        label="Description (optional)"
-        type="text"
-        placeholder={`e.g., ${CATEGORY_CONFIG[category].label}`}
-        value={description}
-        onChange={(e) => setDescription(e.target.value)}
-        maxLength={100}
-      />
-
-      {/* Date */}
-      <Input
-        label="Date"
-        type="date"
-        value={date}
-        onChange={(e) => setDate(e.target.value)}
-        min="2000-01-01"
-        max={toDayString(new Date())}
-        required
-      />
-
-      {/* Submit */}
-      <Button
-        type="submit"
-        variant="primary"
-        className="w-full"
-        disabled={!isValid}
-      >
+      <Button type="submit" size="lg" className="mt-6 w-full" disabled={!isValid}>
         Add Expense
       </Button>
     </form>
@@ -127,4 +115,3 @@ const ExpenseForm = ({ initialDate, onSuccess }: ExpenseFormProps) => {
 };
 
 export default ExpenseForm;
-

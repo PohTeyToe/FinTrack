@@ -25,18 +25,16 @@ const AddToWatchlistForm = ({ onClose }: { onClose: () => void }) => {
 
   return (
     <form onSubmit={handleSubmit}>
-      <StockPicker
-        selected={stock}
-        onSelect={setStock}
-        unavailable={(symbol) => (watchlist.some((item) => item.symbol === symbol) ? 'In watchlist' : undefined)}
-      />
-      <div className="flex gap-3">
-        <Button type="button" variant="secondary" className="flex-1" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button type="submit" variant="primary" className="flex-1" disabled={!stock}>
-          Add to Watchlist
-        </Button>
+      <div className={`form-slip ${stock ? (stock.change < 0 ? 'tone-bills' : 'tone-other') : ''}`}>
+        <StockPicker
+          selected={stock}
+          onSelect={setStock}
+          unavailable={(symbol) => (watchlist.some((item) => item.symbol === symbol) ? 'In watchlist' : undefined)}
+        />
+      </div>
+      <div className="form-buttons">
+        <Button variant="secondary" size="lg" onClick={onClose}>Cancel</Button>
+        <Button type="submit" size="lg" disabled={!stock}>Add to Watchlist</Button>
       </div>
     </form>
   );
@@ -44,7 +42,7 @@ const AddToWatchlistForm = ({ onClose }: { onClose: () => void }) => {
 
 // The form only exists while the window is open, so it starts fresh every time
 const AddToWatchlistModal = ({ isOpen, onClose }: AddToWatchlistModalProps) => (
-  <Modal isOpen={isOpen} onClose={onClose} title="Add to Watchlist" size="sm">
+  <Modal isOpen={isOpen} onClose={onClose} title="Add to Watchlist">
     <AddToWatchlistForm onClose={onClose} />
   </Modal>
 );

@@ -1,9 +1,14 @@
 // Redux store with localStorage persistence
-import { configureStore, combineReducers, createAction } from '@reduxjs/toolkit';
+//
+// Several tabs share one saved copy, so a tab never writes its own version over it. Every change is a
+// small step: it shows at once, and is then applied to the newest saved copy while no other tab writes.
+import { configureStore, combineReducers, createAction, Middleware, nanoid, UnknownAction } from '@reduxjs/toolkit';
 import portfolioReducer from './portfolioSlice';
 import watchlistReducer from './watchlistSlice';
 import expensesReducer from './expensesSlice';
+import { CATEGORY_CONFIG, Holding, WatchlistItem } from '../types';
 import { toDayString } from '../utils/formatters';
+import { Changes, changesBetween, undoChanges } from './undo';
 
 const rootReducer = combineReducers({
   portfolio: portfolioReducer,
@@ -21,117 +26,282 @@ const currentMonth = () => toDayString(new Date()).slice(0, 7);
 
 // Month the data on screen belongs to
 let month = currentMonth();
+// Day its sample expenses run to
+let sampleDay = toDayString(new Date());
 
-// Load state from localStorage. A save from an earlier month has no expenses in this one, so it is
-// left out and the visitor starts with fresh sample data
-const loadState = (): RootState | undefined => {
+/** The day the sample expenses on screen run to, to tell them from the visitor's own changes */
+export const sampledUntil = () => sampleDay;
+
+// ---------- Steps ----------
+
+/** Puts the sample data back */
+export const resetDemo = createAction('store/resetDemo');
+const undo = createAction<Changes>('store/undo');
+/** Shows the shared data, which is not a change of this tab's own */
+const show = createAction<RootState>('store/show');
+
+const reducer: typeof rootReducer = (state, action) => {
+  if (show.match(action)) return action.payload;
+  if (undo.match(action) && state) return undoChanges(state as RootState, action.payload);
+  return rootReducer(resetDemo.match(action) ? undefined : state, action);
+};
+
+const sampleData = () => rootReducer(undefined, resetDemo());
+
+interface Step {
+  id: string;
+  action: UnknownAction;
+}
+
+const run = (state: RootState, { action }: Step): RootState => reducer(state, action);
+
+// ---------- The saved copy ----------
+
+interface Copy {
+  state: RootState;
+  day?: string;
+  /** Ids of the latest steps in it, by which a tab can tell that its own was written over. An older version keeps none */
+  steps?: string[];
+}
+
+const STEPS_KEPT = 50;
+
+const isText = (value: unknown) => typeof value === 'string';
+const areNumbers = (...values: unknown[]) => values.every(Number.isFinite);
+const isDay = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+const isQuote = (q: Holding | WatchlistItem) =>
+  isText(q.id) && isText(q.symbol) && isText(q.name) && areNumbers(q.currentPrice, q.dailyChange, q.dailyChangePercent);
+
+/** Storage can hold anything: an older version's data, or something edited by hand */
+const isWhole = ({ portfolio, watchlist, expenses }: RootState) =>
+  portfolio.holdings.every((h) => isQuote(h) && areNumbers(h.shares, h.avgCost)) &&
+  watchlist.items.every(isQuote) &&
+  expenses.expenses.every((e) =>
+    isText(e.id) && areNumbers(e.amount) && Object.keys(CATEGORY_CONFIG).includes(e.category) && isText(e.description) && isDay(e.date));
+
+// A save from an earlier month has no expenses in this one, so it is left out and the visitor starts
+// with fresh sample data. After a reset only the steps are saved, so the next visit gets sample data
+// that ends on its own day.
+const readCopy = (): Copy | undefined => {
   try {
-    const serializedState = localStorage.getItem(STORAGE_KEY);
-    if (serializedState === null) {
-      return undefined;
+    const { month: savedMonth, day, steps, ...state } = JSON.parse(localStorage.getItem(STORAGE_KEY)!);
+    if (savedMonth !== currentMonth()) return undefined;
+    const ids = Array.isArray(steps) ? steps.filter(isText) : undefined;
+    if (ids && !Object.keys(state).length) {
+      return { state: sampleData(), day: toDayString(new Date()), steps: ids };
     }
-    const { month: savedMonth, ...saved } = JSON.parse(serializedState) as RootState & { month?: string };
-    return savedMonth === currentMonth() ? saved : undefined;
+    return isWhole(state) ? { state, day: isDay(day) ? day : undefined, steps: ids } : undefined;
   } catch {
     return undefined;
   }
 };
 
-// Save state to localStorage
-const saveState = (state: RootState) => {
-  // A change made after midnight on the 1st belongs to the new month, or a reload would drop it
-  month = currentMonth();
+/** Returns whether the browser took it. Without a state, the copy stands for the plain sample data */
+const writeCopy = (steps: string[], state?: RootState): boolean => {
   try {
-    const serializedState = JSON.stringify({
-      month,
-      portfolio: {
-        holdings: state.portfolio.holdings,
-        isLoading: false,
-        error: null,
-      },
-      watchlist: {
-        items: state.watchlist.items,
-        isLoading: false,
-        error: null,
-      },
-      expenses: {
-        expenses: state.expenses.expenses,
-        isLoading: false,
-        error: null,
-      },
-    });
-    localStorage.setItem(STORAGE_KEY, serializedState);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ month: currentMonth(), day: sampleDay, steps, ...state }));
+    return true;
   } catch {
-    // Ignore write errors
+    if (state) return false;
+  }
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+    return true;
+  } catch {
+    return false;
   }
 };
 
-// Replaces everything in one step, so a half-updated state is never saved or shown
-export const replaceState = createAction<RootState>('store/replaceState');
-
-// Puts the sample data back
-export const resetDemo = createAction('store/resetDemo');
-
-const reducer: typeof rootReducer = (state, action) => {
-  if (replaceState.match(action)) return action.payload;
-  return rootReducer(resetDemo.match(action) ? undefined : state, action);
+// Whether the browser took the last save. It refuses when its storage is full or switched off
+let saved = true;
+const watchers = new Set<() => void>();
+const setSaved = (next: boolean) => {
+  if (next === saved) return;
+  saved = next;
+  watchers.forEach((notify) => notify());
 };
+
+export const saving = {
+  works: () => saved,
+  subscribe: (notify: () => void) => {
+    watchers.add(notify);
+    return () => { watchers.delete(notify); };
+  },
+};
+
+// ---------- One change at a time ----------
+
+/** Steps on screen that are not in the saved copy yet */
+let unsaved: Step[] = [];
+
+// Browsers may show a tab the last write of another one a moment late, lock or not. A tab that then
+// writes leaves the other's step out, and the other sees that and applies it again.
+const WATCHED_FOR_MS = 5000;
+let watched: { step: Step; until: number }[] = [];
+
+/** Ids of the steps in the shared data as last seen here, for when the copy that listed them is gone */
+let known: string[] = [];
+
+/** This tab's steps that another tab left out. A copy without a list can't tell, so nothing is applied twice */
+const leftOut = (copy?: Copy) =>
+  copy?.steps ? watched.filter(({ step }) => !copy.steps!.includes(step.id)).map(({ step }) => step) : [];
+
+const NOTHING: Changes = { holdings: [], items: [], expenses: [] };
+let lastChanges = NOTHING;
+
+/** The step that takes back the last one, and leaves what other tabs did alone */
+export const undoLast = () => undo(lastChanges);
+
+const contents = ({ portfolio, watchlist, expenses }: RootState) =>
+  [portfolio.holdings, watchlist.items, expenses.expenses];
+
+const steps: Middleware<object, RootState> = ({ getState }) => (next) => (action) => {
+  if (show.match(action)) return next(action);
+  const before = getState();
+  const result = next(action);
+  const after = getState();
+  const list = contents(after);
+  if (resetDemo.match(action)) sampleDay = toDayString(new Date());
+  else if (contents(before).every((rows, i) => rows === list[i])) {
+    lastChanges = NOTHING;
+    return result;
+  }
+  lastChanges = changesBetween(before, after);
+  unsaved.push({ id: nanoid(), action: action as UnknownAction });
+  save();
+  return result;
+};
+
+const first = readCopy();
+if (first?.day) sampleDay = first.day;
+if (first?.steps) known = first.steps;
 
 export const store = configureStore({
   reducer,
-  preloadedState: loadState(),
+  preloadedState: first?.state,
+  middleware: (standard) => standard().concat(steps),
 });
 
-// Nothing stays saved after a reset, so the next visit gets sample data that ends on its own day
-export const resetDemoData = () => {
-  month = currentMonth();
-  store.dispatch(resetDemo());
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // The in-memory reset still works when browser storage is disabled.
-  }
+/** The shared data as this tab last knew it, without its unsaved steps */
+let shared = store.getState();
+
+// Loading flags and errors are not saved, so each tab keeps its own
+const present = (state: RootState) => {
+  const { portfolio, watchlist, expenses } = store.getState();
+  if (JSON.stringify(contents(state)) === JSON.stringify(contents({ portfolio, watchlist, expenses }))) return;
+  store.dispatch(show({
+    portfolio: { ...portfolio, holdings: state.portfolio.holdings },
+    watchlist: { ...watchlist, items: state.watchlist.items },
+    expenses: { ...expenses, expenses: state.expenses.expenses },
+  }));
 };
 
-// Save every change straight away, except while taking over what another tab has just saved.
-// Undo can bring that same state back later, and then it does have to be saved.
-let receiving = false;
-store.subscribe(() => {
-  if (!receiving) saveState(store.getState());
-});
+/** Reads the newest copy, applies this tab's steps to it, saves and shows the result */
+const settle = () => {
+  const copy = readCopy();
+  const now = performance.now();
+  watched = watched.filter(({ until }) => until > now);
+  const todo = [...leftOut(copy), ...unsaved];
 
-const receive = (state: RootState) => {
-  receiving = true;
-  store.dispatch(replaceState(state));
-  receiving = false;
-};
+  // A copy that is gone or unreadable is replaced by what this tab knows, steps included
+  shared = copy?.state ?? shared;
+  known = copy?.steps ?? known;
+  if (todo.some(({ action }) => resetDemo.match(action))) sampleDay = toDayString(new Date());
+  else if (copy?.day) sampleDay = copy.day;
+  const result = todo.reduce(run, shared);
 
-// Take over what another tab saved, or this tab's next save would undo it.
-// Loading flags and errors are not saved, so each tab keeps its own.
-window.addEventListener('storage', (event) => {
-  if (event.key !== STORAGE_KEY) return;
-  const saved = loadState();
-  if (!saved) {
-    // Reset removes the saved state. Ignore stale removal events after a newer save.
-    if (event.newValue === null && event.oldValue !== null) {
-      month = currentMonth();
-      receive(rootReducer(undefined, resetDemo()));
+  if (todo.length) {
+    const ids = [...known, ...todo.map(({ id }) => id)].slice(-STEPS_KEPT);
+    const isSample = resetDemo.match(todo[todo.length - 1].action);
+    if (writeCopy(ids, isSample ? undefined : result)) {
+      shared = result;
+      known = ids;
+      unsaved = [];
+      watched = [...watched.filter(({ step }) => !todo.includes(step)), ...todo.map((step) => ({ step, until: now + WATCHED_FOR_MS }))]
+        .filter(({ step }) => ids.includes(step.id)); // one that fell off the list would look left out
+      setSaved(true);
+    } else {
+      // Kept on screen, and applied to the newest copy by the next save that works
+      unsaved = todo;
+      watched = watched.filter(({ step }) => !todo.includes(step));
+      setSaved(false);
     }
+  }
+  // A change made after midnight on the 1st belongs to the new month
+  month = currentMonth();
+  present(result);
+};
+
+const LONGEST_WAIT_MS = 1000;
+
+/** Settles while no other tab does. Without locks, or if one is held too long, the watching has to do */
+function save() {
+  const locks = navigator.locks as LockManager | undefined;
+  if (!locks) return settle();
+  const wait = new AbortController();
+  const timer = setTimeout(() => wait.abort(), LONGEST_WAIT_MS);
+  locks
+    .request(STORAGE_KEY, { signal: wait.signal }, () => {
+      clearTimeout(timer);
+      settle();
+    })
+    .catch(() => {
+      clearTimeout(timer);
+      settle();
+    });
+}
+
+export const resetDemoData = () => {
+  store.dispatch(resetDemo());
+};
+
+// Another tab has saved. Show that, and apply what is still waiting here or was written over there
+window.addEventListener('storage', (event) => {
+  if (event.key !== STORAGE_KEY && event.key !== null) {
+    if (unsaved.length) save(); // there may be room again
     return;
   }
-  month = currentMonth();
-
-  const { portfolio, watchlist, expenses } = store.getState();
-  receive({
-    portfolio: { ...portfolio, holdings: saved.portfolio.holdings },
-    watchlist: { ...watchlist, items: saved.watchlist.items },
-    expenses: { ...expenses, expenses: saved.expenses.expenses },
-  });
+  const copy = readCopy();
+  if (!copy) {
+    // Cleared, or reset by a tab that still runs an older version. Unreadable text is left alone.
+    if (event.newValue !== null || event.oldValue === null) return;
+    shared = sampleData();
+    sampleDay = toDayString(new Date());
+    if (unsaved.length) save();
+    else present(shared);
+    return;
+  }
+  if (unsaved.length || leftOut(copy).length) save();
+  else settle();
 });
 
-// The same fresh start for a tab that stayed open into a new month
+// A lock may not come before the page is gone
+window.addEventListener('pagehide', () => {
+  if (unsaved.length) settle();
+});
+
+// A fresh start for a tab that stayed open into a new month, and another try for what could not be saved
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && month !== currentMonth()) resetDemoData();
+  if (document.visibilityState !== 'visible') return;
+  if (month === currentMonth()) {
+    if (unsaved.length) save();
+    return;
+  }
+  const copy = readCopy();
+  month = currentMonth();
+  sampleDay = copy?.day ?? toDayString(new Date());
+  shared = copy?.state ?? sampleData();
+  unsaved = [];
+  watched = [];
+  if (!copy) {
+    try {
+      localStorage.removeItem(STORAGE_KEY); // the month before's
+    } catch {
+      // It is left out by its month anyway
+    }
+  }
+  setSaved(true);
+  present(shared);
 });
 
 export type AppDispatch = typeof store.dispatch;

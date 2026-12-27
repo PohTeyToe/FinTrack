@@ -144,6 +144,41 @@ export const holdingsHistory = (holdings: Holding[], today: Date, range: TimeRan
   }));
 };
 
+export interface Close {
+  date: string;
+  /** What the holdings were worth, in cents */
+  value: number;
+  /** The same per symbol */
+  worth: Record<string, number>;
+  /** Change from the close before, in cents */
+  change: number;
+  /** The holding that moved the total most in the direction it went */
+  mover: { symbol: string; change: number } | null;
+}
+
+/** A year of closes, each with the holding behind most of that day's change */
+export const holdingsCloses = (holdings: Holding[], today: Date): Close[] => {
+  const dates = sampleDates(today, '1Y');
+  const offset = HISTORY_LENGTH - dates.length;
+  const worth = holdings.map(({ symbol, shares, currentPrice }) => {
+    const prices = priceHistory(symbol);
+    return dates.map((_, i) => positionCents(shares, prices[offset + i] ?? currentPrice));
+  });
+
+  return dates.map((date, i) => {
+    const moves = worth.map((values) => (i ? values[i] - values[i - 1] : 0));
+    const change = moves.reduce((sum, move) => sum + move, 0);
+    const most = moves.reduce((best, move, h) => (move * Math.sign(change) > moves[best] * Math.sign(change) ? h : best), 0);
+    return {
+      date,
+      value: worth.reduce((sum, values) => sum + values[i], 0),
+      worth: Object.fromEntries(holdings.map(({ symbol }, h) => [symbol, worth[h][i]])),
+      change,
+      mover: change ? { symbol: holdings[most].symbol, change: moves[most] } : null,
+    };
+  });
+};
+
 // ---------- Starting state ----------
 
 /** Bought at the first price in the history, so the gain equals the chart's change over the year */

@@ -72,4 +72,13 @@ describe('ExpenseForm', () => {
     fireEvent.click(screen.getByText('Add Expense'));
     expect(input.value).toBe('');
   });
+
+  it('names an expense after its category when the description is only spaces', () => {
+    const store = configureStore({ reducer: { expenses: expensesReducer } });
+    render(<Provider store={store}><ExpenseForm /></Provider>);
+    fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText(/Description/), { target: { value: '   ' } });
+    fireEvent.click(screen.getByText('Add Expense'));
+    expect(store.getState().expenses.expenses.map(({ description }) => description)).toContain('Other');
+  });
 });

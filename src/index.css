@@ -1,213 +1,885 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+/* Archivo, one variable file: weight 100-900, width 62-125. SIL Open Font License, see assets/fonts/OFL.txt */
+@font-face {
+  font-family: 'Archivo';
+  src: url('./assets/fonts/archivo-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Base styles */
 @layer base {
   html {
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-  }
-
-  body {
-    @apply bg-dark-900 text-gray-100;
-  }
-
-  /* Custom scrollbar */
-  ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-
-  ::-webkit-scrollbar-track {
-    @apply bg-dark-800;
-  }
-
-  ::-webkit-scrollbar-thumb {
-    @apply bg-dark-500 rounded-full;
-  }
-
-  ::-webkit-scrollbar-thumb:hover {
-    @apply bg-dark-400;
-  }
-
-  /* Selection */
-  ::selection {
-    @apply bg-accent/30;
-  }
-}
-
-/* Component styles */
-@layer components {
-  /* Gradient text */
-  .gradient-text {
-    @apply bg-gradient-to-r from-accent via-accent-light to-gain bg-clip-text text-transparent;
-  }
-
-  /* Glow effects */
-  .glow-accent {
-    box-shadow: 0 0 20px theme('colors.accent.DEFAULT / 30%');
-  }
-
-  .glow-gain {
-    box-shadow: 0 0 20px theme('colors.gain.DEFAULT / 30%');
-  }
-
-  .glow-loss {
-    box-shadow: 0 0 20px theme('colors.loss.DEFAULT / 30%');
-  }
-
-  /* Card hover effect */
-  .card-hover {
-    @apply transition-all duration-300;
-  }
-
-  .card-hover:hover {
-    @apply -translate-y-1 shadow-xl shadow-black/20;
-  }
-
-  /* Glass effect */
-  .glass {
-    @apply bg-dark-800/50 backdrop-blur-xl border border-dark-600;
-  }
-
-  /* Dot pattern background */
-  .bg-dots {
-    background-image: radial-gradient(circle, theme('colors.dark.600') 1px, transparent 1px);
-    background-size: 24px 24px;
-  }
-
-  /* Grid pattern background */
-  .bg-grid {
-    background-image: 
-      linear-gradient(to right, theme('colors.dark.700') 1px, transparent 1px),
-      linear-gradient(to bottom, theme('colors.dark.700') 1px, transparent 1px);
-    background-size: 40px 40px;
-  }
-}
-
-/* Utility styles */
-@layer utilities {
-  /* Hide scrollbar */
-  .scrollbar-hide {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
-
-  .scrollbar-hide::-webkit-scrollbar {
-    display: none;
-  }
-
-  /* Smooth scroll */
-  .scroll-smooth {
     scroll-behavior: smooth;
   }
 
-  /* Text balance */
-  .text-balance {
+  body {
+    @apply bg-page font-sans text-ink;
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    @apply bg-ink text-paper;
+  }
+
+  :focus-visible {
+    outline: 3px solid theme('colors.ink');
+    outline-offset: 2px;
+  }
+
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  input[type='number'] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+}
+
+@layer components {
+  .page {
+    @apply mx-auto w-full max-w-[1560px] px-4 sm:px-6 lg:px-10;
+  }
+
+  .display {
+    font-stretch: 118%;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 0.98;
+  }
+
+  /* Every page opens with what its data says */
+  .headline {
+    font-stretch: 116%;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 0.98;
+    font-size: clamp(1.95rem, 0.9rem + 3.1vw, 4rem);
     text-wrap: balance;
   }
 
-  /* Animation delay utilities */
-  .animation-delay-100 {
-    animation-delay: 100ms;
+  .headline b {
+    font-weight: 900;
+    white-space: nowrap;
   }
 
-  .animation-delay-200 {
-    animation-delay: 200ms;
+  .narrow {
+    font-stretch: 78%;
   }
 
-  .animation-delay-300 {
-    animation-delay: 300ms;
+  .link {
+    @apply font-semibold underline decoration-2 underline-offset-4;
+    transition: text-underline-offset 0.15s;
   }
 
-  .animation-delay-400 {
-    animation-delay: 400ms;
+  .link:hover {
+    text-underline-offset: 7px;
   }
 
-  .animation-delay-500 {
-    animation-delay: 500ms;
+  .round {
+    @apply grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 border-ink;
+    transition: background-color 0.12s, color 0.12s;
+  }
+
+  .round:hover:enabled {
+    @apply bg-ink text-paper;
+  }
+
+  .round:disabled {
+    opacity: 0.35;
+  }
+
+  /* A small x that removes a row */
+  .remove {
+    @apply grid h-11 w-11 shrink-0 place-items-center rounded-full;
+    transition: background-color 0.12s, color 0.12s;
+  }
+
+  .remove:hover {
+    @apply bg-loss text-paper;
   }
 }
 
-/* Recharts customization */
-.recharts-cartesian-grid-horizontal line,
-.recharts-cartesian-grid-vertical line {
-  stroke: theme('colors.dark.600');
+/* The paper each kind of expense comes on */
+.tone-food { --tone: #ffd22e; }
+.tone-transport { --tone: #79c9ff; }
+.tone-entertainment { --tone: #c3aeff; }
+.tone-bills { --tone: #ff9fc6; }
+.tone-other { --tone: #84e3ad; }
+
+/* ---------- The month and what the stocks cover ---------- */
+
+.hero {
+  @apply pb-8;
 }
 
-.recharts-tooltip-wrapper {
-  outline: none !important;
+.hero-head {
+  @apply flex items-end justify-between gap-x-10 pt-3;
 }
 
-/* Remove default input styles */
-input[type="number"]::-webkit-inner-spin-button,
-input[type="number"]::-webkit-outer-spin-button {
-  -webkit-appearance: none;
+.month-step {
+  @apply flex shrink-0 items-center gap-2 font-bold;
+}
+
+.month-short { display: none; }
+
+.month-name {
+  min-width: 9.2em;
+  text-align: center;
+}
+
+.hero-note {
+  @apply pb-3 pt-3 text-[15px] font-medium leading-snug;
+}
+
+.paper-wall {
+  position: relative;
+  margin: 0 -3px;
+}
+
+/* The height the papers get on this screen, measured by the wall */
+.paper-room {
+  position: absolute;
+  inset: 0 0 auto;
+  height: clamp(250px, 100svh - var(--pinned, 190px) - 290px, 640px);
+  visibility: hidden;
+}
+
+.paper-rows {
+  position: absolute;
+  inset: 0;
+  transition: transform 0.26s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.paper {
+  position: absolute;
+  text-align: left;
+  contain: layout;
+}
+
+/* Whole slips only: one whose text would be cut by the pinned chart waits below, see usePinned.
+   Transparent and not hidden, so that a keyboard can still reach it */
+.paper[data-cut='text'] > *,
+.paper[data-cut='text']::before,
+.watch-row[data-cut='text'],
+.paper[data-cut='date'] .paper-date,
+.paper:is([data-cut='date'], [data-cut='foot']) :is(.stamp, .tick, .paper-part) {
+  opacity: 0 !important; /* also over the slip dropping in */
+  animation: none;
+}
+
+/* Reached by keyboard, a slip is there at once */
+.paper:focus-visible > * { transition: none; }
+
+.paper, .watch-row button { scroll-margin: 16px 0 calc(var(--pinned, 200px) + var(--dock, 0px) + 56px); }
+
+.more-below {
+  position: sticky;
+  z-index: 2;
+  bottom: calc(var(--pinned, 200px) + var(--dock, 0px) + 8px);
+  height: 0;
+}
+
+.more-below button {
+  @apply absolute inset-x-[-8px] bottom-0 h-9 bg-table text-sm font-bold underline decoration-2 underline-offset-4;
+}
+
+/* The place kept for an expense that has not come in yet */
+.paper::before {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  border: 1.5px dashed rgb(26 20 70 / 0.55);
+}
+
+.paper.is-here::before {
+  opacity: 0;
+}
+
+.paper-due {
+  position: absolute;
+  inset: 8px auto auto 10px;
+  font-size: 13px;
+  font-weight: 600;
+  font-stretch: 80%;
+}
+
+.paper-sheet {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: linear-gradient(90deg, var(--tone) 6px, #fff 6px);
+  opacity: 0;
+  transform: translateY(-14px) rotate(-1.5deg);
+  transition: opacity 0.14s, transform 0.24s cubic-bezier(0.2, 1.3, 0.5, 1);
+}
+
+.is-here .paper-sheet {
+  opacity: 1;
+  transform: none;
+}
+
+.paper-ink {
+  position: absolute;
+  inset: -1px;
+  background: var(--tone);
+  transition: clip-path 0.28s cubic-bezier(0.3, 0, 0.2, 1);
+}
+
+.paper-text {
+  position: absolute;
+  inset: 9px 10px 8px 14px;
+  display: flex;
+  flex-direction: column;
+  font-stretch: 80%;
+}
+
+.paper-text > [data-text] { display: flex; flex-direction: column; gap: 1px; }
+
+.paper-name {
+  flex-shrink: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.15;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.paper-amount {
+  font-weight: 800;
+  font-stretch: 72%;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+
+.paper-date {
+  margin-top: 5px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.is-small .paper-text { inset-block: 3px; justify-content: center; }
+.is-small .paper-name { font-size: 13px; -webkit-line-clamp: 1; }
+.is-small.is-covered .paper-text { right: 28px; }
+
+/* What each kind of expense looks like in your hand */
+.tone-food .paper-sheet {
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 11px 100%;
+}
+
+.tone-food .paper-text { bottom: 9px; }
+.tone-food.is-small .paper-text { bottom: 7px; }
+.is-small .paper-part { bottom: 4px; }
+.tone-food.is-small .paper-part { bottom: 7px; }
+
+.paper-part {
+  position: absolute;
+  right: 9px;
+  bottom: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  font-stretch: 80%;
+}
+
+.tone-entertainment .paper-sheet {
+  mask:
+    radial-gradient(circle 8px at 0 50%, #0000 97%, #000) 0 0 / 51% 100% no-repeat,
+    radial-gradient(circle 8px at 100% 50%, #0000 97%, #000) 100% 0 / 51% 100% no-repeat;
+}
+
+.tone-transport .paper-sheet { border-radius: 12px; }
+
+.tone-transport.has-hole .paper-sheet {
+  mask: radial-gradient(circle 7px at calc(100% - 18px) 18px, #0000 97%, #000);
+}
+
+.tone-transport.has-hole .paper-text { right: 32px; }
+
+.tone-bills.is-tall .paper-sheet::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 24% 0;
+  border-top: 2px dashed theme('colors.table');
+}
+
+.tone-other .paper-sheet {
+  clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%, 0 12px);
+}
+
+.paper { transition: translate 0.14s; }
+
+@media (hover: hover) {
+  .paper.is-here:hover { translate: 0 -3px; }
+}
+
+.paper[aria-pressed='true'] {
+  outline: 3px solid theme('colors.ink');
+  outline-offset: 1px;
+}
+
+/* The rubber stamp: it falls, lands, and the paper gives */
+.stamp {
+  position: absolute;
+  z-index: 1;
+  right: 7px;
+  bottom: 10px;
+  color: theme('colors.stamp');
+  rotate: -8deg;
+  animation: stamp 0.26s cubic-bezier(0.5, 0, 0.8, 0.4) 0.1s backwards;
+}
+
+.paper:nth-child(3n) .stamp { rotate: -4deg; }
+.paper:nth-child(3n + 1) .stamp { rotate: 6deg; }
+
+.stamp.is-undated { right: 6px; bottom: 9px; }
+.is-undated .stamp-word { font-size: 25px; }
+
+.stamp-word {
+  font-size: 32px;
+  font-weight: 900;
+  fill: currentColor;
+}
+
+.stamp-day {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  fill: currentColor;
+}
+
+.tick {
+  position: absolute;
+  right: 8px;
+  bottom: 12px;
+  color: theme('colors.stamp');
+  animation: stamp 0.24s cubic-bezier(0.5, 0, 0.8, 0.4) 0.1s backwards;
+}
+
+.is-small .tick { bottom: 50%; translate: 0 50%; }
+
+.is-covered .paper-text { animation: thud 0.16s ease-out 0.34s; }
+
+@keyframes stamp {
+  from { opacity: 0; scale: 2.3; }
+  78% { opacity: 1; scale: 0.93; }
+}
+
+@keyframes thud {
+  35% { transform: translateY(2px); }
+}
+
+.paper-more {
+  @apply absolute grid place-items-center px-6 text-center font-semibold underline decoration-2 underline-offset-4;
+  right: 3px;
+  top: 3px;
+  border: 1.5px dashed theme('colors.ink');
+}
+
+/* A loss stands in front of every paper, on the same scale */
+.loss-slip {
+  @apply absolute inset-x-[3px] top-[3px] z-[1] flex flex-wrap items-center gap-x-6 overflow-hidden bg-ink px-5 text-paper;
+  align-content: center;
+  padding-bottom: 6px;
+  transition: height 0.26s cubic-bezier(0.2, 0.9, 0.3, 1);
+  animation: slam 0.34s cubic-bezier(0.3, 1.4, 0.5, 1);
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%;
+}
+
+@keyframes slam {
+  from { transform: translateY(-60px) rotate(-1deg); opacity: 0; }
+}
+
+.loss-line {
+  @apply text-lg font-semibold leading-tight;
+}
+
+.loss-line b {
+  font-weight: 900;
+  font-stretch: 100%;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.loss-why { @apply text-[15px]; }
+
+.is-deep { flex-flow: column nowrap; align-items: stretch; padding-top: 16px; }
+
+.loss-parts {
+  @apply flex min-w-0 flex-wrap gap-x-8 gap-y-1 text-[15px];
+}
+
+.loss-parts b { font-stretch: 82%; font-weight: 800; }
+
+/* The list of stocks and the stamp each have their own place */
+.loss-foot {
+  @apply ml-auto flex items-end justify-between gap-x-6 gap-y-2;
+}
+
+.is-deep .loss-foot { width: 100%; margin-top: auto; padding: 8px 0 12px; }
+
+.loss-stamp {
+  @apply ml-auto shrink-0 whitespace-nowrap px-3 text-xl uppercase text-table;
+  border: 3px solid currentColor;
+  border-radius: 6px;
+  font-weight: 900;
+  font-stretch: 84%;
+  line-height: 1.5;
+  rotate: -3deg;
+  animation: stamp 0.28s cubic-bezier(0.5, 0, 0.8, 0.4) 0.22s backwards;
+}
+
+.is-deep .loss-stamp { font-size: clamp(1.25rem, 2.4vw, 2.25rem); }
+
+.empty-slip {
+  @apply flex flex-col items-start justify-center gap-3 bg-paper px-6 py-10 sm:px-12;
+  min-height: clamp(230px, 100svh - 480px, 520px);
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%;
+}
+
+.empty-slip.is-gain { background: #84e3ad; }
+.empty-slip.is-loss { @apply bg-ink text-paper; }
+.empty-slip.is-short { min-height: 230px; }
+
+.empty-figure {
+  font-size: clamp(2.1rem, 6.4vw, 6rem);
+  font-stretch: 112%;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+}
+
+.watch-ghosts i {
+  @apply mt-1.5 block h-[65px];
+  border: 1.5px dashed rgb(26 20 70 / 0.55);
+}
+
+/* The card you drag. It stays at the bottom of the screen while the papers scroll behind it */
+.hero-card {
+  @apply mt-3 grid bg-paper;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: 'worth worth' 'basis basis' 'sums sums' 'play strip';
+  box-shadow: 0 0 0 8px theme('colors.table');
+}
+
+@media (min-height: 600px) {
+  .hero-card {
+    position: sticky;
+    bottom: calc(8px + var(--dock, 0px));
+    z-index: 2;
+  }
+}
+
+/* On a low or enlarged screen only the strip stays, so there is still room for the slips */
+@media (max-height: 599px), (max-width: 385px) and (max-height: 699px) {
+  .hero-card { display: contents !important; }
+  .hero-card > * { background: theme('colors.paper'); }
+  .hero-card > .worth { margin-top: 12px; }
+  .hero-card > .sums { padding-bottom: 8px; }
+  .hero-card > .play { margin: 12px 0; }
+
+  .hero-card > .strip {
+    position: sticky;
+    bottom: var(--dock, 0px);
+    z-index: 2;
+    height: 104px;
+    margin: 0;
+    box-shadow: 0 0 0 8px theme('colors.table');
+  }
+
+  .more-below { bottom: calc(var(--pinned, 104px) + var(--dock, 0px)); }
+}
+
+.worth {
+  grid-area: worth;
+  @apply flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4 pt-3 text-sm font-semibold;
+}
+
+.worth-value {
+  font-size: 1.35rem;
+  font-weight: 900;
+  font-stretch: 92%;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.mover-label { @apply text-muted; }
+
+.mover-tag {
+  @apply whitespace-nowrap px-2 py-0.5 font-bold;
+  background: #84e3ad;
+}
+
+.mover-tag.is-down { background: #ff9fc6; }
+
+.worth-link { @apply ml-auto; }
+
+.worth-basis {
+  grid-area: basis;
+  @apply px-4 text-[13px] text-muted;
+}
+
+.play {
+  grid-area: play;
+  align-self: end;
+  margin: 0 0 2px 12px;
+}
+
+.no-play .strip { grid-column: 1 / -1; }
+
+.sums {
+  grid-area: sums;
+  @apply flex justify-between gap-3 px-4 pt-2;
+}
+
+.sums dt {
+  @apply flex items-center gap-1.5 text-[13px] font-semibold text-muted;
+}
+
+.sums dd {
+  font-size: 1.15rem;
+  font-weight: 800;
+  font-stretch: 82%;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+}
+
+.key-line { width: 14px; height: 4px; background: theme('colors.ink'); }
+.key-block { width: 12px; height: 12px; background: #ffb79e; }
+
+@media (min-width: 1024px) {
+  .hero-card {
+    grid-template-columns: 170px auto minmax(0, 1fr);
+    grid-template-areas: 'worth worth worth' 'basis basis basis' 'sums play strip';
+  }
+  .worth { @apply px-5 text-[15px]; }
+  .worth-basis { @apply px-5; }
+  .play { margin-left: 0; }
+  .no-play .strip { grid-column: 2 / -1; }
+  .sums { @apply flex-col justify-center gap-1 px-5 pb-3 pt-0; }
+}
+
+/* ---------- Charts you drag ---------- */
+
+.strip {
+  position: relative;
+  height: 120px;
+  min-width: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.day-strip { grid-area: strip; margin: 0 8px; }
+
+@media (min-width: 1024px) {
+  .strip { height: 150px; }
+}
+
+.strip svg { display: block; overflow: visible; }
+
+/* Carries the keyboard and screen readers; the strip itself takes the pointer */
+.strip input {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 30px;
   margin: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 
-input[type="number"] {
-  -moz-appearance: textfield;
+.strip-spent { fill: #ffb79e; }
+.strip-spent-later { fill: #ffeae1; }
+.strip-hole { fill: theme('colors.ink'); opacity: 0.88; }
+.strip-zero { stroke: theme('colors.ink'); stroke-width: 1; opacity: 0.4; }
+.strip-line { fill: none; stroke: theme('colors.ink'); stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
+.strip-line-later { fill: none; stroke: theme('colors.ink'); stroke-width: 2; opacity: 0.3; }
+.strip-hand { stroke: theme('colors.ink'); stroke-width: 2; }
+.strip-dot { fill: theme('colors.table'); stroke: theme('colors.ink'); stroke-width: 3; }
+.strip-marked { stroke: theme('colors.ink'); stroke-width: 1.5; stroke-dasharray: 3 4; }
+.strip-tick { font-size: 13px; font-weight: 500; fill: theme('colors.muted'); }
+
+.strip-knob {
+  @apply absolute left-0 flex items-center justify-between rounded-full bg-ink px-2.5 text-paper;
+  bottom: 2px;
+  height: 32px;
+  font-size: 13px;
+  font-weight: 700;
+  font-stretch: 84%;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
-/* Date input styling */
-input[type="date"]::-webkit-calendar-picker-indicator {
-  filter: invert(0.5);
-  cursor: pointer;
+.strip-knob i { font-style: normal; }
+
+.strip:has(input:focus-visible) .strip-knob {
+  outline: 3px solid theme('colors.ink');
+  outline-offset: 3px;
 }
 
-input[type="date"]::-webkit-calendar-picker-indicator:hover {
-  filter: invert(0.7);
+.strip-hint {
+  @apply absolute whitespace-nowrap text-sm font-bold;
+  bottom: 8px;
+  pointer-events: none;
 }
 
-/* Animation for page transitions */
-@keyframes pageEnter {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
+.strip-knob.is-new { animation: nudge 0.7s ease-in-out 1s 2; }
+
+@keyframes nudge {
+  50% { translate: -9px 0; }
+}
+
+.category-key {
+  @apply mt-6 grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3 lg:grid-cols-5;
+}
+
+.category-key li { @apply flex items-center gap-3; }
+.category-key strong { @apply text-lg font-extrabold; font-stretch: 84%; }
+.category-key small { @apply text-sm; }
+/* Two columns would cut a six-figure amount here */
+@media (max-width: 359px) { .category-key { @apply grid-cols-1; } }
+
+/* On a phone the arrows stand beside the date, on the headline's last line */
+@media (max-width: 767px) {
+  .headline { font-size: min(8.2vw, 3rem); text-wrap: wrap; }
+  .in-lines > span { display: block; }
+  .hero-head { position: relative; padding-top: 6px; }
+  .in-lines > span:last-child { padding-top: 5px; }
+  .hero-head.is-stacked button { height: 44px; }
+  .hero-head.is-stacked { flex-direction: column; align-items: flex-start; gap: 12px; }
+  .month-step { position: absolute; right: 0; bottom: -14px; gap: 5px; }
+  .hero-note { padding-top: 18px; font-size: 14px; font-stretch: 90%; }
+  .paper-room { height: clamp(300px, 100svh - var(--pinned, 250px) - 292px, 520px); }
+  .worth-basis { font-stretch: 82%; }
+  .loss-slip { @apply gap-x-3 px-4; }
+  .loss-slip:not(.is-deep) { row-gap: 2px; }
+  .loss-line { font-size: 0.95rem; font-stretch: 84%; }
+  .is-deep .loss-line b { display: block; }
+  .loss-parts { flex-flow: column nowrap; gap: 0; }
+  .loss-parts li { line-height: 23px; }
+  .loss-foot { flex-wrap: wrap; }
+  .is-deep .loss-stamp { font-size: 1.1rem; }
+}
+
+/* Room for the short name only */
+@media (max-width: 1099px) {
+  .month-name { @apply sr-only; }
+  .month-short { display: block; min-width: 2.1em; text-align: center; }
+}
+
+@media (max-width: 385px) {
+  .worth { font-size: 13px; font-stretch: 84%; column-gap: 8px; }
+  .worth-value { font-size: 1.2rem; font-stretch: 84%; }
+  .sums { flex-wrap: wrap; }
+}
+
+
+/* ---------- Forms and messages ---------- */
+
+.month-select {
+  @apply h-[52px] min-w-0 flex-1 cursor-pointer appearance-none rounded-full border-2 border-ink bg-transparent pl-5 pr-11 text-base font-bold;
+  flex: 1 1 11rem;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 6l5 5 5-5' fill='none' stroke='%231a1446' stroke-width='2.4'/%3E%3C/svg%3E") right 18px center / 16px no-repeat;
+}
+
+.month-select:hover { background-color: rgb(255 255 255 / 0.35); }
+
+/* A form is a slip that takes the color of what is being written on it */
+.form-slip {
+  @apply px-5 pb-8 pt-5;
+  background: var(--tone, theme('colors.wash'));
+  transition: background-color 0.25s;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%;
+}
+
+.notice {
+  @apply fixed inset-x-0 bottom-0 z-50 bg-ink pb-3.5 pt-5 text-[15px] font-medium text-paper;
+  mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%;
+  animation: rise 0.24s cubic-bezier(0.3, 1.2, 0.5, 1);
+}
+
+@keyframes rise {
+  from { transform: translateY(100%); }
+}
+
+/* The four totals: beside each other while they fit, under each other when an amount needs the room */
+.totals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1.5rem;
+}
+
+.totals > div { flex: 1 0 auto; max-width: 100%; }
+
+.totals > :first-child {
+  container-type: inline-size;
+  flex: 1 1 100%;
+}
+
+.totals-value {
+  margin-top: 0.25rem;
+  font-size: min(3rem, 100cqi / (var(--chars) * 0.72));
+  white-space: nowrap;
+}
+
+@media (min-width: 640px) {
+  .totals-value { font-size: min(3.75rem, 100cqi / (var(--chars) * 0.72)); }
+}
+
+@media (min-width: 1024px) {
+  .totals > :first-child { flex: 2 1 calc(var(--chars) * 0.72 * 3.75rem); }
+}
+
+/* Side by side, or the main one on top where both don't fit */
+.form-buttons {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.form-buttons > * { flex: 1 0 45%; }
+
+/* White paper on the warm page */
+.receipt {
+  @apply bg-paper px-4 pb-9 pt-6 sm:px-8;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%;
+}
+
+/* An expense in a list: the same slip as on the dashboard, lying flat */
+.paper-row {
+  @apply relative flex min-w-0 flex-1 items-center gap-3 py-2 pl-5 pr-4;
+  min-height: 62px;
+}
+
+.paper-row .stamp {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  display: none;
+  flex-shrink: 0;
+  animation: none;
+}
+
+.tone-food.paper-row { padding-bottom: 12px; }
+.tone-entertainment.paper-row { padding-inline: 22px 18px; }
+.tone-transport.paper-row { padding-right: 34px; }
+.tone-transport.paper-row .paper-sheet { mask: radial-gradient(circle 6px at calc(100% - 16px) 50%, #0000 97%, #000); }
+
+.paper-row.tone-bills .paper-sheet::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 14px;
+  border-left: 2px dashed theme('colors.page');
+}
+
+.tone-bills.paper-row { padding-left: 26px; }
+
+@media (min-width: 640px) {
+  .paper-row .stamp { display: block; }
+}
+
+.modal {
+  @apply m-auto w-[calc(100%-2rem)] max-w-lg bg-paper text-ink;
+}
+
+.modal::backdrop { background: rgb(26 20 70 / 0.72); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .modal { animation: slam 0.24s cubic-bezier(0.3, 1.2, 0.5, 1); }
+}
+
+.skip-link {
+  @apply absolute left-4 top-0 z-50 bg-ink px-4 py-3 font-bold text-paper;
+  transform: translateY(-110%);
+}
+
+.skip-link:focus { transform: none; }
+
+/* ---------- Watchlist and portfolio charts ---------- */
+
+.watch-rows { @apply space-y-1.5; }
+
+.watch-row {
+  @apply grid items-center gap-x-3 bg-paper py-1.5 pl-4 pr-1 lg:py-2;
+  grid-template-columns: minmax(0, 1fr) 5.5rem auto;
+  grid-template-areas: 'name move actions' 'bar month month';
+}
+
+.watch-name { grid-area: name; }
+.watch-bar { grid-area: bar; }
+.watch-month { grid-area: month; justify-self: end; padding-right: 12px; }
+.watch-move { grid-area: move; }
+.watch-actions { grid-area: actions; }
+
+@media (min-width: 1024px) {
+  .watch-row {
+    grid-template-columns: 13rem minmax(0, 1fr) 8rem 6rem 7rem auto;
+    grid-template-areas: 'name bar month price move actions';
+    column-gap: 1.25rem;
+    padding-left: 1.25rem;
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+  .watch-month { padding-right: 0; }
+}
+
+.watch-row svg[role='img'] { color: theme('colors.ink'); }
+
+/* One middle line down the whole list */
+.watch-bar {
+  position: relative;
+  align-self: stretch;
+  min-height: 14px;
+  background: linear-gradient(theme('colors.ink'), theme('colors.ink')) 50% / 2px 100% no-repeat;
+}
+
+.watch-bar span {
+  position: absolute;
+  inset-block: 0;
+  transition: width 0.26s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.watch-bar [data-side='up'] { left: calc(50% + 1px); background: #84e3ad; }
+.watch-bar [data-side='down'] { right: calc(50% + 1px); background: #ff9fc6; }
+
+@media (min-width: 1024px) {
+  .watch-bar { margin-block: -8px; }
+  .watch-bar span { inset-block: 14px; }
+}
+
+.race-strip { height: 104px; }
+
+@media (min-width: 768px) {
+  .race-strip { height: 180px; }
+}
+
+.race-label { font-size: 13px; font-weight: 800; font-stretch: 80%; }
+
+@media (min-width: 1024px) {
+  .race-strip { height: clamp(170px, 100svh - 640px, 300px); }
+}
+
+.worth-strip { height: 340px; }
+.worth-grid { stroke: theme('colors.rule'); stroke-width: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
   }
 }
-
-.page-enter {
-  animation: pageEnter 0.4s ease-out;
-}
-
-/* Pulse animation for live indicators */
-@keyframes livePulse {
-  0%, 100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.5;
-  }
-}
-
-.live-pulse {
-  animation: livePulse 2s ease-in-out infinite;
-}
-
-/* Number transition */
-.number-transition {
-  transition: all 0.3s ease-out;
-}
-
-/* Focus visible styles */
-:focus-visible {
-  @apply outline-none ring-2 ring-accent/50 ring-offset-2 ring-offset-dark-900;
-}
-
-/* Mobile touch improvements */
-@media (hover: none) {
-  .hover\:scale-105:active {
-    transform: scale(0.98);
-  }
-}
-

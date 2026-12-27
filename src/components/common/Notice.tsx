@@ -1,6 +1,6 @@
-import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
-import { useStore } from 'react-redux';
-import { replaceState, RootState } from '../../store/store';
+import { createContext, ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useDispatch } from 'react-redux';
+import { saving, undoLast } from '../../store/store';
 
 type Announce = (text: string, change: () => void) => void;
 
@@ -13,40 +13,54 @@ export const useNotice = () => useContext(NoticeContext);
 const SHOWN_FOR_MS = 10_000;
 
 export const NoticeProvider = ({ children }: { children: ReactNode }) => {
-  const store = useStore<RootState>();
-  const [notice, setNotice] = useState<{ text: string; before: RootState } | null>(null);
+  const dispatch = useDispatch();
+  const saved = useSyncExternalStore(saving.subscribe, saving.works);
+  const [notice, setNotice] = useState<{ text: string; undo: ReturnType<typeof undoLast> } | null>(null);
 
   const announce = useCallback<Announce>((text, change) => {
-    const before = store.getState();
     change();
-    setNotice({ text, before });
-  }, [store]);
+    setNotice({ text, undo: undoLast() });
+  }, []);
 
   useEffect(() => {
     if (!notice) return;
-    const close = () => setNotice(null);
-    const timer = setTimeout(close, SHOWN_FOR_MS);
-    // Undo brings back the whole earlier state, so it must not outlive the next change
-    const unsubscribe = store.subscribe(close);
-    return () => {
-      clearTimeout(timer);
-      unsubscribe();
-    };
-  }, [notice, store]);
+    const timer = setTimeout(() => setNotice(null), SHOWN_FOR_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  // The note stands under the page instead of on it: whatever is fixed to the bottom moves up
+  const bar = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const root = document.documentElement.style;
+    root.setProperty('--dock', `${notice ? bar.current!.offsetHeight : 0}px`);
+    return () => { root.removeProperty('--dock'); };
+  }, [notice, saved]);
+
+  const undo = () => {
+    if (!notice) return;
+    dispatch(notice.undo);
+    setNotice(null);
+    document.getElementById('main')?.focus({ preventScroll: true }); // the button is gone
+  };
 
   return (
     <NoticeContext.Provider value={announce}>
       {children}
-      <div role="status" className="fixed inset-x-4 bottom-4 z-50 flex justify-center pointer-events-none">
+      <div role="status">
         {notice && (
-          <div className="pointer-events-auto flex items-center gap-4 px-4 py-3 bg-dark-600 border border-dark-400 rounded-xl shadow-xl shadow-black/40 text-sm text-white animate-slide-up">
-            <span className="min-w-0 [overflow-wrap:anywhere]">{notice.text}</span>
-            <button
-              onClick={() => store.dispatch(replaceState(notice.before))}
-              className="font-semibold text-accent-light hover:text-white transition-colors"
-            >
-              Undo
-            </button>
+          <div ref={bar} className="notice">
+            <div className="page flex items-center justify-between gap-5">
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                {notice.text}
+                {!saved && ' This browser could not save it.'}
+              </span>
+              <button
+                onClick={undo}
+                className="-my-2 shrink-0 py-2 font-bold text-[#ffd22e] underline decoration-2 underline-offset-4 outline-[#ffd22e]"
+              >
+                Undo
+              </button>
+            </div>
           </div>
         )}
       </div>

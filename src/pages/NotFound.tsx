@@ -1,12 +1,14 @@
 import { Link } from 'react-router-dom';
 
 const NotFound = () => (
-  <div className="py-24 text-center">
-    <h1 className="text-3xl font-bold text-white">Page not found</h1>
-    <p className="text-gray-400 mt-2">There is nothing at this address.</p>
-    <Link to="/" className="inline-block mt-6 text-accent-light hover:text-white transition-colors">
-      Go to the dashboard →
-    </Link>
+  <div className="min-h-[calc(100svh-68px)] bg-table">
+    <div className="page pt-3">
+      <div className="empty-slip">
+        <h1 className="display text-4xl sm:text-6xl">Page not found</h1>
+        <p>There is nothing at this address.</p>
+        <Link to="/" className="link">Go to the dashboard →</Link>
+      </div>
+    </div>
   </div>
 );
 

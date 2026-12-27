@@ -3,6 +3,8 @@
 ## [Unreleased] - 2026-12
 
 ### Changed
+- New look for every page. The dashboard opens on the month's expenses and which of them the stocks' gain covers
+- The watchlist is one table in order of the day's move, and can count from any close in the past month
 - The dashboard runs on fixed sample data, labelled on every page; nothing is random any more
 - Add Stock and Add to Watchlist work from a built-in list of stocks at sample prices
 - Adding a watched stock to the portfolio asks for the shares and cost first
@@ -12,10 +14,13 @@
 - API: returns include `period_start` and `period_end`, the days the return covers
 
 ### Added
+- A message when the browser cannot save changes
+- Changes made in two open tabs at the same time are both kept
 - "Reset demo data", undo for every add and delete, and a page for unknown addresses
 
 ### Removed
 - Budget card, bell and avatar, which did nothing in the demo
+- Recharts. The charts are drawn in SVG and answer mouse, touch and keyboard
 
 ## [Unreleased] - 2026-03
 

@@ -88,7 +88,7 @@ describe('getChangeColor', () => {
   });
 
   it('returns neutral class for zero', () => {
-    expect(getChangeColor(0)).toBe('text-gray-400');
+    expect(getChangeColor(0)).toBe('text-muted');
   });
 });
 

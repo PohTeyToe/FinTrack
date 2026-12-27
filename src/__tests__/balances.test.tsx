@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import App from '../App';
 import { resetDemoData } from '../store/store';
@@ -18,7 +18,7 @@ afterEach(() => {
 it('reconciles the sample cards, chart, category totals and monthly filter', () => {
   window.history.replaceState(null, '', '/');
   render(<App />);
-  expect(screen.getAllByText('$14,570.72')).toHaveLength(2);
+  expect(screen.getAllByText('$14,570.72')).toHaveLength(3);
   expect(screen.getByText('$2,977.62')).toBeVisible();
   expect(screen.getByText('+$166.22')).toBeVisible();
   expect(screen.getByText('+1.15%')).toBeVisible();
@@ -26,12 +26,12 @@ it('reconciles the sample cards, chart, category totals and monthly filter', () 
   expect(screen.getByText(/past year/)).toHaveTextContent('+25.68%');
   expect(screen.getByText(/past sample prices/)).toHaveTextContent('$11,593.10');
 
-  const checkCategories = () => {
+  const checkCategories = (inside: Pick<typeof screen, 'getByText'> = screen) => {
     for (const value of ['$395.84', '$263.30', '$153.55', '$61.80', '$52.98']) {
-      expect(screen.getByText(value)).toBeVisible();
+      expect(inside.getByText(value)).toBeVisible();
     }
   };
-  checkCategories();
+  checkCategories(within(screen.getByRole('list', { name: 'Spending by category in December' })));
   expect(screen.getByText('$927.47')).toBeVisible();
   fireEvent.click(screen.getAllByText('View all →')[1]);
   checkCategories();

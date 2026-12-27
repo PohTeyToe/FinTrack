@@ -2,8 +2,10 @@ import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { RootState } from '../store/store';
 import { PortfolioSummary, ChartDataPoint, TimeRange, Holding } from '../types';
-import { holdingsHistory, holdingTotals } from '../data/sampleData';
-import { parseDay, toDayString } from '../utils/formatters';
+import { holdingsCloses, holdingsHistory, holdingTotals } from '../data/sampleData';
+import { coverEach } from '../utils/coverage';
+import { parseDay } from '../utils/formatters';
+import { useToday } from './useToday';
 
 /**
  * Hook for computing portfolio summary statistics
@@ -53,12 +55,27 @@ export function usePortfolioSummary(): PortfolioSummary {
  */
 export function usePortfolioHistory(timeRange: TimeRange): ChartDataPoint[] {
   const holdings = useSelector((state: RootState) => state.portfolio.holdings);
-  const today = toDayString(new Date()); // a dependency below, so a tab left open moves on with the date
+  const today = useToday();
 
   return useMemo(() => {
     if (holdings.length === 0) return [];
     return holdingsHistory(holdings, parseDay(today), timeRange);
   }, [holdings, timeRange, today]);
+}
+
+/** A year of the holdings' closes, up to today */
+export function useCloses() {
+  const holdings = useSelector((state: RootState) => state.portfolio.holdings);
+  const today = useToday();
+  return useMemo(() => holdingsCloses(holdings, parseDay(today)), [holdings, today]);
+}
+
+/** Which expenses the holdings' gain covered, by id */
+export function useCovers() {
+  const expenses = useSelector((state: RootState) => state.expenses.expenses);
+  const closes = useCloses();
+  const today = useToday();
+  return useMemo(() => coverEach(expenses, closes, today), [expenses, closes, today]);
 }
 
 /**

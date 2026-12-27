@@ -1,5 +1,5 @@
 // Watchlist state management
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, nanoid, PayloadAction } from '@reduxjs/toolkit';
 import { WatchlistItem } from '../types';
 import { sampleWatchlist } from '../data/sampleData';
 
@@ -19,14 +19,13 @@ const watchlistSlice = createSlice({
   name: 'watchlist',
   initialState,
   reducers: {
-    addToWatchlist: (state, action: PayloadAction<Omit<WatchlistItem, 'id'>>) => {
-      const exists = state.items.some(item => item.symbol === action.payload.symbol);
-      if (!exists) {
-        state.items.push({
-          ...action.payload,
-          id: Date.now().toString(),
-        });
-      }
+    // The id comes with the action, so the same step gives the same row in every tab
+    addToWatchlist: {
+      prepare: (item: Omit<WatchlistItem, 'id'>) => ({ payload: { ...item, id: nanoid() } }),
+      reducer: (state, action: PayloadAction<WatchlistItem>) => {
+        const exists = state.items.some(item => item.symbol === action.payload.symbol);
+        if (!exists) state.items.push(action.payload);
+      },
     },
     removeFromWatchlist: (state, action: PayloadAction<string>) => {
       state.items = state.items.filter(item => item.id !== action.payload);

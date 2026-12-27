@@ -3,11 +3,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import expensesReducer from '../../store/expensesSlice';
+import portfolioReducer from '../../store/portfolioSlice';
 import Spending from '../Spending';
 
 function renderSpending(expenses: Array<{ id: string; amount: number; category: 'food' | 'bills'; description: string; date: string }>) {
   const store = configureStore({
-    reducer: { expenses: expensesReducer },
+    reducer: { expenses: expensesReducer, portfolio: portfolioReducer },
     preloadedState: { expenses: { expenses, isLoading: false, error: null } },
   });
   return render(
