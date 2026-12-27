@@ -126,11 +126,11 @@ class PortfolioSerializer(serializers.ModelSerializer):
 
     def get_total_value(self, obj: Portfolio) -> float:
         """Sum of all holding market values."""
-        return sum(h.market_value for h in obj.holdings.all())
+        return float(sum(h.market_value for h in obj.holdings.all()))
 
     def get_total_gain(self, obj: Portfolio) -> float:
         """Sum of all holding gains/losses."""
-        return sum(h.gain_loss for h in obj.holdings.all())
+        return float(sum(h.gain_loss for h in obj.holdings.all()))
 
 
 class PortfolioListSerializer(serializers.ModelSerializer):
@@ -154,4 +154,4 @@ class PortfolioListSerializer(serializers.ModelSerializer):
         return obj.holdings.count()
 
     def get_total_value(self, obj: Portfolio) -> float:
-        return sum(h.market_value for h in obj.holdings.all())
+        return float(sum(h.market_value for h in obj.holdings.all()))
