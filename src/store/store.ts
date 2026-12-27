@@ -37,6 +37,23 @@ const loadState = (): RootState | undefined => {
   }
 };
 
+// Whether the browser took the last save. It refuses when its storage is full or switched off
+let saved = true;
+const watchers = new Set<() => void>();
+const setSaved = (next: boolean) => {
+  if (next === saved) return;
+  saved = next;
+  watchers.forEach((notify) => notify());
+};
+
+export const saving = {
+  works: () => saved,
+  subscribe: (notify: () => void) => {
+    watchers.add(notify);
+    return () => { watchers.delete(notify); };
+  },
+};
+
 // Save state to localStorage
 const saveState = (state: RootState) => {
   // A change made after midnight on the 1st belongs to the new month, or a reload would drop it
@@ -61,8 +78,9 @@ const saveState = (state: RootState) => {
       },
     });
     localStorage.setItem(STORAGE_KEY, serializedState);
+    setSaved(true);
   } catch {
-    // Ignore write errors
+    setSaved(false); // the page says so, and keeps the change until it closes
   }
 };
 
@@ -91,6 +109,7 @@ export const resetDemoData = () => {
   } catch {
     // The in-memory reset still works when browser storage is disabled.
   }
+  setSaved(true); // the sample data needs no saving
 };
 
 // Save every change straight away, except while taking over what another tab has just saved.

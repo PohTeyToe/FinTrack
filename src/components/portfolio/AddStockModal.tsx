@@ -3,7 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { addHolding } from '../../store/portfolioSlice';
 import { RootState } from '../../store/store';
 import { holdingTotals, quoteOf, SAMPLE_STOCKS, SampleStock } from '../../data/sampleData';
-import { formatChange, formatCurrency, getChangeColor } from '../../utils/formatters';
+import { formatChange, formatCurrency } from '../../utils/formatters';
 import { Modal, Input, Button, StockPicker, useNotice } from '../common';
 
 interface AddStockModalProps {
@@ -50,68 +50,71 @@ const AddStockForm = ({ onClose, symbol }: Omit<AddStockModalProps, 'isOpen'>) =
     onClose();
   };
 
+  // The slip takes the color of the result: green for a gain, pink for a loss
+  const tone = !totals || totals.gain === 0 ? undefined : totals.gain > 0 ? 'tone-other' : 'tone-bills';
+
   return (
     <form onSubmit={handleSubmit}>
-      <StockPicker selected={stock} onSelect={handleSelect} />
+      <div className={`form-slip ${tone ?? ''}`}>
+        <StockPicker selected={stock} onSelect={handleSelect} />
 
-      {stock && (
-        <div className="grid grid-cols-2 gap-4 mb-6">
-          <Input
-            label="Number of Shares"
-            type="number"
-            min="0.001"
-            max={maxShares}
-            step="0.001"
-            error={count > maxShares ? `The demo holds up to ${MAX_SHARES.toLocaleString('en-US')} shares of a stock.` : undefined}
-            value={shares}
-            onChange={(e) => setShares(e.target.value)}
-          />
-          <Input
-            label="Cost per Share"
-            type="number"
-            min="0.01"
-            max={MAX_COST}
-            step="0.01"
-            error={totals?.cost === 0
-              ? 'Total cost must be at least one cent.'
-              : cost > MAX_COST ? `Up to ${formatCurrency(MAX_COST)}.` : undefined}
-            value={avgCost}
-            onChange={(e) => setAvgCost(e.target.value)}
-            leftIcon={<span className="text-gray-500">$</span>}
-          />
-        </div>
-      )}
+        {stock && (
+          <div className="mt-5 grid items-start gap-4 sm:grid-cols-2">
+            <Input
+              label="Number of Shares"
+              type="number"
+              inputMode="decimal"
+              min="0.001"
+              max={maxShares}
+              step="0.001"
+              error={count > maxShares ? `The demo holds up to ${MAX_SHARES.toLocaleString('en-US')} shares of a stock.` : undefined}
+              value={shares}
+              onChange={(e) => setShares(e.target.value)}
+              className="narrow text-2xl font-extrabold"
+            />
+            <Input
+              label="Cost per Share"
+              type="number"
+              inputMode="decimal"
+              min="0.01"
+              max={MAX_COST}
+              step="0.01"
+              error={totals?.cost === 0
+                ? 'Total cost must be at least one cent.'
+                : cost > MAX_COST ? `Up to ${formatCurrency(MAX_COST)}.` : undefined}
+              value={avgCost}
+              onChange={(e) => setAvgCost(e.target.value)}
+              leftIcon={<span className="narrow text-xl font-extrabold">$</span>}
+              className="narrow text-2xl font-extrabold"
+            />
+          </div>
+        )}
 
-      {totals && (
-        <div className="mb-6 p-4 bg-dark-700/50 rounded-xl space-y-2">
-          <div className="flex justify-between text-sm">
-            <span className="text-gray-400">Total Cost</span>
-            <span className="text-white">{formatCurrency(totals.cost)}</span>
-          </div>
-          <div className="flex justify-between text-sm">
-            <span className="text-gray-400">Current Value</span>
-            <span className="text-white">{formatCurrency(totals.value)}</span>
-          </div>
-          <div className="flex justify-between text-sm pt-2 border-t border-dark-500">
-            <span className="text-gray-400">Gain/Loss</span>
-            <span className={getChangeColor(totals.gain)}>{formatChange(totals.gain)}</span>
-          </div>
-        </div>
-      )}
+        {totals && (
+          <dl className="mt-5 space-y-1.5 border-t-2 border-dashed border-ink pt-4">
+            {[
+              ['Total Cost', formatCurrency(totals.cost)],
+              ['Current Value', formatCurrency(totals.value)],
+              ['Gain/Loss', formatChange(totals.gain)],
+            ].map(([name, amount]) => (
+              <div key={name} className="flex items-baseline justify-between gap-4 last:text-xl last:font-extrabold">
+                <dt>{name}</dt>
+                <dd className="narrow font-extrabold">{amount}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
 
       {held && (
-        <p className="mb-6 text-sm text-gray-400">
+        <p className="mt-4 text-[15px]">
           You already hold {held.shares} of {held.symbol}. These shares join that row.
         </p>
       )}
 
-      <div className="flex gap-3">
-        <Button type="button" variant="secondary" className="flex-1" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button type="submit" variant="primary" className="flex-1" disabled={!isValid}>
-          Add to Portfolio
-        </Button>
+      <div className="mt-6 flex gap-3">
+        <Button variant="secondary" size="lg" className="flex-1" onClick={onClose}>Cancel</Button>
+        <Button type="submit" size="lg" className="flex-1" disabled={!isValid}>Add to Portfolio</Button>
       </div>
     </form>
   );
@@ -119,7 +122,7 @@ const AddStockForm = ({ onClose, symbol }: Omit<AddStockModalProps, 'isOpen'>) =
 
 // The form only exists while the window is open, so it starts fresh every time
 const AddStockModal = ({ isOpen, onClose, symbol }: AddStockModalProps) => (
-  <Modal isOpen={isOpen} onClose={onClose} title="Add Stock to Portfolio" size="md">
+  <Modal isOpen={isOpen} onClose={onClose} title="Add Stock to Portfolio">
     <AddStockForm onClose={onClose} symbol={symbol} />
   </Modal>
 );

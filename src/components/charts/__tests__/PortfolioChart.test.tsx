@@ -45,11 +45,15 @@ describe('PortfolioChart', () => {
     expect(handleChange).toHaveBeenCalledWith('1Y');
   });
 
-  it('shows loading state', () => {
-    render(
-      <PortfolioChart data={[]} timeRange="1M" onTimeRangeChange={vi.fn()} isLoading />
-    );
-    expect(screen.getByText('Loading chart...')).toBeInTheDocument();
+  it('reads out any day, and starts again at the latest one in a new range', () => {
+    const { rerender } = render(<PortfolioChart data={mockData} timeRange="1M" onTimeRangeChange={vi.fn()} />);
+    const slider = screen.getByRole('slider', { name: 'Day in the portfolio chart' });
+    expect(slider).toHaveAttribute('aria-valuetext', 'Dec 5, 2025: $10,300.00');
+    fireEvent.change(slider, { target: { value: '1' } });
+    expect(slider).toHaveAttribute('aria-valuetext', 'Dec 2, 2025: $10,150.00');
+    fireEvent.click(screen.getByText('1W'));
+    rerender(<PortfolioChart data={mockData.slice(1)} timeRange="1W" onTimeRangeChange={vi.fn()} />);
+    expect(slider).toHaveAttribute('aria-valuetext', 'Dec 5, 2025: $10,300.00');
   });
 
   it('shows positive percentage for upward trend', () => {
@@ -61,11 +65,17 @@ describe('PortfolioChart', () => {
   });
 });
 
-it('leaves focus alone when the chart is pressed, so the first tap shows the day under it', () => {
-  const { container } = render(
-    <PortfolioChart data={mockData} timeRange="1W" onTimeRangeChange={vi.fn()} />
-  );
-  expect(fireEvent.mouseDown(container.querySelector('.recharts-responsive-container')!)).toBe(false);
+it('shows the day under the first press, not the first day', () => {
+  render(<PortfolioChart data={mockData} timeRange="1W" onTimeRangeChange={vi.fn()} />);
+  const slider = screen.getByRole('slider', { name: 'Day in the portfolio chart' });
+  // The chart is 1000 wide until measured, with the knob's 84 kept free at both ends
+  const press = (clientX: number) =>
+    fireEvent(slider.parentElement!, new MouseEvent('pointerdown', { clientX, button: 0, bubbles: true }));
+  press(500);
+  expect(slider).toHaveAttribute('aria-valuetext', 'Dec 3, 2025: $10,200.00');
+  expect(slider).toHaveFocus();
+  press(700);
+  expect(slider).toHaveAttribute('aria-valuetext', 'Dec 4, 2025: $10,050.00');
 });
 
 it('explains the fixed share count and shows where the selected range starts', () => {

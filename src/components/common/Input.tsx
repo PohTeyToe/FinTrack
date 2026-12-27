@@ -1,77 +1,38 @@
-import { InputHTMLAttributes, forwardRef, useId } from 'react';
+import { InputHTMLAttributes, ReactNode, forwardRef, useId } from 'react';
 
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
-  label?: string;
+  label: string;
   error?: string;
-  helperText?: string;
-  leftIcon?: React.ReactNode;
-  rightIcon?: React.ReactNode;
+  leftIcon?: ReactNode;
 }
 
-const Input = forwardRef<HTMLInputElement, InputProps>(
-  (
-    {
-      label,
-      error,
-      helperText,
-      leftIcon,
-      rightIcon,
-      className = '',
-      ...props
-    },
-    ref
-  ) => {
-    const id = useId();
-    return (
-      <div className="w-full">
-        {label && (
-          <label htmlFor={id} className="block text-sm font-medium text-gray-300 mb-2">
-            {label}
-          </label>
+/** A box on a slip. Its error stands on white, so it reads on every paper color */
+const Input = forwardRef<HTMLInputElement, InputProps>(({ label, error, leftIcon, className = '', ...props }, ref) => {
+  const id = useId();
+  return (
+    <div className="w-full min-w-0">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-bold">{label}</label>
+      <div className="relative">
+        {leftIcon && (
+          <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">{leftIcon}</div>
         )}
-        <div className="relative">
-          {leftIcon && (
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-              {leftIcon}
-            </div>
-          )}
-          <input
-            id={id}
-            ref={ref}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error || helperText ? `${id}-message` : undefined}
-            className={`
-              w-full bg-dark-700 border rounded-xl
-              text-white placeholder-gray-500
-              transition-all duration-200
-              focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent
-              disabled:opacity-50 disabled:cursor-not-allowed
-              ${leftIcon ? 'pl-10' : 'pl-4'}
-              ${rightIcon ? 'pr-10' : 'pr-4'}
-              py-3
-              ${error ? 'border-loss focus:ring-loss/50 focus:border-loss' : 'border-dark-500 hover:border-dark-400'}
-              ${className}
-            `}
-            {...props}
-          />
-          {rightIcon && (
-            <div className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400">
-              {rightIcon}
-            </div>
-          )}
-        </div>
-        {error && (
-          <p id={`${id}-message`} className="mt-2 text-sm text-loss">{error}</p>
-        )}
-        {helperText && !error && (
-          <p id={`${id}-message`} className="mt-2 text-sm text-gray-500">{helperText}</p>
-        )}
+        <input
+          id={id}
+          ref={ref}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-message` : undefined}
+          className={`w-full rounded-none border-2 bg-paper py-3 pr-3 text-ink placeholder:text-muted
+            ${leftIcon ? 'pl-10' : 'pl-3.5'} ${error ? 'border-loss' : 'border-ink'} ${className}`}
+          {...props}
+        />
       </div>
-    );
-  }
-);
+      {error && (
+        <p id={`${id}-message`} role="alert" className="mt-1.5 bg-paper px-2 py-1 text-sm font-bold text-loss">{error}</p>
+      )}
+    </div>
+  );
+});
 
 Input.displayName = 'Input';
 
 export default Input;
-

@@ -10,7 +10,7 @@ Personal finance dashboard with Django backend and React frontend.
 ## Frontend
 - React 18 + TypeScript at src/
 - Redux Toolkit for state
-- Recharts for visualization
+- Charts are drawn in SVG, no chart library
 
 ## Running locally
 docker-compose up -d

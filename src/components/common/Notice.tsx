@@ -1,6 +1,6 @@
-import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, ReactNode, useCallback, useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import { useStore } from 'react-redux';
-import { replaceState, RootState } from '../../store/store';
+import { replaceState, RootState, saving } from '../../store/store';
 
 type Announce = (text: string, change: () => void) => void;
 
@@ -14,6 +14,7 @@ const SHOWN_FOR_MS = 10_000;
 
 export const NoticeProvider = ({ children }: { children: ReactNode }) => {
   const store = useStore<RootState>();
+  const saved = useSyncExternalStore(saving.subscribe, saving.works);
   const [notice, setNotice] = useState<{ text: string; before: RootState } | null>(null);
 
   const announce = useCallback<Announce>((text, change) => {
@@ -37,13 +38,16 @@ export const NoticeProvider = ({ children }: { children: ReactNode }) => {
   return (
     <NoticeContext.Provider value={announce}>
       {children}
-      <div role="status" className="fixed inset-x-4 bottom-4 z-50 flex justify-center pointer-events-none">
+      <div role="status" className="pointer-events-none fixed inset-x-4 top-3 z-50 flex justify-center">
         {notice && (
-          <div className="pointer-events-auto flex items-center gap-4 px-4 py-3 bg-dark-600 border border-dark-400 rounded-xl shadow-xl shadow-black/40 text-sm text-white animate-slide-up">
-            <span className="min-w-0 [overflow-wrap:anywhere]">{notice.text}</span>
+          <div className="notice">
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              {notice.text}
+              {!saved && ' This browser could not save it.'}
+            </span>
             <button
               onClick={() => store.dispatch(replaceState(notice.before))}
-              className="font-semibold text-accent-light hover:text-white transition-colors"
+              className="-my-2 py-2 font-bold text-[#ffd22e] underline decoration-2 underline-offset-4 outline-[#ffd22e]"
             >
               Undo
             </button>

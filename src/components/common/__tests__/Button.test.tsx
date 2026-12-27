@@ -18,7 +18,7 @@ describe('Button', () => {
   it('applies variant classes', () => {
     render(<Button variant="primary">Primary</Button>);
     const button = screen.getByText('Primary');
-    expect(button.className).toContain('bg-gradient-to-r');
+    expect(button.className).toContain('bg-ink');
   });
 
   it('is disabled when disabled prop is true', () => {

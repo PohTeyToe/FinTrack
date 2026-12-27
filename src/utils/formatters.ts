@@ -9,6 +9,14 @@ export const roundTo = (value: number, digits: number): number => {
   return Math.sign(value) * Math.round(Number((Math.abs(value) * scale).toPrecision(13))) / scale;
 };
 
+// Kept, because making a formatter takes far longer than using it
+const dollars = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
 /**
  * Format a number as currency (USD)
  */
@@ -22,12 +30,7 @@ export const formatCurrency = (value: number, compact = false): string => {
     }).format(value);
   }
   
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(roundTo(value, 2));
+  return dollars.format(roundTo(value, 2));
 };
 
 /**
@@ -129,7 +132,7 @@ export const formatNumber = (value: number): string => {
 export const getChangeColor = (value: number): string => {
   if (value > 0) return 'text-gain';
   if (value < 0) return 'text-loss';
-  return 'text-gray-400';
+  return 'text-muted';
 };
 
 /**
@@ -138,7 +141,7 @@ export const getChangeColor = (value: number): string => {
 export const getChangeBgColor = (value: number): string => {
   if (value > 0) return 'bg-gain/10';
   if (value < 0) return 'bg-loss/10';
-  return 'bg-gray-500/10';
+  return 'bg-wash';
 };
 
 /**

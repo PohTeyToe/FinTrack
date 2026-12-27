@@ -1,11 +1,11 @@
 import { useState, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { RootState } from '../store/store';
-import { inMonth, spendingByCategory } from '../utils/spending';
-import { Card, CardHeader, CardTitle, Button, Modal } from '../components/common';
-import { SpendingPieChart } from '../components/charts';
-import { ExpenseForm, ExpenseList, SpendingSummary } from '../components/spending';
-import { monthsBefore, toDayString } from '../utils/formatters';
+import { inMonth, totalCents } from '../utils/spending';
+import { Button, Modal } from '../components/common';
+import { CategoryBars, ExpenseForm, ExpenseList, SpendingSummary } from '../components/spending';
+import { formatCurrency, monthsBefore, toDayString } from '../utils/formatters';
+import { monthName } from '../utils/shortDay';
 
 const Spending = () => {
   const [isAddExpenseOpen, setIsAddExpenseOpen] = useState(false);
@@ -16,7 +16,11 @@ const Spending = () => {
   const setSelectedMonth = (month: string) => setChosenMonth(month === currentMonth ? null : month);
   const expenses = useSelector((state: RootState) => state.expenses.expenses);
   const filteredExpenses = useMemo(() => inMonth(expenses, selectedMonth), [expenses, selectedMonth]);
-  const breakdown = useMemo(() => spendingByCategory(filteredExpenses), [filteredExpenses]);
+
+  const total = totalCents(filteredExpenses) / 100;
+  const monthLabel = selectedMonth === 'all'
+    ? ''
+    : monthName(selectedMonth, selectedMonth.slice(0, 4) !== currentMonth.slice(0, 4));
 
   // Generate month options
   const monthOptions = useMemo(() => {
@@ -45,97 +49,75 @@ const Spending = () => {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-white">Spending Tracker</h1>
-          <p className="text-gray-400 mt-1">Monitor and categorize your expenses</p>
-        </div>
-        <div className="flex items-center gap-3">
-          {/* Month Selector */}
-          <select
-            aria-label="Month"
-            value={selectedMonth}
-            onChange={(e) => setSelectedMonth(e.target.value)}
-            className="bg-dark-700 border border-dark-500 text-white rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent/50"
-          >
-            {monthOptions.map(option => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-            <option value="all">All months</option>
-          </select>
-          <Button onClick={() => setIsAddExpenseOpen(true)}>
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-            </svg>
-            Add Expense
-          </Button>
+    <>
+      <h1 className="sr-only">Spending Tracker</h1>
+      <div className="bg-table">
+        <div className="page flex flex-col gap-5 pb-8 pt-3 lg:flex-row lg:items-end lg:justify-between">
+          <h2 className="headline">
+            {total ? `You spent ${formatCurrency(total)}` : 'You spent nothing'}{' '}
+            <span className="whitespace-nowrap">{selectedMonth === 'all' ? 'in all.' : `in ${monthLabel}.`}</span>
+          </h2>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <select
+              aria-label="Month"
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              className="month-select"
+            >
+              {monthOptions.map(option => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+              <option value="all">All months</option>
+            </select>
+            <Button size="lg" onClick={() => setIsAddExpenseOpen(true)}>Add Expense</Button>
+          </div>
         </div>
       </div>
 
-      {/* Main Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Chart and Summary */}
-        <div className="lg:col-span-1 space-y-6">
-          <Card variant="gradient" padding="md">
-            <CardHeader>
-              <CardTitle>Breakdown</CardTitle>
-            </CardHeader>
-            {breakdown.length > 0 ? (
-              <SpendingPieChart data={breakdown} />
+      <div className="page grid items-start pb-20 gap-x-20 gap-y-14 pt-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <div className="space-y-12 lg:sticky lg:top-8">
+          <section>
+            <h2 className="display mb-6 text-3xl">By category</h2>
+            {filteredExpenses.length > 0 ? (
+              <CategoryBars expenses={filteredExpenses} />
             ) : (
-              <div className="flex flex-col items-center justify-center py-12">
-                <div className="w-16 h-16 mb-4 rounded-full bg-dark-600 flex items-center justify-center">
-                  <svg className="w-8 h-8 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                  </svg>
-                </div>
-                <p className="text-gray-400 text-center">
-                  {selectedMonth === 'all' ? 'No expenses recorded yet' : 'No expenses this month'}
-                </p>
-                <button
-                  onClick={() => setIsAddExpenseOpen(true)}
-                  className="mt-2 text-accent hover:text-accent-light text-sm transition-colors"
-                >
+              <div>
+                <p>{selectedMonth === 'all' ? 'Nothing to sort yet.' : 'Nothing was spent this month.'}</p>
+                <button onClick={() => setIsAddExpenseOpen(true)} className="link mt-2">
                   Add your first expense →
                 </button>
               </div>
             )}
-          </Card>
-
-          {/* Summary Stats */}
-          {selectedMonth !== 'all' && <SpendingSummary month={selectedMonth} />}
+          </section>
+          {selectedMonth !== 'all' && (
+            <section>
+              <h2 className="display mb-5 text-3xl">Month by month</h2>
+              <SpendingSummary month={selectedMonth} />
+            </section>
+          )}
         </div>
 
-        {/* Expense List */}
-        <div className="lg:col-span-2">
-          <Card variant="default" padding="md">
-            <CardHeader>
-              <CardTitle>Expenses</CardTitle>
-              <span className="text-sm text-gray-400">
-                {filteredExpenses.length} {filteredExpenses.length === 1 ? 'transaction' : 'transactions'}
-              </span>
-            </CardHeader>
-            <div className="max-h-[770px] overflow-y-auto pr-2 -mr-2">
-              <ExpenseList expenses={filteredExpenses} />
-            </div>
-          </Card>
-        </div>
+        <section>
+          <div className="mb-4 flex items-baseline justify-between">
+            <h2 className="display text-3xl">Expenses</h2>
+            <span className="font-semibold text-muted">
+              {filteredExpenses.length} {filteredExpenses.length === 1 ? 'transaction' : 'transactions'}
+            </span>
+          </div>
+          <ExpenseList expenses={filteredExpenses} />
+        </section>
       </div>
 
-      {/* Add Expense Modal */}
       <Modal
         isOpen={isAddExpenseOpen}
         onClose={() => setIsAddExpenseOpen(false)}
         title="Add New Expense"
-        size="md"
       >
         <ExpenseForm initialDate={initialDate} onSuccess={handleExpenseAdded} />
       </Modal>
-    </div>
+    </>
   );
 };
 

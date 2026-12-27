@@ -1,20 +1,13 @@
-import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  CartesianGrid,
-} from 'recharts';
+import { useState } from 'react';
 import { ChartDataPoint, TimeRange } from '../../types';
-import { formatCurrency, formatChartDate, formatDate, formatPercent } from '../../utils/formatters';
+import { formatChartDate, formatCurrency, formatDate, formatPercent } from '../../utils/formatters';
+import { shortDay } from '../../utils/shortDay';
+import DragStrip from '../strip/DragStrip';
 
 interface PortfolioChartProps {
   data: ChartDataPoint[];
   timeRange: TimeRange;
   onTimeRangeChange: (range: TimeRange) => void;
-  isLoading?: boolean;
 }
 
 const timeRanges: TimeRange[] = ['1W', '1M', '3M', '1Y'];
@@ -26,130 +19,112 @@ const RANGE_LABELS: Record<TimeRange, string> = {
   '1Y': 'past year',
 };
 
-const PortfolioChart = ({
-  data,
-  timeRange,
-  onTimeRangeChange,
-  isLoading = false,
-}: PortfolioChartProps) => {
+const TOP = 24;
+
+/** Round dollar steps that give the scale about four lines */
+const gridLines = (low: number, high: number): number[] => {
+  const rough = (high - low) / 4 || 1;
+  const power = 10 ** Math.floor(Math.log10(rough));
+  const step = power * ([1, 2, 5, 10].find((m) => m * power >= rough) ?? 10);
+  const lines = [];
+  for (let line = Math.ceil(low / step) * step; line <= high; line += step) lines.push(line);
+  return lines;
+};
+
+const PortfolioChart = ({ data, timeRange, onTimeRangeChange }: PortfolioChartProps) => {
+  const [chosen, setChosen] = useState<number | null>(null);
   const first = data[0];
   const last = data[data.length - 1];
-  const percentChange = first?.value ? ((last.value - first.value) / first.value) * 100 : 0;
-  const isPositive = percentChange >= 0;
-  const chartColor = isPositive ? '#00d395' : '#ff5252';
 
-  // Custom tooltip
-  const CustomTooltip = ({ active, payload }: { active?: boolean; payload?: Array<{ payload: ChartDataPoint }> }) => {
-    if (active && payload && payload.length) {
-      const point = payload[0].payload;
-      return (
-        <div className="bg-dark-700 border border-dark-500 rounded-lg px-3 py-2 shadow-xl">
-          <p className="text-xs text-gray-400">{formatDate(point.date)}</p>
-          <p className="text-sm font-semibold text-white">{formatCurrency(point.value)}</p>
-        </div>
-      );
-    }
-    return null;
-  };
+  if (!first) return <p className="text-muted">Add a stock to see its sample price history.</p>;
 
-  if (isLoading) {
-    return (
-      <div className="h-[300px] flex items-center justify-center">
-        <div className="animate-pulse text-gray-500">Loading chart...</div>
-      </div>
-    );
-  }
+  const percentChange = first.value ? ((last.value - first.value) / first.value) * 100 : 0;
+  const index = Math.min(chosen ?? data.length - 1, data.length - 1);
+  const point = data[index];
+  const values = data.map(({ value }) => value);
+  const room = (Math.max(...values) - Math.min(...values)) * 0.08 || first.value * 0.02 || 1;
+  const low = Math.min(...values) - room;
+  const high = Math.max(...values) + room;
 
-  if (!first) {
-    return <p className="text-gray-400">Add a stock to see its sample price history.</p>;
-  }
+  // As many dates as fit a phone, both ends included
+  const marks = Math.min(5, data.length);
+  const ticks = Array.from({ length: marks }, (_, i) => Math.round((i * (data.length - 1)) / Math.max(1, marks - 1)))
+    .map((i) => ({ index: i, text: formatChartDate(data[i].date, timeRange) }));
 
   return (
-    <div className="flex-1 flex flex-col">
-      {/* Value display */}
-      <div className="mb-6">
-        <p className="text-4xl font-bold text-white mb-1">
-          {formatCurrency(last.value)}
-        </p>
-        <p className={`text-sm font-medium ${isPositive ? 'text-gain' : 'text-loss'}`}>
-          {formatPercent(percentChange)} {RANGE_LABELS[timeRange]}
-        </p>
-        <p className="mt-2 text-sm text-gray-400">
-          {formatCurrency(first.value)} on {formatDate(first.date)}. Current shares at past sample prices.
-        </p>
-      </div>
+    <div>
+      <div className="mb-5 mt-2 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+        <div>
+          <div className="flex flex-wrap items-baseline gap-x-3">
+            <p className="narrow text-3xl font-extrabold">{formatCurrency(last.value)}</p>
+            <p className={`font-bold ${percentChange >= 0 ? 'text-gain' : 'text-loss'}`}>
+              {formatPercent(percentChange)} {RANGE_LABELS[timeRange]}
+            </p>
+          </div>
+          <p className="mt-1 text-muted">
+            {formatCurrency(first.value)} on {formatDate(first.date)}. Current shares at past sample prices.
+          </p>
+        </div>
 
-      {/* Time range buttons */}
-      <div className="flex gap-2 mb-4">
-        {timeRanges.map((range) => (
-          <button
-            key={range}
-            aria-pressed={timeRange === range}
-            onClick={() => onTimeRangeChange(range)}
-            className={`
-              px-3 py-1.5 text-xs font-medium rounded-lg transition-all duration-200
-              ${
-                timeRange === range
-                  ? 'bg-accent text-white'
-                  : 'text-gray-400 hover:text-white hover:bg-dark-600'
-              }
-            `}
-          >
-            {range}
-          </button>
-        ))}
-      </div>
-
-      {/* Chart */}
-      <div className="relative flex-1 min-h-[250px]">
-        {/* Focusing the chart selects its first day, so a press must not focus it. Tab still does. */}
-        <div className="absolute inset-0" onMouseDown={(event) => event.preventDefault()}>
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={data} accessibilityLayer>
-              <defs>
-                <linearGradient id="colorValue" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={chartColor} stopOpacity={0.3} />
-                  <stop offset="100%" stopColor={chartColor} stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid
-                strokeDasharray="3 3"
-                stroke="#2a2a38"
-                vertical={false}
-              />
-              <XAxis
-                dataKey="date"
-                axisLine={false}
-                tickLine={false}
-                tick={{ fill: '#6b7280', fontSize: 11 }}
-                tickFormatter={(date) => formatChartDate(date, timeRange)}
-                interval="preserveStartEnd"
-                minTickGap={50}
-              />
-              <YAxis
-                axisLine={false}
-                tickLine={false}
-                tick={{ fill: '#6b7280', fontSize: 11 }}
-                tickFormatter={(value) => formatCurrency(value, true)}
-                domain={['auto', 'auto']}
-                width={70}
-              />
-              <Tooltip content={<CustomTooltip />} />
-              <Area
-                type="monotone"
-                dataKey="value"
-                stroke={chartColor}
-                strokeWidth={2}
-                fill="url(#colorValue)"
-                animationDuration={750}
-              />
-            </AreaChart>
-          </ResponsiveContainer>
+        <div className="flex border-2 border-ink">
+          {timeRanges.map((range) => (
+            <button
+              key={range}
+              aria-pressed={timeRange === range}
+              onClick={() => {
+                setChosen(null);
+                onTimeRangeChange(range);
+              }}
+              className={`h-11 min-w-[3.25rem] font-bold ${timeRange === range ? 'bg-ink text-paper' : 'hover:bg-wash'}`}
+            >
+              {range}
+            </button>
+          ))}
         </div>
       </div>
+
+      <DragStrip
+        count={data.length}
+        index={index}
+        onChange={setChosen}
+        onHoverEnd={() => setChosen(null)}
+        label="Day in the portfolio chart"
+        valueText={`${formatDate(point.date)}: ${formatCurrency(point.value)}`}
+        knob={`${shortDay(point.date)}  ${formatCurrency(point.value)}`}
+        knobWidth={168}
+        inset={20}
+        ticks={ticks}
+        className="worth-strip"
+      >
+        {({ x, width, floor }) => {
+          const y = (value: number) => TOP + ((high - value) / (high - low)) * (floor - TOP);
+          const line = data.map(({ value }, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(value).toFixed(1)}`).join('');
+          const start = y(first.value);
+          const area = `${line}V${start}H${x(0)}Z`;
+          return (
+            <>
+              <clipPath id="above-start"><rect x={0} y={0} width={width} height={start} /></clipPath>
+              <clipPath id="below-start"><rect x={0} y={start} width={width} height={Math.max(0, floor - start)} /></clipPath>
+              {gridLines(low, high).map((value) => (
+                <g key={value}>
+                  <line x1={0} x2={width} y1={y(value)} y2={y(value)} className="worth-grid" />
+                  <text x={0} y={y(value) - 5} className="strip-tick">
+                    ${value.toLocaleString('en-US', { maximumFractionDigits: 2 })}
+                  </text>
+                </g>
+              ))}
+              {/* Green above where the range began, pink below it */}
+              <path d={area} clipPath="url(#above-start)" fill="#84e3ad" />
+              <path d={area} clipPath="url(#below-start)" fill="#ff9fc6" />
+              <line x1={x(0)} x2={x(data.length - 1)} y1={start} y2={start} className="strip-marked" />
+              <path d={line} className="strip-line" style={{ strokeWidth: 3 }} />
+              <circle cx={x(index)} cy={y(point.value)} r={7} className="strip-dot" />
+            </>
+          );
+        }}
+      </DragStrip>
     </div>
   );
 };
 
 export default PortfolioChart;
-

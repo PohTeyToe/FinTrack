@@ -1,99 +1,50 @@
 import { usePortfolioSummary } from '../../hooks/usePortfolio';
-import { formatCurrency, formatPercent, formatChange } from '../../utils/formatters';
-import { Card } from '../common';
+import { formatCurrency, formatPercent, formatChange, getChangeColor } from '../../utils/formatters';
 
+/** The four totals, with a bar that shows how the first is made of the other two */
 const PortfolioSummary = () => {
-  const summary = usePortfolioSummary();
+  const { totalValue, totalCost, totalGain, totalGainPercent, dailyChange, dailyChangePercent } = usePortfolioSummary();
+  const widest = Math.max(totalValue, totalCost) || 1;
+  const kept = (Math.min(totalValue, totalCost) / widest) * 100;
 
-  const summaryCards = [
-    {
-      label: 'Total Value',
-      value: formatCurrency(summary.totalValue),
-      change: null,
-      icon: (
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-      ),
-    },
-    {
-      label: 'Total Gain/Loss',
-      value: formatCurrency(Math.abs(summary.totalGain)),
-      change: summary.totalGainPercent,
-      isGain: summary.totalGain >= 0,
-      icon: (
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-        </svg>
-      ),
-    },
-    {
-      label: 'Day Change',
-      value: formatChange(summary.dailyChange),
-      change: summary.dailyChangePercent,
-      isGain: summary.dailyChange >= 0,
-      icon: (
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-      ),
-    },
-    {
-      label: 'Total Invested',
-      value: formatCurrency(summary.totalCost),
-      change: null,
-      icon: (
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
-        </svg>
-      ),
-    },
-  ];
-
+  const figure = 'mt-1 text-xl font-extrabold narrow sm:text-3xl';
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      {summaryCards.map((card, index) => (
-        <Card
-          key={card.label}
-          variant="gradient"
-          padding="md"
-          className="animate-fade-in"
-          style={{ animationDelay: `${index * 100}ms` }}
-        >
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-sm text-gray-400 mb-1">{card.label}</p>
-              <p className={`text-2xl font-bold ${
-                card.isGain !== undefined
-                  ? card.isGain
-                    ? 'text-gain'
-                    : 'text-loss'
-                  : 'text-white'
-              }`}>
-                {card.isGain !== undefined && !card.isGain && card.value.startsWith('$') ? '-' : ''}
-                {card.value}
-              </p>
-              {card.change !== null && (
-                <p className={`text-sm mt-1 ${card.isGain ? 'text-gain' : 'text-loss'}`}>
-                  {formatPercent(card.change)}
-                </p>
-              )}
-            </div>
-            <div className={`p-2 rounded-lg ${
-              card.isGain !== undefined
-                ? card.isGain
-                  ? 'bg-gain/10 text-gain'
-                  : 'bg-loss/10 text-loss'
-                : 'bg-accent/10 text-accent'
-            }`}>
-              {card.icon}
-            </div>
+    <section aria-label="Portfolio totals">
+      <div className="grid grid-cols-3 items-end gap-x-4 sm:gap-x-6 gap-y-6 lg:grid-cols-[1.7fr_1fr_1fr_1fr]">
+        <div className="col-span-3 lg:col-span-1">
+          <p className="text-sm font-semibold text-muted sm:text-base">Total Value</p>
+          <p className="display mt-1 text-5xl sm:text-6xl">{formatCurrency(totalValue)}</p>
+        </div>
+        <div>
+          <p className="text-sm font-semibold text-muted sm:text-base">Total Invested</p>
+          <p className={figure}>{formatCurrency(totalCost)}</p>
+          <p>&nbsp;</p>
+        </div>
+        <div>
+          <p className="text-sm font-semibold text-muted sm:text-base">Total Gain/Loss</p>
+          <p className={`${figure} ${getChangeColor(totalGain)}`}>{formatCurrency(totalGain)}</p>
+          <p className={`font-semibold ${getChangeColor(totalGain)}`}>{formatPercent(totalGainPercent)}</p>
+        </div>
+        <div>
+          <p className="text-sm font-semibold text-muted sm:text-base">Day Change</p>
+          <p className={`${figure} ${getChangeColor(dailyChange)}`}>{formatChange(dailyChange)}</p>
+          <p className={`font-semibold ${getChangeColor(dailyChange)}`}>{formatPercent(dailyChangePercent)}</p>
+        </div>
+      </div>
+      {totalCost > 0 && (
+        <div className="mt-6" aria-hidden="true">
+          <div className="flex h-7 gap-[3px]">
+            <div className="bg-ink" style={{ width: `${kept}%` }} />
+            <div className={totalGain >= 0 ? 'flex-1 bg-gain' : 'flex-1 border-2 border-dashed border-loss'} />
           </div>
-        </Card>
-      ))}
-    </div>
+          <div className="mt-1.5 flex justify-between text-sm font-semibold">
+            <span>{totalGain >= 0 ? 'What it cost' : 'What it is worth'}</span>
+            <span className={getChangeColor(totalGain)}>{totalGain >= 0 ? 'What it gained' : 'What it lost'}</span>
+          </div>
+        </div>
+      )}
+    </section>
   );
 };
 
 export default PortfolioSummary;
-

@@ -59,12 +59,11 @@ export interface ApiError {
   code?: string;
 }
 
-// Category display configuration
-export const CATEGORY_CONFIG: Record<ExpenseCategory, { label: string; color: string; icon: string }> = {
-  food: { label: 'Food & Dining', color: '#f97316', icon: '🍔' },
-  transport: { label: 'Transport', color: '#3b82f6', icon: '🚗' },
-  entertainment: { label: 'Entertainment', color: '#a855f7', icon: '🎬' },
-  bills: { label: 'Bills & Utilities', color: '#ef4444', icon: '📄' },
-  other: { label: 'Other', color: '#6b7280', icon: '📦' },
+// Category display configuration. The colours are paper stock, dark enough apart to tell side by side
+export const CATEGORY_CONFIG: Record<ExpenseCategory, { label: string; color: string }> = {
+  food: { label: 'Food & Dining', color: '#ffd22e' },
+  transport: { label: 'Transport', color: '#79c9ff' },
+  entertainment: { label: 'Entertainment', color: '#c3aeff' },
+  bills: { label: 'Bills & Utilities', color: '#ff9fc6' },
+  other: { label: 'Other', color: '#84e3ad' },
 };
-

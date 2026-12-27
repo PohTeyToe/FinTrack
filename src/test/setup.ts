@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom';
 
-// Polyfill ResizeObserver for Recharts in jsdom
+// Polyfill ResizeObserver, which jsdom lacks
 global.ResizeObserver = class ResizeObserver {
   observe() {}
   unobserve() {}
