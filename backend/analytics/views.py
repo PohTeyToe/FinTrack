@@ -1,8 +1,9 @@
 # Analytics API views -- spending breakdown and trend endpoints
 """API views for spending analytics."""
-from datetime import date, timedelta
+from datetime import date
+from decimal import Decimal, ROUND_HALF_UP
 
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from rest_framework import status, viewsets
 from rest_framework.decorators import action, api_view
 from rest_framework.request import Request
@@ -80,6 +81,12 @@ class SpendingAnalyticsViewSet(viewsets.ViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        if end < start:
+            return Response(
+                {"error": "End must be on or after start."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         result = generate_spending_report(request.user.id, start, end)
         return Response(result)
 
@@ -94,35 +101,27 @@ def budget_summary(request: Request) -> Response:
     today = date.today()
     month_start = today.replace(day=1)
 
-    categories = SpendingCategory.objects.filter(user=request.user)
+    categories = SpendingCategory.objects.filter(user=request.user).annotate(
+        month_spent=Sum("entries__amount", filter=Q(entries__date__range=(month_start, today)))
+    ).order_by("name")
     results = []
-
     for cat in categories:
-        spent = (
-            cat.entries.filter(date__gte=month_start, date__lte=today)
-            .aggregate(total=Sum("amount"))["total"]
-        ) or 0
-        spent = float(spent)
-        budget = float(cat.budget_limit) if cat.budget_limit else None
+        spent = cat.month_spent or Decimal(0)
+        budget = cat.budget_limit
+        percentage = None
+        if budget is not None and budget > 0:
+            percentage = (spent * 100 / budget).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
-        entry = {
+        results.append({
             "id": cat.id,
             "name": cat.name,
             "color": cat.color,
-            "budget_limit": budget,
-            "spent": round(spent, 2),
-        }
-
-        if budget is not None and budget > 0:
-            entry["remaining"] = round(budget - spent, 2)
-            entry["percentage_used"] = round((spent / budget) * 100, 2)
-            entry["over_budget"] = spent > budget
-        else:
-            entry["remaining"] = None
-            entry["percentage_used"] = None
-            entry["over_budget"] = False
-
-        results.append(entry)
+            "budget_limit": float(budget) if budget is not None else None,
+            "spent": float(spent),
+            "remaining": float(budget - spent) if budget is not None else None,
+            "percentage_used": float(percentage) if percentage is not None else None,
+            "over_budget": budget is not None and spent > budget,
+        })
 
     return Response({
         "month": today.strftime("%Y-%m"),
