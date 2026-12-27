@@ -22,11 +22,6 @@ export const formatCurrency = (value: number, compact = false): string => {
 };
 
 /**
- * Round to whole cents, the way formatCurrency shows it
- */
-export const toCents = (value: number): number => Number(value.toFixed(2));
-
-/**
  * Format a number as percentage
  */
 export const formatPercent = (value: number, includeSign = true): string => {

@@ -30,9 +30,11 @@ const AddStockForm = ({ onClose, symbol }: Omit<AddStockModalProps, 'isOpen'>) =
   const held = holdings.find((h) => h.symbol === stock?.symbol);
   const count = parseFloat(shares);
   const cost = parseFloat(avgCost);
-  const maxShares = MAX_SHARES - (held?.shares ?? 0);
-  const isValid = stock !== null && count > 0 && count <= maxShares && cost > 0 && cost <= MAX_COST;
-  const totals = isValid ? holdingTotals({ ...quoteOf(stock), shares: count, avgCost: cost }) : null;
+  const maxShares = (MAX_SHARES * 1000 - Math.round((held?.shares ?? 0) * 1000)) / 1000;
+  const inRange = stock !== null && count > 0 && count <= maxShares && cost > 0 && cost <= MAX_COST;
+  const totals = inRange ? holdingTotals({ ...quoteOf(stock), shares: count, avgCost: cost }) : null;
+
+  const isValid = inRange && totals !== null && totals.cost > 0;
 
   const handleSelect = (next: SampleStock | null) => {
     setStock(next);
@@ -70,7 +72,9 @@ const AddStockForm = ({ onClose, symbol }: Omit<AddStockModalProps, 'isOpen'>) =
             min="0.01"
             max={MAX_COST}
             step="0.01"
-            error={cost > MAX_COST ? `Up to ${formatCurrency(MAX_COST)}.` : undefined}
+            error={totals?.cost === 0
+              ? 'Total cost must be at least one cent.'
+              : cost > MAX_COST ? `Up to ${formatCurrency(MAX_COST)}.` : undefined}
             value={avgCost}
             onChange={(e) => setAvgCost(e.target.value)}
             leftIcon={<span className="text-gray-500">$</span>}
