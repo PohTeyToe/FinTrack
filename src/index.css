@@ -696,6 +696,11 @@
 
 .month-select:hover { background-color: rgb(255 255 255 / 0.35); }
 
+/* Beside the button on a phone there was no room for the end of "December 2026" */
+@media (max-width: 767px) {
+  .month-select { @apply pl-4 pr-[38px]; background-position-x: right 14px; font-stretch: 88%; }
+}
+
 /* A form is a slip that takes the color of what is being written on it */
 .form-slip {
   @apply px-5 pb-8 pt-5;
