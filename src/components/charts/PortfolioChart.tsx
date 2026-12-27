@@ -1,4 +1,3 @@
-import { useMemo, useState } from 'react';
 import {
   AreaChart,
   Area,
@@ -9,7 +8,7 @@ import {
   CartesianGrid,
 } from 'recharts';
 import { ChartDataPoint, TimeRange } from '../../types';
-import { formatCurrency, formatChartDate, formatDate } from '../../utils/formatters';
+import { formatCurrency, formatChartDate, formatDate, formatPercent } from '../../utils/formatters';
 
 interface PortfolioChartProps {
   data: ChartDataPoint[];
@@ -33,24 +32,11 @@ const PortfolioChart = ({
   onTimeRangeChange,
   isLoading = false,
 }: PortfolioChartProps) => {
-  const [hoveredValue, setHoveredValue] = useState<number | null>(null);
-
-  // Calculate if portfolio is up or down
-  const isPositive = useMemo(() => {
-    if (data.length < 2) return true;
-    return data[data.length - 1].value >= data[0].value;
-  }, [data]);
-
-  // Calculate percent change
-  const percentChange = useMemo(() => {
-    if (data.length < 2) return 0;
-    const start = data[0].value;
-    const end = data[data.length - 1].value;
-    return ((end - start) / start) * 100;
-  }, [data]);
-
+  const first = data[0];
+  const last = data[data.length - 1];
+  const percentChange = first?.value ? ((last.value - first.value) / first.value) * 100 : 0;
+  const isPositive = percentChange >= 0;
   const chartColor = isPositive ? '#00d395' : '#ff5252';
-  const currentValue = hoveredValue ?? (data.length > 0 ? data[data.length - 1].value : 0);
 
   // Custom tooltip
   const CustomTooltip = ({ active, payload }: { active?: boolean; payload?: Array<{ payload: ChartDataPoint }> }) => {
@@ -74,15 +60,22 @@ const PortfolioChart = ({
     );
   }
 
+  if (!first) {
+    return <p className="text-gray-400">Add a stock to see its sample price history.</p>;
+  }
+
   return (
     <div className="flex-1 flex flex-col">
       {/* Value display */}
       <div className="mb-6">
         <p className="text-4xl font-bold text-white mb-1">
-          {formatCurrency(currentValue)}
+          {formatCurrency(last.value)}
         </p>
         <p className={`text-sm font-medium ${isPositive ? 'text-gain' : 'text-loss'}`}>
-          {isPositive ? '+' : ''}{percentChange.toFixed(2)}% {RANGE_LABELS[timeRange]}
+          {formatPercent(percentChange)} {RANGE_LABELS[timeRange]}
+        </p>
+        <p className="mt-2 text-sm text-gray-400">
+          Current shares at sample prices from {formatDate(first.date)} ({formatCurrency(first.value)}) to {formatDate(last.date)}.
         </p>
       </div>
 
@@ -91,6 +84,7 @@ const PortfolioChart = ({
         {timeRanges.map((range) => (
           <button
             key={range}
+            aria-pressed={timeRange === range}
             onClick={() => onTimeRangeChange(range)}
             className={`
               px-3 py-1.5 text-xs font-medium rounded-lg transition-all duration-200
@@ -110,17 +104,7 @@ const PortfolioChart = ({
       <div className="relative flex-1 min-h-[250px]">
         <div className="absolute inset-0">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart
-              data={data}
-              onMouseMove={(state) => {
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                const payload = (state as any)?.activePayload;
-                if (payload && payload[0]) {
-                  setHoveredValue(payload[0].payload.value);
-                }
-              }}
-              onMouseLeave={() => setHoveredValue(null)}
-            >
+            <AreaChart data={data} accessibilityLayer>
               <defs>
                 <linearGradient id="colorValue" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor={chartColor} stopOpacity={0.3} />

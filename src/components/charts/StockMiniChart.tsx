@@ -1,7 +1,6 @@
-import { priceHistory } from '../../data/sampleData';
+import { priceHistory, sampleDates } from '../../data/sampleData';
+import { formatPercent } from '../../utils/formatters';
 
-/** About a month of trading days */
-const DAYS = 22;
 const WIDTH = 100;
 const HEIGHT = 40;
 
@@ -12,9 +11,10 @@ interface StockMiniChartProps {
 
 /** The stock's sample price over the last month, green when it ended higher than it began */
 const StockMiniChart = ({ symbol, className = 'w-20 h-10' }: StockMiniChartProps) => {
-  const prices = priceHistory(symbol).slice(-DAYS);
+  const prices = priceHistory(symbol).slice(-sampleDates(new Date(), '1M').length);
   if (prices.length === 0) return <div className={className} />;
 
+  const change = (prices[prices.length - 1] / prices[0] - 1) * 100;
   const low = Math.min(...prices);
   const high = Math.max(...prices);
   const points = prices
@@ -27,11 +27,11 @@ const StockMiniChart = ({ symbol, className = 'w-20 h-10' }: StockMiniChartProps
 
   return (
     <svg
-      className={`${className} ${prices[prices.length - 1] >= prices[0] ? 'text-gain' : 'text-loss'}`}
+      className={`${className} ${change >= 0 ? 'text-gain' : 'text-loss'}`}
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
       preserveAspectRatio="none"
       role="img"
-      aria-label={`${symbol} over the last month`}
+      aria-label={`${symbol} over the last month: ${formatPercent(change)}`}
     >
       <polyline
         points={points}
