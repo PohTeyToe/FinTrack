@@ -54,5 +54,7 @@ it('refreshes the selected month and options when a tab reopens in January', () 
   act(() => { document.dispatchEvent(new Event('visibilitychange')); });
   expect(screen.getByRole('combobox')).toHaveValue('2027-01');
   expect(screen.getByText('1 transaction')).toBeVisible();
-  expect(screen.getAllByText('$45.00')).toHaveLength(2);
+  expect(screen.getByText('This Month').nextElementSibling).toHaveTextContent('$45.00');
+  expect(screen.getByText('Total Spending').nextElementSibling).toHaveTextContent('$45.00');
+  expect(screen.getByText('-$45.00')).toBeVisible();
 });
