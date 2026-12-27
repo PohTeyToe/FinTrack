@@ -9,6 +9,7 @@ from portfolio.services import calculate_portfolio_returns, portfolio_allocation
 
 
 @pytest.mark.django_db
+@pytest.mark.usefixtures("sample_market")
 class TestCalculatePortfolioReturns:
     def setup_method(self):
         self.user = User.objects.create_user("testuser", password="testpass")
@@ -49,7 +50,9 @@ class TestCalculatePortfolioReturns:
             current_price=Decimal("175"),
         )
         result = calculate_portfolio_returns(self.portfolio.id, period="1M")
-        assert len(result["time_series"]) > 0
+        assert [point["value"] for point in result["time_series"]] == [1000, 1010, 1020]
+        assert result["daily_change"] == 10
+        assert result["period_return"] == 2
 
     def test_period_1y(self):
         Holding.objects.create(
@@ -58,7 +61,7 @@ class TestCalculatePortfolioReturns:
             current_price=Decimal("175"),
         )
         result = calculate_portfolio_returns(self.portfolio.id, period="1Y")
-        assert len(result["time_series"]) > 200
+        assert len(result["time_series"]) == 252
 
 
 @pytest.mark.django_db

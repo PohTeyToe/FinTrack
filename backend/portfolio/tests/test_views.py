@@ -148,6 +148,7 @@ class TestParentOwnership:
 
 
 @pytest.mark.django_db
+@pytest.mark.usefixtures("sample_market")
 class TestMarketDataEndpoint:
     def setup_method(self):
         self.user = User.objects.create_user("testuser", password="testpass")
@@ -156,6 +157,7 @@ class TestMarketDataEndpoint:
 
     def test_get_quote(self):
         response = self.client.get("/api/market/AAPL/")
+        assert response.data["change_percent"] == 1.0
         assert response.status_code == 200
 
     def test_get_quote_unknown(self):
@@ -164,4 +166,5 @@ class TestMarketDataEndpoint:
 
     def test_get_history(self):
         response = self.client.get("/api/market/AAPL/history/")
+        assert [item["close"] for item in response.data] == [100, 101]
         assert response.status_code == 200
