@@ -66,6 +66,18 @@ describe('store with two tabs open', () => {
     expect(setItem).toHaveBeenCalledTimes(1);
   });
 
+  it('saves an undo that goes back to what another tab had saved', async () => {
+    const tabA = await openTab();
+    const tabB = await openTab();
+    const { replaceState } = await import('../store');
+    tabA.dispatch(removeHolding('4'));
+    announceSave();
+    const before = tabB.getState();
+    tabB.dispatch(removeHolding('1'));
+    tabB.dispatch(replaceState(before));
+    expect((await openTab()).getState().portfolio.holdings.map((h) => h.id)).toEqual(['1', '2', '3', '5']);
+  });
+
   it.each([
     ['unreadable', () => localStorage.setItem('fintrack-demo', '{"portfolio":')],
     ['empty', () => localStorage.setItem('fintrack-demo', '')],
@@ -113,6 +125,13 @@ describe('store in a new month', () => {
     expect((await visit()).portfolio.holdings).toHaveLength(5);
   });
 
+  it('keeps an expense added on a page left in view past midnight', async () => {
+    const tab = await openTab();
+    vi.setSystemTime(new Date(2026, 1, 1, 0, 5));
+    tab.dispatch(addExpense({ ...lunch, date: '2026-02-01' }));
+    expect((await visit()).expenses.expenses[0].description).toBe('Lunch in tab B');
+  });
+
   it('starts fresh in a tab that stayed open', async () => {
     const tab = await openTab();
     tab.dispatch(removeHolding('1'));
@@ -122,4 +141,15 @@ describe('store in a new month', () => {
     expect(newest(tab.getState())).toBe('2026-02-01');
     expect(localStorage.getItem('fintrack-demo')).toBeNull();
   });
+});
+
+it('takes a reset from another tab before saving the next change', async () => {
+  localStorage.clear();
+  const tab = await openTab();
+  tab.dispatch(removeHolding('1'));
+  const oldValue = localStorage.getItem('fintrack-demo');
+  localStorage.removeItem('fintrack-demo');
+  window.dispatchEvent(new StorageEvent('storage', { key: 'fintrack-demo', oldValue }));
+  tab.dispatch(addExpense(lunch));
+  expect((await openTab()).getState().portfolio.holdings).toHaveLength(5);
 });

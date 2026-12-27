@@ -1,6 +1,13 @@
 """Portfolio models for investment tracking."""
+from decimal import Decimal, ROUND_HALF_UP
+
 from django.conf import settings
 from django.db import models
+
+
+def cents(amount: Decimal) -> Decimal:
+    """Round each position before summing, including exact half-cent ties."""
+    return Decimal(amount).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 class Portfolio(models.Model):
@@ -71,17 +78,17 @@ class Holding(models.Model):
         return f"{self.symbol} ({self.shares} shares)"
 
     @property
-    def market_value(self) -> float:
+    def market_value(self) -> Decimal:
         """Current market value of the holding."""
-        return float(self.shares * self.current_price)
+        return cents(self.shares * self.current_price)
 
     @property
-    def total_cost(self) -> float:
+    def total_cost(self) -> Decimal:
         """Total cost basis of the holding."""
-        return float(self.shares * self.avg_cost)
+        return cents(self.shares * self.avg_cost)
 
     @property
-    def gain_loss(self) -> float:
+    def gain_loss(self) -> Decimal:
         """Unrealized gain or loss."""
         return self.market_value - self.total_cost
 
@@ -90,7 +97,7 @@ class Holding(models.Model):
         """Unrealized gain or loss as a percentage."""
         if self.total_cost == 0:
             return 0.0
-        return (self.gain_loss / self.total_cost) * 100
+        return float(cents(self.gain_loss * 100 / self.total_cost))
 
 
 class Transaction(models.Model):

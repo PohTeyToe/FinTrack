@@ -6,6 +6,8 @@ identifying anomalies, and generating summary reports.
 from datetime import date, timedelta
 from typing import Any
 
+from django.db.models import Sum
+
 import numpy as np
 import pandas as pd
 
@@ -30,11 +32,12 @@ def analyze_spending_patterns(
     """
     days_map = {"1M": 30, "3M": 90, "6M": 180, "1Y": 365}
     lookback = days_map.get(period, 90)
-    cutoff = date.today() - timedelta(days=lookback)
+    today = date.today()
+    cutoff = today - timedelta(days=lookback - 1)
 
     entries = SpendingEntry.objects.filter(
         category__user_id=user_id,
-        date__gte=cutoff,
+        date__range=(cutoff, today),
     ).select_related("category")
 
     if not entries.exists():
@@ -134,10 +137,11 @@ def detect_trends(user_id: int) -> dict[str, Any]:
     Returns:
         Dictionary with trend direction, slope, and rolling averages.
     """
-    cutoff = date.today() - timedelta(days=180)
+    today = date.today()
+    cutoff = today - timedelta(days=179)
     entries = SpendingEntry.objects.filter(
         category__user_id=user_id,
-        date__gte=cutoff,
+        date__range=(cutoff, today),
     )
 
     if not entries.exists():
@@ -213,14 +217,12 @@ def generate_spending_report(
     ).select_related("category")
 
     period_days = (end_date - start_date).days + 1
-    prior_start = start_date - timedelta(days=period_days)
-    prior_end = start_date - timedelta(days=1)
-
-    prior_entries = SpendingEntry.objects.filter(
+    prior_start = date.fromordinal(max(1, start_date.toordinal() - period_days))
+    prior_total = SpendingEntry.objects.filter(
         category__user_id=user_id,
         date__gte=prior_start,
-        date__lte=prior_end,
-    )
+        date__lt=start_date,
+    ).aggregate(total=Sum("amount"))["total"] or 0
 
     if not entries.exists():
         return {
@@ -229,8 +231,8 @@ def generate_spending_report(
             "daily_average": 0,
             "categories": [],
             "daily_totals": [],
-            "prior_period_total": 0,
-            "change_percent": 0,
+            "prior_period_total": float(prior_total),
+            "change_percent": -100 if prior_total else None,
         }
 
     data = [
@@ -282,12 +284,8 @@ def generate_spending_report(
     ]
 
     # Prior period comparison
-    prior_total = float(
-        sum(float(e.amount) for e in prior_entries)
-    )
-    change_pct = (
-        ((total - prior_total) / prior_total * 100) if prior_total > 0 else 0
-    )
+    prior_total = float(prior_total)
+    change_pct = round((total - prior_total) / prior_total * 100, 2) if prior_total else None
 
     return {
         "period": {"start": str(start_date), "end": str(end_date)},
@@ -296,5 +294,5 @@ def generate_spending_report(
         "categories": categories,
         "daily_totals": daily_totals,
         "prior_period_total": round(prior_total, 2),
-        "change_percent": round(change_pct, 2),
+        "change_percent": change_pct,
     }

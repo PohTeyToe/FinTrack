@@ -32,9 +32,9 @@ def export_portfolio_csv(request: Request) -> HttpResponse:
             float(h.shares),
             float(h.avg_cost),
             float(h.current_price),
-            round(h.market_value, 2),
-            round(h.gain_loss, 2),
-            round(h.gain_loss_percent, 2),
+            float(h.market_value),
+            float(h.gain_loss),
+            h.gain_loss_percent,
             h.sector,
         ])
 

@@ -28,6 +28,14 @@ describe('formatCurrency', () => {
   });
 });
 
+it('rounds an exact half away from zero, whatever its binary form', () => {
+  expect(formatCurrency(1.005)).toBe('$1.01');
+  expect(formatCurrency(-1.005)).toBe('-$1.01');
+  // $145.67 for a share bought at $200
+  expect(formatPercent((-54.33 / 200) * 100)).toBe('-27.17%');
+  expect(formatPercent(27.1649)).toBe('+27.16%');
+});
+
 describe('formatPercent', () => {
   it('adds + sign for positive values', () => {
     expect(formatPercent(3.14)).toBe('+3.14%');

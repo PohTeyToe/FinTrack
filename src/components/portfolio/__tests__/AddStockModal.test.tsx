@@ -69,3 +69,12 @@ describe('AddStockModal', () => {
     expect(screen.getByRole('button', { name: 'Add to Portfolio' })).toBeDisabled();
   });
 });
+
+it('does not book a purchase that rounds to zero cents', () => {
+  resetDemoData();
+  open('AMD');
+  fireEvent.change(screen.getByLabelText('Number of Shares'), { target: { value: '0.001' } });
+  fireEvent.change(screen.getByLabelText('Cost per Share'), { target: { value: '0.01' } });
+  expect(screen.getByRole('button', { name: 'Add to Portfolio' })).toBeDisabled();
+  expect(screen.getByText(/at least one cent/)).toBeVisible();
+});

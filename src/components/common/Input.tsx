@@ -38,6 +38,8 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
           <input
             id={id}
             ref={ref}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error || helperText ? `${id}-message` : undefined}
             className={`
               w-full bg-dark-700 border rounded-xl
               text-white placeholder-gray-500
@@ -59,10 +61,10 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
           )}
         </div>
         {error && (
-          <p className="mt-2 text-sm text-loss">{error}</p>
+          <p id={`${id}-message`} className="mt-2 text-sm text-loss">{error}</p>
         )}
         {helperText && !error && (
-          <p className="mt-2 text-sm text-gray-500">{helperText}</p>
+          <p id={`${id}-message`} className="mt-2 text-sm text-gray-500">{helperText}</p>
         )}
       </div>
     );

@@ -3,7 +3,7 @@ import { useSelector } from 'react-redux';
 import { RootState } from '../store/store';
 import { PortfolioSummary, ChartDataPoint, TimeRange, Holding } from '../types';
 import { holdingsHistory, holdingTotals } from '../data/sampleData';
-import { monthsBefore, parseDay, toCents, toDayString } from '../utils/formatters';
+import { parseDay, toDayString } from '../utils/formatters';
 
 /**
  * Hook for computing portfolio summary statistics
@@ -24,11 +24,12 @@ export function usePortfolioSummary(): PortfolioSummary {
     }
 
     const totals = holdings.map(holdingTotals);
-    const sum = (key: 'value' | 'cost' | 'dayChange') => toCents(totals.reduce((total, h) => total + h[key], 0));
+    const sum = (key: 'value' | 'cost' | 'gain' | 'dayChange') =>
+      totals.reduce((total, h) => total + Math.round(h[key] * 100), 0) / 100;
 
     const totalValue = sum('value');
     const totalCost = sum('cost');
-    const totalGain = toCents(totalValue - totalCost);
+    const totalGain = sum('gain');
     const totalGainPercent = totalCost > 0 ? (totalGain / totalCost) * 100 : 0;
     const dailyChange = sum('dayChange');
 
@@ -56,16 +57,7 @@ export function usePortfolioHistory(timeRange: TimeRange): ChartDataPoint[] {
 
   return useMemo(() => {
     if (holdings.length === 0) return [];
-    const history = holdingsHistory(holdings, parseDay(today));
-
-    const end = parseDay(history[history.length - 1].date);
-    const start = {
-      '1W': new Date(end.getFullYear(), end.getMonth(), end.getDate() - 7),
-      '1M': monthsBefore(end, 1),
-      '3M': monthsBefore(end, 3),
-      '1Y': monthsBefore(end, 12),
-    }[timeRange];
-    return history.filter((point) => parseDay(point.date) >= start);
+    return holdingsHistory(holdings, parseDay(today), timeRange);
   }, [holdings, timeRange, today]);
 }
 

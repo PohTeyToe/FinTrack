@@ -1,7 +1,7 @@
 // Portfolio state management with Redux Toolkit
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { Holding } from '../types';
-import { sampleHoldings } from '../data/sampleData';
+import { positionCents, sampleHoldings } from '../data/sampleData';
 
 interface PortfolioState {
   holdings: Holding[];
@@ -24,7 +24,9 @@ const portfolioSlice = createSlice({
       const held = state.holdings.find(h => h.symbol === action.payload.symbol);
       if (held) {
         const shares = Number((held.shares + action.payload.shares).toFixed(3)); // the form allows thousandths
-        held.avgCost = (held.avgCost * held.shares + action.payload.avgCost * action.payload.shares) / shares;
+        const previousCost = positionCents(held.shares, held.avgCost);
+        const purchaseCost = positionCents(action.payload.shares, action.payload.avgCost);
+        held.avgCost = (previousCost + purchaseCost) / 100 / shares;
         held.shares = shares;
         return;
       }

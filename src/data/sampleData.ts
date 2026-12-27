@@ -1,7 +1,7 @@
 // The demo's made-up data. Everything here is fixed, so the same figures show on every load:
 // only the dates move, so that the sample always ends at the current day.
-import { ChartDataPoint, Expense, ExpenseCategory, Holding, WatchlistItem } from '../types';
-import { toCents, toDayString } from '../utils/formatters';
+import { ChartDataPoint, Expense, ExpenseCategory, Holding, TimeRange, WatchlistItem } from '../types';
+import { monthsBefore, toDayString } from '../utils/formatters';
 
 export interface SampleStock {
   symbol: string;
@@ -80,7 +80,8 @@ const buildHistory = ({ symbol, price, change, yearAgo }: SampleStock): number[]
     const share = i / last;
     return yearAgo * Math.pow(yesterday / yearAgo, share) * Math.exp(value - share * drift[last]);
   });
-  return [...prices, price];
+  // Prices are quoted in cents
+  return [...prices.map((value) => Math.round(value * 100) / 100), price];
 };
 
 const histories = new Map(SAMPLE_STOCKS.map((stock) => [stock.symbol, buildHistory(stock)]));
@@ -88,39 +89,60 @@ const histories = new Map(SAMPLE_STOCKS.map((stock) => [stock.symbol, buildHisto
 /** Sample prices for the last 52 weeks, oldest first */
 export const priceHistory = (symbol: string): number[] => histories.get(symbol) ?? [];
 
-/** The most recent weekdays up to and including `today`, oldest first */
-const recentWeekdays = (today: Date, count: number): string[] => {
+/** All charts end at the same weekday and start at the same calendar boundary. */
+export const sampleDates = (today: Date, range: TimeRange): string[] => {
+  const day = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  while (day.getDay() === 0 || day.getDay() === 6) day.setDate(day.getDate() - 1);
+
+  const start = range === '1W'
+    ? new Date(day.getFullYear(), day.getMonth(), day.getDate() - 7)
+    : monthsBefore(day, { '1M': 1, '3M': 3, '1Y': 12 }[range]);
+
   const days: string[] = [];
-  for (let back = 0; days.length < count; back++) {
-    const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() - back);
-    if (day.getDay() !== 0 && day.getDay() !== 6) days.unshift(toDayString(day));
+  while (day >= start && days.length < HISTORY_LENGTH) {
+    if (day.getDay() !== 0 && day.getDay() !== 6) days.push(toDayString(day));
+    day.setDate(day.getDate() - 1);
   }
-  return days;
+  return days.reverse();
 };
 
-/** What a holding is worth and cost. Each figure is in whole cents, so the rows add up to the totals */
+/**
+ * A purchase has thousandths of a share and a price in cents. Recover that
+ * integer product before rounding to cents, so 0.5 × $145.67 becomes $72.84.
+ * Even the form limit (10,000 × $10,000) fits in a safe integer at this scale.
+ * A weighted average also recovers the already booked cost this way.
+ */
+export const positionCents = (shares: number, price: number): number => {
+  const thousandthsOfCent = Math.round(shares * price * 100_000);
+  return Math.round(thousandthsOfCent / 1000);
+};
+
 export const holdingTotals = ({ shares, avgCost, currentPrice, dailyChange }: Omit<Holding, 'id'>) => {
-  const value = toCents(shares * currentPrice);
-  const cost = toCents(shares * avgCost);
-  const gain = toCents(value - cost);
+  const value = positionCents(shares, currentPrice);
+  const cost = positionCents(shares, avgCost);
+  const gain = value - cost;
   return {
-    value,
-    cost,
-    gain,
+    value: value / 100,
+    cost: cost / 100,
+    gain: gain / 100,
     gainPercent: cost > 0 ? (gain / cost) * 100 : 0,
-    dayChange: toCents(value - toCents(shares * (currentPrice - dailyChange))),
+    dayChange: (value - positionCents(shares, currentPrice - dailyChange)) / 100,
   };
 };
 
-/** What the given holdings were worth on each of the last 52 weeks' trading days */
-export const holdingsHistory = (holdings: Holding[], today: Date): ChartDataPoint[] =>
-  recentWeekdays(today, HISTORY_LENGTH).map((date, i) => ({
+/** Reprice today's shares at each sample close, without assuming any trade dates. */
+export const holdingsHistory = (holdings: Holding[], today: Date, range: TimeRange = '1Y'): ChartDataPoint[] => {
+  const dates = sampleDates(today, range);
+  const offset = HISTORY_LENGTH - dates.length;
+  return dates.map((date, i) => ({
     date,
-    value: toCents(holdings.reduce(
-      (sum, { symbol, shares, currentPrice }) => sum + toCents(shares * (priceHistory(symbol)[i] ?? currentPrice)),
+    value: holdings.reduce(
+      (sum, { symbol, shares, currentPrice }) =>
+        sum + positionCents(shares, priceHistory(symbol)[offset + i] ?? currentPrice),
       0
-    )),
+    ) / 100,
   }));
+};
 
 // ---------- Starting state ----------
 

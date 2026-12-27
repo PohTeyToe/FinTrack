@@ -36,6 +36,25 @@ describe('Spending month selector', () => {
     vi.useRealTimers();
   });
 
+  it('opens a new expense on the selected month, even on March 31', () => {
+    vi.setSystemTime(new Date(2024, 2, 31, 10));
+    renderSpending([]);
+    selectMonth('2024-02');
+    fireEvent.click(screen.getByText(/Add your first expense/));
+    expect(screen.getByLabelText('Date')).toHaveValue('2024-02-29');
+  });
+
+  it('compares equal cents without an up or down arrow', () => {
+    renderSpending([
+      { ...expenses[0], amount: 0.1 },
+      { ...expenses[0], id: 'a', amount: 0.2 },
+      { ...expenses[1], amount: 0.3 },
+    ]);
+    const comparison = screen.getByText(/vs the same days/);
+    expect(comparison.textContent).toMatch(/^0.00%/);
+    expect(comparison.querySelector('svg')).toBeNull();
+  });
+
   it('lists only the selected month, matching the count', () => {
     renderSpending(expenses);
     expect(screen.getByText('1 transaction')).toBeInTheDocument();
@@ -92,4 +111,36 @@ describe('Spending month selector', () => {
     expect(screen.getByText('November 2026', { selector: 'p' }).nextElementSibling).toHaveTextContent('$80.00');
     expect(screen.getByText('October Total').nextElementSibling).toHaveTextContent('$0.00');
   });
+});
+
+it('keeps keyboard focus inside the expense dialog', () => {
+  renderSpending(expenses);
+  const open = screen.getByRole('button', { name: 'Add Expense' });
+  open.focus();
+  // Only a modal dialog keeps focus inside, and jsdom can't tell the two apart
+  const showModal = vi.spyOn(HTMLDialogElement.prototype, 'showModal');
+  fireEvent.click(open);
+  expect(showModal).toHaveBeenCalledOnce();
+  showModal.mockRestore();
+  const dialog = screen.getByRole('dialog');
+  expect(screen.getByLabelText('Amount')).toHaveFocus();
+  expect(screen.getByRole('button', { name: /Other/ })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent(dialog, new Event('cancel'));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(open).toHaveFocus();
+});
+
+it('keeps the form open when a text selection ends outside it', () => {
+  renderSpending(expenses);
+  fireEvent.click(screen.getByRole('button', { name: 'Add Expense' }));
+  const dialog = screen.getByRole('dialog');
+
+  // The browser reports the click on the dialog when the press and release are on different elements
+  fireEvent.mouseDown(screen.getByLabelText('Amount'));
+  fireEvent.click(dialog);
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+  fireEvent.mouseDown(dialog);
+  fireEvent.click(dialog);
+  expect(screen.queryByRole('dialog')).toBeNull();
 });

@@ -76,7 +76,10 @@ class PortfolioViewSet(viewsets.ModelViewSet):
         """Calculate portfolio return metrics using pandas."""
         portfolio = self.get_object()
         period = request.query_params.get("period", "1M")
-        result = calculate_portfolio_returns(portfolio.id, period)
+        try:
+            result = calculate_portfolio_returns(portfolio.id, period)
+        except ValueError as error:
+            return Response({"error": str(error)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(result)
 
     @action(detail=True, methods=["get"], url_path="allocation")

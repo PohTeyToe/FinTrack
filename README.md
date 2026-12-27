@@ -1,10 +1,12 @@
 # FinTrack - Personal Finance Dashboard
 
-A portfolio tracker and spending manager: a React dashboard, and a Django REST API with pandas analytics and market data from yfinance.
+Explore a sample portfolio and three months of spending in React. A separate Django REST API uses pandas for analytics and yfinance for market data.
 
-**Live demo:** https://fintrack-dashboard-dusky.vercel.app
+[Open the live demo](https://fintrack-dashboard-dusky.vercel.app)
 
-The live demo is the React dashboard on sample data. Its prices, holdings and spending are made up, it runs entirely in your browser, and it is not connected to the API. The API in `backend/` runs locally with the steps below.
+The live demo uses made-up prices, holdings and expenses. It runs entirely in your browser. No sign-in or market feed is needed.
+
+**Try it.** Choose 1Y on the dashboard. The starting positions cost $11,593.10 and are worth $14,570.72, a gain of $2,977.62 (25.68%). Add a share of AAPL at a different cost. The gain uses what you paid, while the chart reprices your current shares over the entire period. Undo the purchase or reset the demo.
 
 ## Screenshots
 
@@ -19,25 +21,23 @@ The live demo is the React dashboard on sample data. Its prices, holdings and sp
 
 ## What the live demo does
 
-- **Portfolio:** total value, gain, day change, and a chart of what your holdings were worth over the past week, month, 3 months or year
+- **Portfolio:** total value, gain, day change, and a chart of current shares at historical sample prices over a week, month, three months or 52 weeks
 - **Holdings:** add stocks from a built-in list of 12 at sample prices, remove them, and see the gain on each
 - **Spending:** add and delete expenses, see a month's total by category, and compare it with the month before
 - **Watchlist:** add and remove stocks, see the day's biggest gainer and loser, and add a watched stock to the portfolio
-- **Your changes** are saved in your browser until the month ends. A new month starts with fresh sample data. Every add or delete can be undone, and "Reset demo data" brings the sample back
-
-The figures are fixed and come from one place ([`src/data/sampleData.ts`](./src/data/sampleData.ts)), so the chart, the gain and the monthly totals always agree.
+- **Your changes** stay in local storage for the current month when the browser allows it. Undo the latest change within 10 seconds or use Reset demo data to start fresh.
 
 ## What the backend does
 
-These are API features in `backend/`, covered by its tests. The dashboard has no sign-in screen yet, so none of them show in the demo.
+Run the API locally from `backend/`. The dashboard does not call it.
 
 - **Accounts:** token sign-up, sign-in and sign-out. Each user sees only their own data
 - **Portfolios:** create, read, update and delete portfolios, holdings and transactions (buy, sell, dividend)
-- **Market data:** quotes and price history from yfinance, cached for 5 minutes
-- **Returns:** a portfolio's value over 1W, 1M, 3M, 1Y or 5 years, built with pandas from historical prices
+- **Market data:** quotes and price history from yfinance, cached in each process for 5 minutes by default
+- **Returns:** 1W, 1M, 3M, 1Y or ALL (5 years). Current totals use stored prices. The series uses downloaded closes for the current share counts on dates available for every position. `period_start` and `period_end` give the days the return covers, which can be fewer than asked for when a stock is new. Missing comparisons are returned as `null`
 - **Allocation:** weight per sector and a diversification score
-- **Spending analytics:** category breakdown, unusual months, rolling averages with a trend line, and a report for any date range
-- **Budgets:** a limit per category, with what is spent, what is left and whether it is over
+- **Spending analytics:** category breakdown, unusual months (a category needs spending in at least six months, so ask for `6M` or `1Y`), rolling averages with a trend line, and a report for an inclusive date range with an equal-length prior period
+- **Budgets:** a monthly limit per category. A zero limit flags any spending, and an unset limit leaves the category unbudgeted
 - **CSV export:** holdings with transactions, and spending
 - **Watchlist:** watched stocks with a target price and notes
 
@@ -58,9 +58,9 @@ These are API features in `backend/`, covered by its tests. The dashboard has no
 
 - **Django over FastAPI:** the built-in admin gives a data management UI without custom views, migrations handle schema changes, and DRF provides serializers, viewsets and a browsable API.
 
-- **pandas for analytics:** a personal portfolio is hundreds of rows, not millions. Rolling windows, resampling and grouping fit naturally with yfinance data.
+- **pandas for analytics:** rolling windows and daily resampling support spending trends. Date-indexed tables align prices across holdings.
 
-- **yfinance for market data:** free, needs no API key and covers the major exchanges. Prices can be delayed, which is fine for a personal tracker. `download()` fetches several tickers in one call.
+- **yfinance for market data:** the API requests several tickers in one `download()` call without an API key. Availability and freshness depend on the provider.
 
 - **Redux Toolkit for state:** holdings, watchlist and expenses are shared by several pages. One store also makes saving, undo and reset simple.
 
@@ -70,12 +70,12 @@ These are API features in `backend/`, covered by its tests. The dashboard has no
 
 ### Dashboard
 
-Needs Node.js 18+.
+CI uses Node.js 20.
 
 ```bash
 git clone https://github.com/PohTeyToe/FinTrack.git
 cd FinTrack
-npm install
+npm ci
 npm run dev
 ```
 
@@ -107,9 +107,9 @@ The Django backend requires a few environment variables. Copy `.env.example` and
 cp .env.example .env
 ```
 
-| Variable | Default | Description |
+| Variable | Local setup | Description |
 |-|-|-|
-| `DJANGO_SECRET_KEY` | `dev-secret-key-change-me` | Django secret key (change in prod) |
+| `DJANGO_SECRET_KEY` | Set in `.env` | Django secret key |
 | `DJANGO_DEBUG` | `True` | Debug mode toggle |
 | `DATABASE_URL` | `postgresql://fintrack:fintrack@localhost:5432/fintrack` | PostgreSQL connection |
 
@@ -173,6 +173,15 @@ curl http://localhost:8000/api/portfolios/ \
   -H "Authorization: Token <token>"
 ```
 
+The examples below use portfolio ID 1. Use an ID returned by the list endpoint, or create a portfolio first.
+
+```bash
+curl -X POST http://localhost:8000/api/portfolios/ \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Token <token>" \
+  -d '{"name": "Example"}'
+```
+
 **Get portfolio returns (1-month window)**
 ```bash
 curl http://localhost:8000/api/portfolios/1/returns/?period=1M \
@@ -187,7 +196,7 @@ curl -X POST http://localhost:8000/api/holdings/ \
   -d '{"portfolio": 1, "symbol": "AAPL", "shares": "10", "avg_cost": "150.00", "current_price": "175.00", "sector": "technology"}'
 ```
 
-**Spending analytics (3-month pattern analysis)**
+**Spending analytics (90 days through today)**
 ```bash
 curl http://localhost:8000/api/analytics/spending/breakdown/?period=3M \
   -H "Authorization: Token <token>"
@@ -199,7 +208,7 @@ curl "http://localhost:8000/api/analytics/spending/report/?start=2025-10-01&end=
   -H "Authorization: Token <token>"
 ```
 
-**Budget summary (current month)**
+**Budget summary (current month in Toronto)**
 ```bash
 curl http://localhost:8000/api/analytics/spending/budget-summary/ \
   -H "Authorization: Token <token>"
@@ -243,6 +252,8 @@ curl -X POST http://localhost:8000/api/watchlist/ \
 
 ## Testing
 
+The backend tests use made-up market prices. They need a local PostgreSQL database and permission to create a test database.
+
 ```bash
 # Frontend
 npm test
@@ -251,13 +262,19 @@ npm test
 cd backend && pytest
 ```
 
+### How to check the numbers
+
+- [Sample prices and expenses](./src/data/sampleData.ts) are deterministic. The last quote falls on the most recent weekday. The simulation skips weekends and includes weekday holidays. It keeps share counts fixed and does not model deposits, sales or dividends.
+- Values are in USD. The demo rounds every sample price, purchase and position to cents, with half cents rounded up. Day change compares the latest two position values. Percentage gains use cost as the denominator, while day changes use the previous value.
+- Spending follows local calendar dates. The demo starts with two full months and the current month through today. This month's percentage compares the same days of the previous month. Its full total is also shown. Screenshots reflect the day they were captured.
+- [Dashboard checks](./src/__tests__/balances.test.tsx) pin a sample date. [API checks](./backend/analytics/tests/test_reconciliation.py) use the separate November 2025 spending fixture and reconcile the CSVs with the API. The two samples have different holdings.
+
 ## Known Issues
 
 - The dashboard and the API are not connected yet; that needs a sign-in screen
 - A holding's current price in the API is stored, not refreshed from yfinance
 - Prices for the returns endpoint are fetched during the request, so large portfolios can time out
-- Returns calculation assumes all transactions are in USD; no multi-currency support
-- yfinance occasionally returns stale data for less-traded securities
+- All amounts are treated as USD. Recording a transaction does not update shares or cost basis.
 - Price alerts have a table and an endpoint, but nothing triggers them yet
 
 ## Roadmap

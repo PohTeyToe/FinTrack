@@ -6,7 +6,7 @@ import {
   ResponsiveContainer,
   Tooltip,
 } from 'recharts';
-import { SpendingByCategory, CATEGORY_CONFIG, ExpenseCategory } from '../../types';
+import { SpendingByCategory, CATEGORY_CONFIG } from '../../types';
 import { formatCurrency } from '../../utils/formatters';
 
 interface SpendingPieChartProps {
@@ -14,25 +14,16 @@ interface SpendingPieChartProps {
   isLoading?: boolean;
 }
 
-const COLORS: Record<ExpenseCategory, string> = {
-  food: '#f97316',
-  transport: '#3b82f6',
-  entertainment: '#a855f7',
-  bills: '#ef4444',
-  other: '#6b7280',
-};
-
 const SpendingPieChart = ({ data, isLoading = false }: SpendingPieChartProps) => {
   const chartData = useMemo(() => {
     return data.map((item) => ({
       ...item,
       name: CATEGORY_CONFIG[item.category].label,
-      color: COLORS[item.category],
     }));
   }, [data]);
 
   const total = useMemo(() => {
-    return data.reduce((sum, item) => sum + item.amount, 0);
+    return data.reduce((sum, item) => sum + Math.round(item.amount * 100), 0) / 100;
   }, [data]);
 
   // Custom tooltip
@@ -78,7 +69,7 @@ const SpendingPieChart = ({ data, isLoading = false }: SpendingPieChartProps) =>
       </div>
 
       {/* Pie chart */}
-      <div className="h-[200px]">
+      <div className="h-[200px]" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie
@@ -88,6 +79,7 @@ const SpendingPieChart = ({ data, isLoading = false }: SpendingPieChartProps) =>
               innerRadius={60}
               outerRadius={90}
               paddingAngle={3}
+              rootTabIndex={-1}
               dataKey="amount"
               animationDuration={750}
               animationBegin={0}
@@ -97,7 +89,7 @@ const SpendingPieChart = ({ data, isLoading = false }: SpendingPieChartProps) =>
                   key={`cell-${index}`}
                   fill={entry.color}
                   stroke="transparent"
-                  className="hover:opacity-80 transition-opacity cursor-pointer"
+                  className="hover:opacity-80 transition-opacity"
                 />
               ))}
             </Pie>

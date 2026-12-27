@@ -39,6 +39,8 @@ const loadState = (): RootState | undefined => {
 
 // Save state to localStorage
 const saveState = (state: RootState) => {
+  // A change made after midnight on the 1st belongs to the new month, or a reload would drop it
+  month = currentMonth();
   try {
     const serializedState = JSON.stringify({
       month,
@@ -84,31 +86,47 @@ export const store = configureStore({
 export const resetDemoData = () => {
   month = currentMonth();
   store.dispatch(resetDemo());
-  localStorage.removeItem(STORAGE_KEY);
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // The in-memory reset still works when browser storage is disabled.
+  }
 };
 
-// Save every change straight away, except one that another tab has just saved
-let received: RootState | undefined;
+// Save every change straight away, except while taking over what another tab has just saved.
+// Undo can bring that same state back later, and then it does have to be saved.
+let receiving = false;
 store.subscribe(() => {
-  const state = store.getState();
-  if (state !== received) saveState(state);
+  if (!receiving) saveState(store.getState());
 });
+
+const receive = (state: RootState) => {
+  receiving = true;
+  store.dispatch(replaceState(state));
+  receiving = false;
+};
 
 // Take over what another tab saved, or this tab's next save would undo it.
 // Loading flags and errors are not saved, so each tab keeps its own.
 window.addEventListener('storage', (event) => {
   if (event.key !== STORAGE_KEY) return;
   const saved = loadState();
-  if (!saved) return;
+  if (!saved) {
+    // Reset removes the saved state. Ignore stale removal events after a newer save.
+    if (event.newValue === null && event.oldValue !== null) {
+      month = currentMonth();
+      receive(rootReducer(undefined, resetDemo()));
+    }
+    return;
+  }
   month = currentMonth();
 
   const { portfolio, watchlist, expenses } = store.getState();
-  received = {
+  receive({
     portfolio: { ...portfolio, holdings: saved.portfolio.holdings },
     watchlist: { ...watchlist, items: saved.watchlist.items },
     expenses: { ...expenses, expenses: saved.expenses.expenses },
-  };
-  store.dispatch(replaceState(received));
+  });
 });
 
 // The same fresh start for a tab that stayed open into a new month
