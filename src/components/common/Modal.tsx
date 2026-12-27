@@ -39,7 +39,7 @@ const Modal = ({ isOpen, onClose, title, children, size = 'md' }: ModalProps) =>
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      className={`m-auto w-[calc(100%-2rem)] ${sizes[size]} rounded-2xl bg-transparent text-white
+      className={`!m-auto w-[calc(100%-2rem)] ${sizes[size]} rounded-2xl bg-transparent text-white
         backdrop:bg-black/70 backdrop:backdrop-blur-sm`}
     >
       <div className="bg-dark-800 border border-dark-600 rounded-2xl shadow-2xl">
