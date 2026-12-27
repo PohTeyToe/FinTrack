@@ -80,6 +80,32 @@ describe('changes to the demo data', () => {
     expect(store.getState().watchlist.items.map((i) => i.symbol)).toContain('AMD');
   });
 
+  it('moves the focus to the next row after a removal, and back to the page after an undo', () => {
+    at('/');
+    screen.getByRole('button', { name: 'Remove AAPL' }).focus();
+    click('Remove AAPL');
+    expect(screen.getByRole('button', { name: 'Remove GOOGL' })).toHaveFocus();
+    click('Remove NVDA');
+    expect(screen.getByRole('button', { name: 'Remove TSLA' })).toHaveFocus();
+    click('Undo');
+    expect(screen.getByRole('main')).toHaveFocus();
+  });
+
+  it('moves every part of the page to the new day at midnight', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 28, 23, 59, 58));
+    try {
+      resetDemoData();
+      at('/');
+      expect(screen.getByRole('heading', { name: /Your stocks covered/ })).toHaveTextContent('by Dec 28.');
+      act(() => { vi.advanceTimersByTime(3000); });
+      expect(screen.getByRole('heading', { name: /Your stocks covered/ })).toHaveTextContent('by Dec 29.');
+      expect(screen.getByRole('slider', { name: 'Day in the portfolio chart' })).toHaveAttribute('aria-valuetext', expect.stringContaining('Dec 29, 2026'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows a page for an unknown address', () => {
     at('/nothing-here');
     expect(screen.getByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument();

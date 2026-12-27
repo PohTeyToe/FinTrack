@@ -1,22 +1,31 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
-import { RootState } from '../../store/store';
-import { CATEGORY_CONFIG } from '../../types';
-import { holdingsCloses } from '../../data/sampleData';
+import { RootState, sampledUntil } from '../../store/store';
+import { CATEGORY_CONFIG, Expense } from '../../types';
+import { sampleExpenses } from '../../data/sampleData';
+import { usePinned } from '../../hooks/usePinned';
+import { useCloses } from '../../hooks/usePortfolio';
+import { useToday } from '../../hooks/useToday';
 import { formatChange, formatCurrency, formatPercent, getChangeColor, monthsBefore, parseDay, toDayString } from '../../utils/formatters';
 import { inMonth, spendingByCategory } from '../../utils/spending';
-import { monthCoverage, coveredSince } from '../../utils/coverage';
+import { canCover, monthCoverage, coveredSince } from '../../utils/coverage';
 import { monthName, shortDay } from '../../utils/shortDay';
 import { Slip } from '../common';
+import MoreBelow from '../strip/MoreBelow';
 import DayStrip from './DayStrip';
 import PaperWall from './PaperWall';
 
-// The prices go back a year, so the first of its months has no close before it to count from
 const FEWEST_MONTHS = 3;
 const MOST_MONTHS = 12;
 // A month that has only just begun has no story yet, so the one before it opens first
 const ENOUGH_EXPENSES = 5;
+
+/** Whether the visitor has added or deleted an expense in a month, going by the sample's own */
+const isEdited = (expenses: Expense[], month: string) => {
+  const ids = (list: Expense[]) => inMonth(list, month).map(({ id }) => id).sort().join();
+  return ids(expenses) !== ids(sampleExpenses(parseDay(sampledUntil())));
+};
 
 const Arrow = ({ back = false }) => (
   <svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
@@ -28,19 +37,23 @@ const Arrow = ({ back = false }) => (
 const MonthCovered = () => {
   const expenses = useSelector((state: RootState) => state.expenses.expenses);
   const holdings = useSelector((state: RootState) => state.portfolio.holdings);
-  const today = toDayString(new Date());
-  const closes = useMemo(() => holdingsCloses(holdings, parseDay(today)), [holdings, today]);
+  const today = useToday();
+  const closes = useCloses();
 
   const months = useMemo(() => {
     const first = parseDay(`${today.slice(0, 7)}-01`);
-    const all = Array.from({ length: MOST_MONTHS }, (_, i) => toDayString(monthsBefore(first, i)).slice(0, 7));
+    const all = Array.from({ length: MOST_MONTHS }, (_, i) => toDayString(monthsBefore(first, i)).slice(0, 7))
+      .filter((month) => canCover(closes, month));
     const oldest = all.reduce((last, month, i) => (inMonth(expenses, month).length ? i : last), 0);
     return all.slice(0, Math.max(FEWEST_MONTHS, oldest + 1));
-  }, [today, expenses]);
+  }, [today, expenses, closes]);
 
   // Until a month is chosen this follows the data, so a reset also brings the right month back
   const [chosenMonth, setChosenMonth] = useState<string | null>(null);
-  const opening = inMonth(expenses, months[0]).length < ENOUGH_EXPENSES && inMonth(expenses, months[1]).length >= ENOUGH_EXPENSES ? 1 : 0;
+  const opening = useMemo(() => {
+    const isNew = inMonth(expenses, months[0]).length < ENOUGH_EXPENSES && !isEdited(expenses, months[0]);
+    return isNew && inMonth(expenses, months[1]).length >= ENOUGH_EXPENSES ? 1 : 0;
+  }, [expenses, months]);
   const back = chosenMonth && months.includes(chosenMonth) ? months.indexOf(chosenMonth) : opening;
   const month = months[back];
   const { items, days, base } = useMemo(
@@ -85,6 +98,7 @@ const MonthCovered = () => {
     setChosenDay(0);
     setPlaying(true);
   };
+  const stop = useCallback(() => setPlaying(false), []);
   const pick = useCallback((id: string) => setPicked((now) => (now === id ? null : id)), []);
 
   const gap = day.gain - day.spent;
@@ -92,11 +106,13 @@ const MonthCovered = () => {
   const pickedSince = pickedItem && coveredSince(pickedItem, days, index);
   const breakdown = useMemo(() => spendingByCategory(inMonth(expenses, month)), [expenses, month]);
   const { close } = day;
-  const baseDate = base?.date;
   const closePercent = close && close.value !== close.change ? (close.change / (close.value - close.change)) * 100 : 0;
 
+  const section = useRef<HTMLElement>(null);
+  const under = usePinned(section, '.paper', `${month} ${index} ${items.length} ${holdings.length}`);
+
   return (
-    <section className="hero" aria-label="What your stocks covered">
+    <section ref={section} className="hero" aria-label="What your stocks covered">
       <div className="hero-head">
         <h2 className="headline in-lines">
           {items.length ? (
@@ -114,36 +130,32 @@ const MonthCovered = () => {
             <Arrow back />
           </button>
           <span className="month-name" aria-live="polite">{monthName(month, true)}</span>
+          <span className="month-short" aria-hidden="true">{monthName(month).slice(0, 3)}</span>
           <button type="button" className="round" aria-label="Later month" disabled={back === 0} onClick={() => goToMonth(back - 1)}>
             <Arrow />
-          </button>
-          <button type="button" className="round" aria-label={playing ? 'Stop' : `Play ${monthName(month)}`} title={playing ? 'Stop' : `Play ${monthName(month)}`} onClick={play}>
-            <svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true">
-              {playing ? <path d="M3 2h4v12H3zm6 0h4v12H9z" /> : <path d="M4 1.5L14.5 8 4 14.5z" />}
-            </svg>
           </button>
         </div>
       </div>
 
-      <p className="hero-note" aria-live="polite">
-        {pickedItem ? (
-          <>
-            <strong>{pickedItem.expense.description}, {formatCurrency(pickedItem.expense.amount)}</strong>{' '}
-            came in on {shortDay(pickedItem.expense.date)}.{' '}
-            {pickedItem.expense.date > day.date
-              ? `On ${shortDay(day.date)} it is still to come.`
-              : pickedSince
-                ? `The gain has covered it since ${shortDay(pickedSince)}.`
-                : `On ${shortDay(day.date)} the gain doesn't cover all of it.`}
-          </>
-        ) : holdings.length ? (
-          <>
-            Gains since {baseDate ? shortDay(baseDate) : 'the month before'} cover the oldest expense first. On paper only:
-            nothing is sold.
-          </>
-        ) : (
-          <>You hold no stocks, so there is no gain to cover anything. <a href="#holdings" className="link">Add one below</a></>
-        )}
+      <p className="hero-note">
+        <span aria-live="polite">
+          {pickedItem ? (
+            <>
+              <strong>{pickedItem.expense.description}, {formatCurrency(pickedItem.expense.amount)}</strong>{' '}
+              came in on {shortDay(pickedItem.expense.date)}.{' '}
+              {pickedItem.expense.date > day.date
+                ? `On ${shortDay(day.date)} it is still to come.`
+                : pickedSince
+                  ? `The gain has covered it since ${shortDay(pickedSince)}.`
+                  : `On ${shortDay(day.date)} the gain doesn't cover all of it.`}
+            </>
+          ) : holdings.length ? (
+            <>Gains since {base ? shortDay(base.date) : 'the month before'} cover the oldest expense first.</>
+          ) : (
+            <>You hold no stocks, so there is no gain to cover anything. <a href="#holdings" className="link">Add one below</a></>
+          )}
+        </span>{' '}
+        On paper only: nothing is sold.
       </p>
 
       {items.length > 0 ? (
@@ -154,12 +166,13 @@ const MonthCovered = () => {
             {day.gain > 0 ? `${formatCurrency(day.gain / 100)} to spare` : day.gain < 0 ? `Down ${formatCurrency(-day.gain / 100)}` : 'A blank month'}
           </p>
           <p>
-            {monthName(month)} has no expenses{holdings.length > 0 && baseDate && `. This is what the stocks did since ${shortDay(baseDate)}`}.
+            {monthName(month)} has no expenses{holdings.length > 0 && base && `. This is what the stocks did since ${shortDay(base.date)}`}.
           </p>
-          <Link to="/spending" className="link">Add an expense →</Link>
+          <Link to={`/spending?month=${month}`} className="link">Add an expense →</Link>
         </div>
       )}
 
+      <MoreBelow count={under} name={['expense', 'expenses']} />
       <div className="hero-card">
         <div className="worth">
           <p className="worth-value">
@@ -173,7 +186,7 @@ const MonthCovered = () => {
               </p>
               {close.mover && (
                 <p className="mover">
-                  <span className="mover-label">Biggest move</span>{' '}
+                  <span className="mover-label">{close.change < 0 ? 'Biggest loss' : 'Biggest gain'}</span>{' '}
                   <span className={`mover-tag ${close.change < 0 ? 'is-down' : ''}`}>
                     {close.mover.symbol} {formatChange(close.mover.change / 100)}
                   </span>
@@ -185,6 +198,7 @@ const MonthCovered = () => {
             {holdings.length ? `${holdings.length} ${holdings.length === 1 ? 'holding' : 'holdings'}` : 'Add a stock'} ↓
           </a>
         </div>
+        <p className="worth-basis">Counts the shares you hold now, at made-up prices, every weekday.</p>
         <dl className="sums">
           <div>
             <dt><i className="key-line" />{day.gain < 0 ? 'Down' : 'Gained'}</dt>
@@ -195,11 +209,23 @@ const MonthCovered = () => {
             <dd>{formatCurrency(day.spent / 100)}</dd>
           </div>
           <div>
-            <dt>{gap < 0 ? 'Short' : 'To spare'}</dt>
+            <dt>{gap < 0 ? 'Still to cover' : 'To spare'}</dt>
             <dd>{formatCurrency(Math.abs(gap) / 100)}</dd>
           </div>
         </dl>
-        <DayStrip days={days} index={index} onChange={goToDay} marked={pickedItem?.expense.date} hint={touched ? undefined : 'Drag back in time'} />
+        <button type="button" className="round play" aria-label={playing ? 'Stop' : `Play ${monthName(month)}`} title={playing ? 'Stop' : `Play ${monthName(month)}`} onClick={play}>
+          <svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true">
+            {playing ? <path d="M3 2h4v12H3zm6 0h4v12H9z" /> : <path d="M4 1.5L14.5 8 4 14.5z" />}
+          </svg>
+        </button>
+        <DayStrip
+          days={days}
+          index={index}
+          onChange={goToDay}
+          onPress={stop}
+          marked={pickedItem?.expense.date}
+          hint={touched ? undefined : 'Drag back in time'}
+        />
       </div>
 
       {breakdown.length > 0 && (

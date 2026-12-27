@@ -89,3 +89,11 @@ it.each([
     expect(Math.max(...wall.boxes.map(({ y, h }) => y + h))).toBeLessThanOrEqual(wall.height + 0.01);
   }
 });
+
+it('fits many small expenses in a wall about as tall as the room for it', () => {
+  for (const each of [1, 20, 100, 900, 2500]) {
+    const wall = packInOrder(Array.from({ length: 25 }, (_, i) => each + (i % 3)), 1200, 330);
+    expect(wall.height).toBeLessThanOrEqual(420);
+    for (const { w, h } of wall.boxes) expect(Math.min(w / 104, h / 47.99)).toBeGreaterThanOrEqual(1);
+  }
+});

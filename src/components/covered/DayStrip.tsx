@@ -11,12 +11,13 @@ interface DayStripProps {
   /** Day of the picked expense */
   marked?: string;
   hint?: string;
+  onPress?: () => void;
 }
 
 const TOP = 12;
 
 /** A month's stock gain and spending on one dollar scale */
-const DayStrip = ({ days, index, onChange, marked, hint }: DayStripProps) => {
+const DayStrip = ({ days, index, onChange, marked, hint, onPress }: DayStripProps) => {
   const day = days[index];
   const last = days.length - 1;
   const top = Math.max(100, ...days.map((d) => Math.max(d.gain, d.spent)));
@@ -36,12 +37,15 @@ const DayStrip = ({ days, index, onChange, marked, hint }: DayStripProps) => {
       knob={shortDay(day.date)}
       ticks={ticks}
       hint={hint}
+      onPress={onPress}
       className="day-strip"
     >
-      {({ x, width, floor }) => {
+      {({ x, width, step, floor }) => {
         const y = (cents: number) => TOP + ((top - cents) / (top - low)) * (floor - TOP);
+        // A day's spending lies under the whole day, so the last one is as wide as any other
+        const edge = (i: number) => Math.max(0, Math.min(width, x(i) + step / 2));
         const steps = (to: number) =>
-          `M${x(0)} ${y(0)}${days.slice(0, to + 1).map((d, i) => `H${x(i)}V${y(d.spent)}`).join('')}V${y(0)}Z`;
+          `M${Math.max(0, x(0) - step / 2)} ${y(0)}${days.slice(0, to + 1).map((d, i) => `V${y(d.spent)}H${edge(i)}`).join('')}V${y(0)}Z`;
         const line = (from: number, to: number) =>
           days.slice(from, to + 1).map((d, i) => `${i ? 'L' : 'M'}${x(from + i).toFixed(1)} ${y(d.gain).toFixed(1)}`).join('');
         return (

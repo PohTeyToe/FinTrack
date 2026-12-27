@@ -7,8 +7,9 @@ export default {
       colors: {
         ink: '#1a1446',
         muted: '#5b5680',
-        rule: '#d8d5e8',
-        wash: '#f3f1fa',
+        rule: '#e6d8d0',
+        wash: '#fbeee4',
+        page: '#fff5ec',
         paper: '#ffffff',
         table: '#ff6a3d',
         gain: '#0a7446',

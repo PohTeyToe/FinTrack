@@ -3,21 +3,31 @@ import { useSelector, useDispatch } from 'react-redux';
 import { RootState } from '../../store/store';
 import { removeExpense } from '../../store/expensesSlice';
 import { CATEGORY_CONFIG, Expense } from '../../types';
+import { useToday } from '../../hooks/useToday';
+import { Cover } from '../../utils/coverage';
 import { formatCurrency, formatDate } from '../../utils/formatters';
-import { Slip, useNotice } from '../common';
+import { keepFocus } from '../../utils/keepFocus';
+import { shortDay } from '../../utils/shortDay';
+import { Stamp, useNotice } from '../common';
 
 interface ExpenseListProps {
   /** Expenses to show; every stored expense when omitted */
   expenses?: Expense[];
   limit?: number;
   showDelete?: boolean;
+  /** How far the stocks' gain covered each one */
+  covers?: Map<string, Cover>;
 }
 
-const ExpenseList = ({ expenses: selectedExpenses, limit, showDelete = true }: ExpenseListProps) => {
+const coverText = ({ since, percent, share }: Cover) =>
+  since ? `Covered ${shortDay(since)}` : share > 0 ? `${percent}% covered` : 'Not covered';
+
+const ExpenseList = ({ expenses: selectedExpenses, limit, showDelete = true, covers }: ExpenseListProps) => {
   const allExpenses = useSelector((state: RootState) => state.expenses.expenses);
   const expenses = selectedExpenses ?? allExpenses;
   const dispatch = useDispatch();
   const announce = useNotice();
+  useToday(); // "Yesterday" has to move on at midnight
 
   const groupedExpenses = useMemo(() => {
     const groups = new Map<string, Expense[]>();
@@ -27,8 +37,9 @@ const ExpenseList = ({ expenses: selectedExpenses, limit, showDelete = true }: E
     return [...groups].sort(([a], [b]) => b.localeCompare(a));
   }, [expenses, limit]);
 
-  const handleRemove = ({ id, description, amount }: Expense) =>
-    announce(`Deleted ${description}, ${formatCurrency(amount)}.`, () => dispatch(removeExpense(id)));
+  const handleRemove = (button: HTMLElement, { id, description, amount }: Expense) =>
+    keepFocus(button, () =>
+      announce(`Deleted ${description}, ${formatCurrency(amount)}.`, () => dispatch(removeExpense(id))));
 
   if (expenses.length === 0) {
     return (
@@ -39,27 +50,35 @@ const ExpenseList = ({ expenses: selectedExpenses, limit, showDelete = true }: E
   }
 
   return (
-    <ol className="border-b border-rule">
+    <ol className="space-y-3 sm:space-y-1.5">
       {groupedExpenses.map(([date, dateExpenses]) => (
-        <li key={date} className="grid gap-x-6 border-t border-rule py-1.5 sm:grid-cols-[9.5rem_minmax(0,1fr)]">
-          <p className="pt-2 text-sm leading-snug sm:pt-2">
+        <li key={date} className="grid gap-x-5 gap-y-1 sm:grid-cols-[7.5rem_minmax(0,1fr)]">
+          <p className="text-sm leading-snug sm:pt-2.5">
             <span className="font-bold">{formatDate(date)}</span>{' '}
             <span className="text-muted sm:block">{formatDate(date, 'relative')}</span>
           </p>
-          <ul>
+          <ul className="space-y-1.5">
             {dateExpenses.map((expense) => {
-              const { label } = CATEGORY_CONFIG[expense.category];
+              const cover = covers?.get(expense.id);
               return (
-                <li key={expense.id} className="flex items-center gap-3 py-1.5">
-                  <Slip category={expense.category} className="h-8 w-8" />
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold leading-snug [overflow-wrap:anywhere]">{expense.description}</p>
-                    <p className="text-sm text-muted">{label}</p>
+                <li key={expense.id} className="flex items-center gap-1">
+                  <div className={`paper-row is-here tone-${expense.category} ${cover?.since ? 'is-covered' : ''}`}>
+                    <span className="paper-sheet" aria-hidden="true">
+                      <span className="paper-ink" style={{ clipPath: `inset(0 ${(1 - (cover?.share ?? 0)) * 100}% 0 0)` }} />
+                    </span>
+                    <div className="relative min-w-0 flex-1">
+                      <p className="font-semibold leading-snug [overflow-wrap:anywhere]">{expense.description}</p>
+                      <p className="text-sm">{CATEGORY_CONFIG[expense.category].label}</p>
+                    </div>
+                    {cover?.since && <Stamp since={cover.since} />}
+                    <div className="relative shrink-0 text-right">
+                      <p className="narrow text-lg font-extrabold leading-tight">-{formatCurrency(expense.amount)}</p>
+                      {cover && <p className={`text-[13px] font-medium ${cover.since ? 'sm:sr-only' : ''}`}>{coverText(cover)}</p>}
+                    </div>
                   </div>
-                  <span className="narrow shrink-0 text-lg font-extrabold">-{formatCurrency(expense.amount)}</span>
                   {showDelete && (
                     <button
-                      onClick={() => handleRemove(expense)}
+                      onClick={(event) => handleRemove(event.currentTarget, expense)}
                       aria-label={`Delete ${expense.description}`}
                       className="remove -mr-3"
                     >

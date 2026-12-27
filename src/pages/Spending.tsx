@@ -4,28 +4,25 @@ import { RootState } from '../store/store';
 import { inMonth, totalCents } from '../utils/spending';
 import { Button, Modal } from '../components/common';
 import { CategoryBars, ExpenseForm, ExpenseList, SpendingSummary } from '../components/spending';
-import { formatCurrency, monthsBefore, toDayString } from '../utils/formatters';
+import { formatCurrency, monthsBefore, parseDay, toDayString } from '../utils/formatters';
+import { useCovers } from '../hooks/usePortfolio';
+import { useToday } from '../hooks/useToday';
 import { monthName } from '../utils/shortDay';
 
 const Spending = () => {
   const [isAddExpenseOpen, setIsAddExpenseOpen] = useState(false);
-  const [chosenMonth, setChosenMonth] = useState<string | null>(null);
-  const now = new Date();
-  const currentMonth = toDayString(now).slice(0, 7);
-  const selectedMonth = chosenMonth ?? currentMonth;
-  const setSelectedMonth = (month: string) => setChosenMonth(month === currentMonth ? null : month);
-  const expenses = useSelector((state: RootState) => state.expenses.expenses);
-  const filteredExpenses = useMemo(() => inMonth(expenses, selectedMonth), [expenses, selectedMonth]);
-
-  const total = totalCents(filteredExpenses) / 100;
-  const monthLabel = selectedMonth === 'all'
-    ? ''
-    : monthName(selectedMonth, selectedMonth.slice(0, 4) !== currentMonth.slice(0, 4));
-
+  // The dashboard links here from the month it shows
+  const [chosenMonth, setChosenMonth] = useState(() => {
+    const asked = new URLSearchParams(window.location.search).get('month');
+    return asked && /^\d{4}-(0[1-9]|1[0-2])$/.test(asked) ? asked : null;
+  });
+  const today = useToday();
+  const now = parseDay(today);
+  const currentMonth = today.slice(0, 7);
   // Generate month options
   const monthOptions = useMemo(() => {
     const options = [];
-    const now = new Date();
+    const now = parseDay(`${currentMonth}-01`);
     for (let i = 0; i < 12; i++) {
       const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const value = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
@@ -34,6 +31,19 @@ const Spending = () => {
     }
     return options;
   }, [currentMonth]);
+  const selectedMonth = chosenMonth && (chosenMonth === 'all' || monthOptions.some(({ value }) => value === chosenMonth))
+    ? chosenMonth
+    : currentMonth;
+
+  const setSelectedMonth = (month: string) => setChosenMonth(month === currentMonth ? null : month);
+  const expenses = useSelector((state: RootState) => state.expenses.expenses);
+  const covers = useCovers();
+  const filteredExpenses = useMemo(() => inMonth(expenses, selectedMonth), [expenses, selectedMonth]);
+
+  const total = totalCents(filteredExpenses) / 100;
+  const monthLabel = selectedMonth === 'all'
+    ? ''
+    : monthName(selectedMonth, selectedMonth.slice(0, 4) !== currentMonth.slice(0, 4));
 
   // Carry today's day into the selected month, clamping to its last day.
   const monthsBack = monthOptions.findIndex(option => option.value === selectedMonth);
@@ -71,7 +81,7 @@ const Spending = () => {
               ))}
               <option value="all">All months</option>
             </select>
-            <Button size="lg" onClick={() => setIsAddExpenseOpen(true)}>Add Expense</Button>
+            <Button size="lg" data-add onClick={() => setIsAddExpenseOpen(true)}>Add Expense</Button>
           </div>
         </div>
       </div>
@@ -106,7 +116,7 @@ const Spending = () => {
               {filteredExpenses.length} {filteredExpenses.length === 1 ? 'transaction' : 'transactions'}
             </span>
           </div>
-          <ExpenseList expenses={filteredExpenses} />
+          <ExpenseList expenses={filteredExpenses} covers={covers} />
         </section>
       </div>
 

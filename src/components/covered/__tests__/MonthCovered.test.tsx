@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import App from '../../../App';
-import { setExpenses } from '../../../store/expensesSlice';
+import { addExpense, removeExpense, setExpenses } from '../../../store/expensesSlice';
 import { resetDemoData, store } from '../../../store/store';
 
 const at = (date: Date) => {
@@ -62,7 +62,7 @@ it('puts a loss in front of the expenses and says how far short the month is', (
   expect(earlier).toBeDisabled();
   expect(headline()).toHaveTextContent('0 of 18 expenses by Oct 31.');
   expect(screen.getByText(/Your stocks are down/)).toHaveTextContent(/\$\d+\.\d\d since Sep 30/);
-  expect(screen.getByText(/^Short \$1,\d+\.\d\d$/)).toBeInTheDocument();
+  expect(screen.getByText(/^\$1,\d+\.\d\d to go$/)).toBeInTheDocument();
 });
 
 it('itemizes a deep loss by stock, and the items add up to it', () => {
@@ -91,7 +91,7 @@ it('has something to say about a month without expenses', () => {
   at(dec27);
   act(() => { store.dispatch(setExpenses([])); });
   expect(headline()).toHaveTextContent('In December there is nothing to cover.');
-  expect(screen.getByRole('link', { name: 'Add an expense →' })).toHaveAttribute('href', '/spending');
+  expect(screen.getByRole('link', { name: 'Add an expense →' })).toHaveAttribute('href', '/spending?month=2026-12');
 });
 
 it('reaches back to an older month once it has an expense', () => {
@@ -106,4 +106,41 @@ it('reaches back to an older month once it has an expense', () => {
 it('opens on the month before while a new one has hardly begun, and comes back with the data', () => {
   at(new Date(2027, 0, 2, 10));
   expect(headline()).toHaveTextContent('expenses by Dec 31.');
+});
+
+it('stays on this month once the visitor has added or deleted something in it', () => {
+  at(new Date(2027, 0, 2, 10));
+  expect(headline()).toHaveTextContent('by Dec 31.');
+  act(() => { store.dispatch(addExpense({ amount: 5, category: 'food', description: 'Mine', date: '2027-01-02' })); });
+  expect(headline()).toHaveTextContent('by Jan 2.');
+  act(resetDemoData);
+  expect(headline()).toHaveTextContent('by Dec 31.');
+  act(() => { store.dispatch(removeExpense(store.getState().expenses.expenses[0].id)); });
+  expect(headline()).toHaveTextContent('by Jan 2.');
+});
+
+it('opens the empty month it was asked from on the spending page', () => {
+  at(dec27);
+  act(() => { store.dispatch(setExpenses(store.getState().expenses.expenses.filter(({ date }) => date > '2026-11'))); });
+  const earlier = screen.getByRole('button', { name: 'Earlier month' });
+  fireEvent.click(earlier);
+  fireEvent.click(earlier);
+  expect(headline()).toHaveTextContent('In October there is nothing to cover.');
+  fireEvent.click(screen.getByRole('link', { name: 'Add an expense →' }));
+  expect(screen.getByRole('combobox')).toHaveValue('2026-10');
+});
+
+it.each([
+  [new Date(2026, 11, 31, 10), 'Jan 30'], // the 31st is a Saturday
+  [new Date(2024, 11, 31, 10), 'Jan 31'],
+])('offers no month without a close before it, on %s', (today, close) => {
+  at(today);
+  const year = today.getFullYear();
+  act(() => {
+    store.dispatch(setExpenses(['02', '01'].map((month) => (
+      { id: month, amount: 5, category: 'food', description: 'Old lunch', date: `${year}-${month}-10` }))));
+  });
+  const earlier = screen.getByRole('button', { name: 'Earlier month' });
+  while (!(earlier as HTMLButtonElement).disabled) fireEvent.click(earlier);
+  expect(screen.getByText(/^Gains since/)).toHaveTextContent(`Gains since ${close}`);
 });

@@ -9,7 +9,7 @@ const PortfolioSummary = () => {
 
   const figure = 'mt-1 text-xl font-extrabold narrow sm:text-3xl';
   return (
-    <section aria-label="Portfolio totals">
+    <section aria-label="Portfolio totals" className="receipt">
       <div className="grid grid-cols-3 items-end gap-x-4 sm:gap-x-6 gap-y-6 lg:grid-cols-[1.7fr_1fr_1fr_1fr]">
         <div className="col-span-3 lg:col-span-1">
           <p className="text-sm font-semibold text-muted sm:text-base">Total Value</p>

@@ -6,7 +6,6 @@ const MIN_W = 104;
 const MIN_H = 48;
 /** Below this width the papers stand in two columns of equal width */
 const NARROW = 700;
-const MAX_IN_COLUMN = 12;
 /** Pixels a dollar may take, so that a month with one coffee is not a wall-sized coffee */
 const MOST_PER_CENT = 14;
 
@@ -36,7 +35,8 @@ const mosaic = (amounts: number[], width: number, height: number): Box[] => {
   const least = (MIN_W * MIN_H * sum(amounts)) / (width * height);
   const sizes = amounts.map((amount) => Math.max(amount, least));
   const total = sum(sizes);
-  const mostInColumn = Math.min(MAX_IN_COLUMN, Math.floor(height / MIN_H));
+  const rows = Math.max(1, Math.floor(height / MIN_H));
+  const mostColumns = Math.max(1, Math.floor(width / MIN_W));
 
   // best[n] is the lowest cost of placing the first n boxes, from[n] where their last column starts
   const best = [0];
@@ -44,7 +44,7 @@ const mosaic = (amounts: number[], width: number, height: number): Box[] => {
   for (let end = 1; end <= sizes.length; end++) {
     best[end] = Infinity;
     let column = 0;
-    for (let start = end - 1; start >= Math.max(0, end - mostInColumn); start--) {
+    for (let start = end - 1; start >= Math.max(0, end - rows); start--) {
       column += sizes[start];
       let here = best[start];
       for (let i = start; i < end; i++) here += cost((width * column) / total, (height * sizes[i]) / column);
@@ -55,14 +55,19 @@ const mosaic = (amounts: number[], width: number, height: number): Box[] => {
     }
   }
 
-  const columns: number[][] = [];
+  let columns: number[][] = [];
   for (let end = sizes.length; end > 0; end = from[end]) columns.unshift(sizes.slice(from[end], end));
-  const widths = shareOut(width, columns.map(sum), Math.min(MIN_W, width));
+  if (columns.length > mostColumns) {
+    // Too many to choose freely: as many in each column as in the next
+    const each = sizes.length / mostColumns;
+    columns = Array.from({ length: mostColumns }, (_, c) => sizes.slice(Math.round(c * each), Math.round((c + 1) * each)));
+  }
+  const widths = shareOut(width, columns.map(sum), Math.min(MIN_W, width / columns.length));
 
   let x = 0;
   return columns.flatMap((column, c) => {
     let y = 0;
-    const boxes = shareOut(height, column, MIN_H).map((h) => {
+    const boxes = shareOut(height, column, Math.min(MIN_H, height / column.length)).map((h) => {
       const box = { x, y, w: widths[c], h };
       y += h;
       return box;
@@ -117,11 +122,9 @@ export const packInOrder = (amounts: number[], width: number, height: number): W
     const boxes = twoColumns(amounts, width, height);
     return { boxes, width, height: Math.max(...boxes.map(({ y, h }) => y + h)) };
   }
-  const used = Math.min(width, Math.max(240, (sum(amounts) * MOST_PER_CENT) / height));
-  let boxes = mosaic(amounts, used, height);
-  for (let i = 0; i < 20 && boxes.some(({ w }) => w < Math.min(MIN_W, used) - 0.01); i++) {
-    height *= 1.1;
-    boxes = mosaic(amounts, used, height);
-  }
-  return { boxes, width: used, height };
+  // Only as tall as the count needs at the smallest size, and wide enough for that many columns
+  const tall = Math.max(height, Math.ceil(amounts.length / Math.floor(width / MIN_W)) * MIN_H);
+  const columns = Math.ceil(amounts.length / Math.floor(tall / MIN_H));
+  const used = Math.min(width, Math.max(240, (sum(amounts) * MOST_PER_CENT) / tall, columns * MIN_W * 1.4));
+  return { boxes: mosaic(amounts, used, tall), width: used, height: tall };
 };

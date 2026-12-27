@@ -19,7 +19,7 @@
   }
 
   body {
-    @apply bg-paper font-sans text-ink;
+    @apply bg-page font-sans text-ink;
     font-variant-numeric: tabular-nums;
   }
 
@@ -129,6 +129,8 @@
   @apply flex shrink-0 items-center gap-2 font-bold;
 }
 
+.month-short { display: none; }
+
 .month-name {
   min-width: 9.2em;
   text-align: center;
@@ -147,7 +149,7 @@
 .paper-room {
   position: absolute;
   inset: 0 0 auto;
-  height: clamp(250px, 100svh - 480px, 640px);
+  height: clamp(250px, 100svh - var(--pinned, 190px) - 290px, 640px);
   visibility: hidden;
 }
 
@@ -161,6 +163,29 @@
   position: absolute;
   text-align: left;
   contain: layout;
+}
+
+/* Whole slips only: one whose text would be cut by the pinned chart waits below, see usePinned.
+   Transparent and not hidden, so that a keyboard can still reach it */
+.paper[data-cut='text'] > *,
+.paper[data-cut='text']::before,
+.watch-row[data-cut='text'],
+.paper[data-cut='foot'] :is(.stamp, .tick, .paper-part) {
+  opacity: 0 !important; /* also over the slip dropping in */
+  animation: none;
+}
+
+.paper, .watch-row { scroll-margin: 16px 0 calc(var(--pinned, 200px) + var(--dock, 0px) + 56px); }
+
+.more-below {
+  position: sticky;
+  z-index: 2;
+  bottom: calc(var(--pinned, 200px) + var(--dock, 0px) + 8px);
+  height: 0;
+}
+
+.more-below button {
+  @apply absolute inset-x-[-8px] bottom-0 h-9 bg-table text-sm font-bold underline decoration-2 underline-offset-4;
 }
 
 /* The place kept for an expense that has not come in yet */
@@ -210,9 +235,10 @@
   inset: 9px 10px 8px 14px;
   display: flex;
   flex-direction: column;
-  gap: 1px;
   font-stretch: 80%;
 }
+
+.paper-text > [data-text] { display: flex; flex-direction: column; gap: 1px; }
 
 .paper-name {
   flex-shrink: 0;
@@ -250,6 +276,8 @@
 
 .tone-food .paper-text { bottom: 9px; }
 .tone-food.is-small .paper-text { bottom: 7px; }
+.is-small .paper-part { bottom: 4px; }
+.tone-food.is-small .paper-part { bottom: 7px; }
 
 .paper-part {
   position: absolute;
@@ -310,8 +338,8 @@
 .paper:nth-child(3n) .stamp { rotate: -4deg; }
 .paper:nth-child(3n + 1) .stamp { rotate: 6deg; }
 
-.stamp.is-small-stamp { right: 6px; bottom: 8px; }
-.is-small-stamp .stamp-word { font-size: 25px; }
+.stamp.is-undated { right: 6px; bottom: 9px; }
+.is-undated .stamp-word { font-size: 25px; }
 
 .stamp-word {
   font-size: 32px;
@@ -320,9 +348,9 @@
 }
 
 .stamp-day {
-  font-size: 15px;
+  font-size: 20px;
   font-weight: 800;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   fill: currentColor;
 }
 
@@ -435,17 +463,37 @@
 /* The card you drag. It stays at the bottom of the screen while the papers scroll behind it */
 .hero-card {
   @apply mt-3 grid bg-paper;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'worth' 'sums' 'strip';
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: 'worth worth' 'basis basis' 'sums sums' 'play strip';
   box-shadow: 0 0 0 8px theme('colors.table');
 }
 
 @media (min-height: 600px) {
   .hero-card {
     position: sticky;
-    bottom: 8px;
+    bottom: calc(8px + var(--dock, 0px));
     z-index: 2;
   }
+}
+
+/* On a low or enlarged screen only the strip stays, so there is still room for the slips */
+@media (max-height: 599px) {
+  .hero-card { display: contents !important; }
+  .hero-card > * { background: theme('colors.paper'); }
+  .hero-card > .worth { margin-top: 12px; }
+  .hero-card > .sums { padding-bottom: 8px; }
+  .hero-card > .play { display: none; }
+
+  .hero-card > .strip {
+    position: sticky;
+    bottom: var(--dock, 0px);
+    z-index: 2;
+    height: 104px;
+    margin: 0;
+    box-shadow: 0 0 0 8px theme('colors.table');
+  }
+
+  .more-below { bottom: calc(var(--pinned, 104px) + var(--dock, 0px)); }
 }
 
 .worth {
@@ -472,6 +520,19 @@
 
 .worth-link { @apply ml-auto; }
 
+.worth-basis {
+  grid-area: basis;
+  @apply px-4 text-[13px] text-muted;
+}
+
+.play {
+  grid-area: play;
+  align-self: end;
+  margin: 0 0 2px 12px;
+}
+
+.no-play .strip { grid-column: 1 / -1; }
+
 .sums {
   grid-area: sums;
   @apply flex justify-between gap-3 px-4 pt-2;
@@ -494,10 +555,13 @@
 
 @media (min-width: 1024px) {
   .hero-card {
-    grid-template-columns: 170px minmax(0, 1fr);
-    grid-template-areas: 'worth worth' 'sums strip';
+    grid-template-columns: 170px auto minmax(0, 1fr);
+    grid-template-areas: 'worth worth worth' 'basis basis basis' 'sums play strip';
   }
   .worth { @apply px-5 text-[15px]; }
+  .worth-basis { @apply px-5; }
+  .play { margin-left: 0; }
+  .no-play .strip { grid-column: 2 / -1; }
   .sums { @apply flex-col justify-center gap-1 px-5 pb-3 pt-0; }
 }
 
@@ -505,7 +569,7 @@
 
 .strip {
   position: relative;
-  height: 132px;
+  height: 120px;
   min-width: 0;
   cursor: ew-resize;
   touch-action: pan-y;
@@ -562,7 +626,7 @@
 }
 
 .strip-hint {
-  @apply absolute text-sm font-bold;
+  @apply absolute whitespace-nowrap text-sm font-bold;
   bottom: 8px;
   pointer-events: none;
 }
@@ -587,12 +651,12 @@
   .in-lines > span { display: block; }
   .hero-head { position: relative; padding-top: 6px; }
   .in-lines > span:last-child { padding-top: 5px; }
-  .race-strip { height: 150px; }
   .hero-head.is-stacked button { height: 44px; }
   .hero-head.is-stacked { flex-direction: column; align-items: flex-start; gap: 12px; }
   .month-step { position: absolute; right: 0; bottom: -14px; gap: 5px; }
   .hero-note { padding-top: 18px; font-size: 14px; font-stretch: 90%; }
-  .paper-room { height: clamp(300px, 100svh - 400px, 520px); }
+  .paper-room { height: clamp(300px, 100svh - var(--pinned, 250px) - 292px, 520px); }
+  .worth-basis { font-stretch: 82%; }
   .loss-slip { @apply gap-x-3 px-4; }
   .loss-line { font-size: 0.95rem; font-stretch: 84%; }
   .loss-slip:not(.is-deep) { row-gap: 6px; }
@@ -604,9 +668,10 @@
   .is-deep .loss-stamp { right: 16px; bottom: 22px; font-size: 1.1rem; }
 }
 
-/* The headline already names the month */
+/* Room for the short name only */
 @media (max-width: 1099px) {
   .month-name { @apply sr-only; }
+  .month-short { display: block; min-width: 2.1em; text-align: center; }
 }
 
 @media (max-width: 385px) {
@@ -614,9 +679,6 @@
   .worth-value { font-size: 1.2rem; font-stretch: 84%; }
 }
 
-@media (max-width: 345px) {
-  .month-step button:last-child { display: none; }
-}
 
 /* ---------- Forms and messages ---------- */
 
@@ -636,9 +698,52 @@
 }
 
 .notice {
-  @apply pointer-events-auto flex items-center gap-5 bg-ink px-5 pb-5 pt-3.5 text-[15px] font-medium text-paper;
+  @apply fixed inset-x-0 bottom-0 z-50 bg-ink pb-3.5 pt-5 text-[15px] font-medium text-paper;
+  mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%;
+  animation: rise 0.24s cubic-bezier(0.3, 1.2, 0.5, 1);
+}
+
+@keyframes rise {
+  from { transform: translateY(100%); }
+}
+
+/* White paper on the warm page */
+.receipt {
+  @apply bg-paper px-4 pb-9 pt-6 sm:px-8;
   mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%;
-  animation: slam 0.3s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+/* An expense in a list: the same slip as on the dashboard, lying flat */
+.paper-row {
+  @apply relative flex min-w-0 flex-1 items-center gap-3 py-2 pl-5 pr-4;
+  min-height: 62px;
+}
+
+.paper-row .stamp {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  display: none;
+  flex-shrink: 0;
+  animation: none;
+}
+
+.tone-food.paper-row { padding-bottom: 12px; }
+.tone-entertainment.paper-row { padding-inline: 22px 18px; }
+.tone-transport.paper-row { padding-right: 34px; }
+.tone-transport.paper-row .paper-sheet { mask: radial-gradient(circle 6px at calc(100% - 16px) 50%, #0000 97%, #000); }
+
+.paper-row.tone-bills .paper-sheet::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 14px;
+  border-left: 2px dashed theme('colors.page');
+}
+
+.tone-bills.paper-row { padding-left: 26px; }
+
+@media (min-width: 640px) {
+  .paper-row .stamp { display: block; }
 }
 
 .modal {
@@ -663,29 +768,57 @@
 .watch-rows { @apply space-y-1.5; }
 
 .watch-row {
-  @apply relative grid items-center gap-x-4 overflow-hidden bg-paper py-2.5 pl-4 pr-2;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  @apply grid items-center gap-x-3 bg-paper py-1.5 pl-4 pr-1 lg:py-2;
+  grid-template-columns: minmax(0, 1fr) 5.5rem auto;
+  grid-template-areas: 'name move actions' 'bar month month';
 }
 
-@media (min-width: 640px) {
-  .watch-row { grid-template-columns: minmax(0, 1fr) 6rem 8.5rem auto; }
+.watch-name { grid-area: name; }
+.watch-bar { grid-area: bar; }
+.watch-month { grid-area: month; justify-self: end; padding-right: 12px; }
+.watch-move { grid-area: move; }
+.watch-actions { grid-area: actions; }
+
+@media (min-width: 1024px) {
+  .watch-row {
+    grid-template-columns: 13rem minmax(0, 1fr) 8rem 6rem 7rem auto;
+    grid-template-areas: 'name bar month price move actions';
+    column-gap: 1.25rem;
+    padding-left: 1.25rem;
+  }
+  .watch-month { padding-right: 0; }
 }
 
-@media (min-width: 768px) {
-  .watch-row { grid-template-columns: minmax(0, 1fr) 8rem 6rem 8.5rem auto; padding-left: 1.25rem; }
-}
-
-.watch-row > * { position: relative; }
 .watch-row svg[role='img'] { color: theme('colors.ink'); }
 
-.watch-row > .watch-ink {
-  position: absolute;
-  inset: 0;
-  transform-origin: left;
-  transition: transform 0.26s cubic-bezier(0.2, 0.9, 0.3, 1);
+/* One middle line down the whole list */
+.watch-bar {
+  position: relative;
+  align-self: stretch;
+  min-height: 14px;
+  background: linear-gradient(theme('colors.ink'), theme('colors.ink')) 50% / 2px 100% no-repeat;
 }
 
-.race-strip { height: 180px; }
+.watch-bar span {
+  position: absolute;
+  inset-block: 0;
+  transition: width 0.26s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.watch-bar [data-side='up'] { left: calc(50% + 1px); background: #84e3ad; }
+.watch-bar [data-side='down'] { right: calc(50% + 1px); background: #ff9fc6; }
+
+@media (min-width: 1024px) {
+  .watch-bar { margin-block: -8px; }
+  .watch-bar span { inset-block: 14px; }
+}
+
+.race-strip { height: 104px; }
+
+@media (min-width: 768px) {
+  .race-strip { height: 180px; }
+}
+
 .race-label { font-size: 13px; font-weight: 800; font-stretch: 80%; }
 
 @media (min-width: 1024px) {

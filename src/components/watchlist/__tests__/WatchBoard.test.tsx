@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import App from '../../../App';
 import { priceHistory } from '../../../data/sampleData';
 import { resetDemoData, store } from '../../../store/store';
+import { addToWatchlist } from '../../../store/watchlistSlice';
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -49,4 +50,19 @@ it('offers to start a list when there is none', () => {
   expect(screen.getByText('Your watchlist is empty')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: /Add stocks you want to track/ }));
   expect(screen.getByRole('dialog')).toBeInTheDocument();
+});
+
+it('grows gains and losses in opposite directions from one middle line', () => {
+  const side = (symbol: string) => rows().find((row) => row.textContent!.startsWith(symbol))!.querySelector('[data-side]')?.getAttribute('data-side');
+  expect([side('NFLX'), side('META')]).toEqual(['up', 'down']);
+});
+
+it('lists a stock without a price history last, without inventing a figure', () => {
+  act(() => {
+    store.dispatch(addToWatchlist({ symbol: 'ZZZ', name: 'No history', currentPrice: 10, dailyChange: 1, dailyChangePercent: 11 }));
+  });
+  fireEvent.change(screen.getByRole('slider', { name: 'Compare since' }), { target: { value: '3' } });
+  expect(document.body.innerHTML).not.toContain('NaN');
+  expect(symbols()[4]).toBe('ZZZ');
+  expect(rows()[4]).toHaveTextContent('No history for this day');
 });

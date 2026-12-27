@@ -69,8 +69,11 @@ it('shows the day under the first press, not the first day', () => {
   render(<PortfolioChart data={mockData} timeRange="1W" onTimeRangeChange={vi.fn()} />);
   const slider = screen.getByRole('slider', { name: 'Day in the portfolio chart' });
   // The chart is 1000 wide until measured, with the knob's 84 kept free at both ends
-  const press = (clientX: number) =>
-    fireEvent(slider.parentElement!, new MouseEvent('pointerdown', { clientX, button: 0, bubbles: true }));
+  const press = (clientX: number) => {
+    for (const type of ['pointerdown', 'pointerup']) {
+      fireEvent(slider.parentElement!, new PointerEvent(type, { clientX, button: 0, pointerType: 'mouse', bubbles: true }));
+    }
+  };
   press(500);
   expect(slider).toHaveAttribute('aria-valuetext', 'Dec 3, 2025: $10,200.00');
   expect(slider).toHaveFocus();

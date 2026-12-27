@@ -53,7 +53,7 @@ export const monthCoverage = (
 
   let at = closes.findIndex(({ date }) => date >= `${month}-01`) - 1;
   if (at === -2) at = closes.length - 1;
-  const base = closes[Math.max(at, 0)] ?? null;
+  const base = closes[at] ?? null;
 
   const days: MonthDay[] = [];
   const day = parseDay(`${month}-01`);
@@ -61,7 +61,7 @@ export const monthCoverage = (
     while (closes[at + 1]?.date <= date) at++;
     // A weekend keeps Friday's close
     const close = closes[at] ?? null;
-    const gain = close ? close.value - base.value : 0;
+    const gain = close && base ? close.value - base.value : 0;
     const here = items.filter(({ expense }) => expense.date <= date);
     days.push({
       date,
@@ -80,6 +80,10 @@ export const monthCoverage = (
 export const coveredShare = ({ cents, before }: MonthItem, { gain }: MonthDay): number =>
   cents === 0 ? 0 : Math.min(1, Math.max(0, (gain - before) / cents));
 
+/** The same in whole percent, rounded down so that nothing reads as 100% too early. Divided last, in cents */
+export const coveredPercent = ({ cents, before }: MonthItem, { gain }: MonthDay): number =>
+  cents === 0 ? 0 : Math.floor((Math.min(cents, Math.max(0, gain - before)) * 100) / cents);
+
 /** First day of the unbroken run of days, up to this one, on which the gain covers the whole expense */
 export const coveredSince = (item: MonthItem, days: MonthDay[], index: number): string | null => {
   let since: string | null = null;
@@ -88,4 +92,31 @@ export const coveredSince = (item: MonthItem, days: MonthDay[], index: number): 
     since = days[i].date;
   }
   return since;
+};
+
+export interface Cover {
+  since: string | null;
+  share: number;
+  percent: number;
+}
+
+/** A month can only be covered if there is a close before it to count from */
+export const canCover = (closes: Close[], month: string) => closes.length > 0 && closes[0].date < `${month}-01`;
+
+/** How far every expense was covered at the end of its month, or by today in this one */
+export const coverEach = (expenses: Expense[], closes: Close[], today: string): Map<string, Cover> => {
+  const covers = new Map<string, Cover>();
+  for (const month of new Set(expenses.map(({ date }) => date.slice(0, 7)))) {
+    if (!canCover(closes, month) || month > today.slice(0, 7)) continue;
+    const { items, days } = monthCoverage(expenses, closes, month, today);
+    const last = days.length - 1;
+    for (const item of items) {
+      covers.set(item.expense.id, {
+        since: coveredSince(item, days, last),
+        share: coveredShare(item, days[last]),
+        percent: coveredPercent(item, days[last]),
+      });
+    }
+  }
+  return covers;
 };

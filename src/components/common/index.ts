@@ -4,3 +4,4 @@ export { default as Modal } from './Modal';
 export { NoticeProvider, useNotice } from './Notice';
 export { default as Slip } from './Slip';
 export { default as StockPicker } from './StockPicker';
+export { DATED_STAMP, Stamp } from './Stamp';

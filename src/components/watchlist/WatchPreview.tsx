@@ -11,9 +11,9 @@ const WatchPreview = () => {
     return <p className="border-2 border-dashed border-ink px-6 py-10 text-center text-lg font-bold">No stocks in watchlist</p>;
   }
   return (
-    <ul className="border-b border-rule">
+    <ul className="space-y-1.5">
       {items.slice(0, SHOWN).map((item) => (
-        <li key={item.id} className="flex items-center justify-between gap-4 border-t border-rule py-3">
+        <li key={item.id} className="flex items-center justify-between gap-4 bg-paper px-4 py-2.5 sm:px-5">
           <div className="min-w-0">
             <p className="font-extrabold leading-tight">{item.symbol}</p>
             <p className="truncate text-sm text-muted">{item.name}</p>

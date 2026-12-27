@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../store/store';
+import { useToday } from '../../hooks/useToday';
 import { formatCurrency, formatPercent, toDayString } from '../../utils/formatters';
 import { inMonth, totalCents } from '../../utils/spending';
 
@@ -11,7 +12,7 @@ interface SpendingSummaryProps {
 
 const SpendingSummary = ({ month }: SpendingSummaryProps) => {
   const expenses = useSelector((state: RootState) => state.expenses.expenses);
-  const today = toDayString(new Date());
+  const today = useToday();
   const shownMonth = month ?? today.slice(0, 7);
   const isCurrent = shownMonth === today.slice(0, 7);
 

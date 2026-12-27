@@ -92,6 +92,20 @@ describe('store with two tabs open', () => {
   });
 });
 
+it.each([
+  ['a list that is not one', (s) => { s.portfolio.holdings = 'none'; }],
+  ['an amount that is text', (s) => { s.expenses.expenses[0].amount = '12'; }],
+  ['an unknown category', (s) => { s.expenses.expenses[0].category = 'toString'; }],
+  ['no watchlist', (s) => { delete s.watchlist; }],
+] as [string, (saved: any) => void][])('starts with the sample data when the save has %s', async (_, spoil) => {
+  localStorage.clear();
+  (await openTab()).dispatch(removeHolding('1'));
+  const saved = JSON.parse(localStorage.getItem('fintrack-demo')!);
+  spoil(saved);
+  localStorage.setItem('fintrack-demo', JSON.stringify(saved));
+  expect((await openTab()).getState().portfolio.holdings).toHaveLength(5);
+});
+
 describe('store in a new month', () => {
   beforeEach(() => {
     localStorage.clear();

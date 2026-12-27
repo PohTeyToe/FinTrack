@@ -32,7 +32,7 @@ const ExpenseForm = ({ initialDate, onSuccess }: ExpenseFormProps) => {
     const expense = {
       amount: parseFloat(amount),
       category,
-      description: description || CATEGORY_CONFIG[category].label,
+      description: description.trim() || CATEGORY_CONFIG[category].label,
       date,
     };
     announce(`Added ${expense.description}, ${formatCurrency(expense.amount)}.`, () => dispatch(addExpense(expense)));

@@ -6,7 +6,7 @@ Explore a sample portfolio and three months of spending in React. A separate Dja
 
 The live demo uses made-up prices, holdings and expenses. It runs entirely in your browser. No sign-in or market feed is needed.
 
-**Try it.** Drag the date back through the month. Each expense is a slip of paper, and the stocks' gain so far covers them oldest first. When prices fall, the stamps come off again. It is a gain on paper: nothing is sold.
+**Try it.** Drag the date back through the month. Each expense is a slip of paper, and the stocks' gain so far covers them oldest first. When prices fall, the stamps come off again. It counts the shares you hold now, at made-up prices, and it is a gain on paper: nothing is sold.
 
 ![The dashboard: a month of expenses as slips of paper, most of them stamped covered](./screenshots/dashboard.png)
 
@@ -21,10 +21,10 @@ The live demo uses made-up prices, holdings and expenses. It runs entirely in yo
 
 ## What the live demo does
 
-- **What your stocks covered:** the holdings' gain since the last close of the month before, set against that month's expenses day by day, with the stock behind most of each day's change. A loss has to be won back first
+- **What your stocks covered:** the holdings' gain since the last close of the month before, set against that month's expenses day by day, with the biggest gain or loss of each day. A loss has to be won back first
 - **Portfolio:** total value, gain, day change, and a chart of current shares at historical sample prices over a week, month, three months or 52 weeks
 - **Holdings:** add stocks from a built-in list of 12 at sample prices, remove them, and see the gain on each
-- **Spending:** add and delete expenses, see a month's total by category, and compare it with the month before
+- **Spending:** add and delete expenses, see when each one was covered, a month's total by category, and a comparison with the month before
 - **Watchlist:** add and remove stocks, see them in order of the day's move or of the move since any close in the past month, and add a watched stock to the portfolio
 - **Your changes** stay in local storage for the current month when the browser allows it, and the page says so when it does not. Undo the latest change within 10 seconds or use Reset demo data to start fresh.
 
@@ -264,7 +264,7 @@ cd backend && pytest
 
 ### How to check the numbers
 
-- [Sample prices and expenses](./src/data/sampleData.ts) are deterministic. The last quote falls on the most recent weekday. The simulation skips weekends and includes weekday holidays. It keeps share counts fixed and does not model deposits, sales or dividends.
+- [Sample prices and expenses](./src/data/sampleData.ts) are deterministic. The last quote falls on the most recent weekday. The simulation has a price for every weekday, market holidays included, and none for weekends. It keeps share counts fixed and does not model deposits, sales or dividends.
 - Values are in USD. The demo rounds every sample price, purchase and position to cents, with half cents rounded up. Day change compares the latest two position values. Percentage gains use cost as the denominator, while day changes use the previous value.
 - The starting positions cost $11,593.10 and are worth $14,570.72, a gain of $2,977.62 (25.68%). Choose 1Y on the portfolio chart to see the same change. The gain uses your cost, while the chart reprices your current shares over the entire period.
 - Spending follows local calendar dates. The demo starts with two full months and the current month through today. This month's percentage compares the same days of the previous month. Its full total is also shown. Screenshots reflect the day they were captured.

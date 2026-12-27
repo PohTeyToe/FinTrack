@@ -4,6 +4,7 @@ import { removeHolding } from '../../store/portfolioSlice';
 import { holdingTotals } from '../../data/sampleData';
 import { Holding } from '../../types';
 import { formatChange, formatCurrency, formatPercent, getChangeColor } from '../../utils/formatters';
+import { keepFocus } from '../../utils/keepFocus';
 import { Button, useNotice } from '../common';
 import { StockMiniChart } from '../charts';
 
@@ -14,12 +15,12 @@ interface HoldingsListProps {
 const COLUMNS =
   'grid items-center gap-x-4 grid-cols-[minmax(0,1fr)_auto_2.75rem] sm:grid-cols-[minmax(0,1fr)_3.5rem_6rem_11rem_2.75rem] lg:grid-cols-[minmax(0,1.1fr)_6rem_3.5rem_6rem_minmax(0,1.3fr)_11rem_2.75rem]';
 
-const HoldingRow = ({ holding, widest, onRemove }: { holding: Holding; widest: number; onRemove: () => void }) => {
+const HoldingRow = ({ holding, widest, onRemove }: { holding: Holding; widest: number; onRemove: (button: HTMLElement) => void }) => {
   const { value, cost, gain, gainPercent } = holdingTotals(holding);
   const share = (amount: number) => `${(amount / widest) * 100}%`;
 
   return (
-    <li className={`${COLUMNS} border-t border-rule py-3.5`}>
+    <li className={`${COLUMNS} bg-paper py-3 pl-4 pr-1 sm:pl-5`}>
       {/* On a phone this also carries the shares and price */}
       <div className="min-w-0">
         <p className="truncate text-lg font-extrabold leading-tight">{holding.symbol}</p>
@@ -50,7 +51,7 @@ const HoldingRow = ({ holding, widest, onRemove }: { holding: Holding; widest: n
         </p>
       </div>
       <button
-        onClick={onRemove}
+        onClick={(event) => onRemove(event.currentTarget)}
         className="remove"
         aria-label={`Remove ${holding.symbol}`}
         title="Remove holding"
@@ -73,7 +74,7 @@ const HoldingsList = ({ onAddStock }: HoldingsListProps) => {
     <section id="holdings" className="scroll-mt-6">
       <div className="mb-4 flex items-center justify-between gap-4">
         <h2 className="display text-3xl">Holdings</h2>
-        <Button onClick={onAddStock}>Add Stock</Button>
+        <Button data-add onClick={onAddStock}>Add Stock</Button>
       </div>
 
       {holdings.length === 0 ? (
@@ -83,7 +84,7 @@ const HoldingsList = ({ onAddStock }: HoldingsListProps) => {
         </div>
       ) : (
         <>
-          <div className={`${COLUMNS} pb-2 text-sm font-semibold text-muted`} aria-hidden="true">
+          <div className={`${COLUMNS} pb-2 pl-4 pr-1 text-sm sm:pl-5 font-semibold text-muted`} aria-hidden="true">
             <span>Stock</span>
             <span className="hidden lg:block">1 month</span>
             <span className="hidden text-right sm:block">Shares</span>
@@ -92,14 +93,15 @@ const HoldingsList = ({ onAddStock }: HoldingsListProps) => {
             <span className="text-right">Total Value</span>
             <span />
           </div>
-          <ul className="border-b border-rule">
+          <ul className="space-y-1.5">
             {holdings.map((holding: Holding) => (
               <HoldingRow
                 key={holding.id}
                 holding={holding}
                 widest={widest}
-                onRemove={() =>
-                  announce(`Removed ${holding.symbol} from your holdings.`, () => dispatch(removeHolding(holding.id)))
+                onRemove={(button) =>
+                  keepFocus(button, () =>
+                    announce(`Removed ${holding.symbol} from your holdings.`, () => dispatch(removeHolding(holding.id))))
                 }
               />
             ))}
