@@ -6,19 +6,20 @@ import { formatCurrency, toDayString } from '../../utils/formatters';
 import { Input, Button, useNotice } from '../common';
 
 interface ExpenseFormProps {
+  initialDate?: string;
   /** Called with the new expense's YYYY-MM-DD date */
   onSuccess?: (date: string) => void;
 }
 
 const MAX_AMOUNT = 100_000;
 
-const ExpenseForm = ({ onSuccess }: ExpenseFormProps) => {
+const ExpenseForm = ({ initialDate, onSuccess }: ExpenseFormProps) => {
   const dispatch = useDispatch();
   const announce = useNotice();
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState<ExpenseCategory>('other');
   const [description, setDescription] = useState('');
-  const [date, setDate] = useState(toDayString(new Date()));
+  const [date, setDate] = useState(initialDate ?? toDayString(new Date()));
 
   const isTooHigh = parseFloat(amount) > MAX_AMOUNT;
   const isValid = parseFloat(amount) > 0 && !isTooHigh;
@@ -73,6 +74,7 @@ const ExpenseForm = ({ onSuccess }: ExpenseFormProps) => {
             <button
               key={key}
               type="button"
+              aria-pressed={category === key}
               onClick={() => setCategory(key)}
               className={`
                 p-3 rounded-xl border transition-all duration-200 text-center
