@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../store/store';
 import { formatCurrency, formatPercent, toDayString } from '../../utils/formatters';
+import { inMonth, totalCents } from '../../utils/spending';
 import { Card } from '../common';
 
 interface SpendingSummaryProps {
@@ -25,16 +26,16 @@ const SpendingSummary = ({ month }: SpendingSummaryProps) => {
   });
 
   const { total, previousTotal, percentChange } = useMemo(() => {
-    const sum = (list: typeof expenses) => list.reduce((amount, expense) => amount + expense.amount, 0);
-    const shown = expenses.filter((e) => e.date.startsWith(shownMonth));
-    const before = expenses.filter((e) => e.date.startsWith(previousMonth));
+    const currentCents = totalCents(inMonth(expenses, shownMonth));
+    const before = inMonth(expenses, previousMonth);
     // A month still under way is compared with the same days of the one before it
     const comparable = isCurrent ? before.filter((e) => e.date.slice(8) <= today.slice(8)) : before;
 
+    const priorCents = totalCents(comparable);
     return {
-      total: sum(shown),
-      previousTotal: sum(before),
-      percentChange: comparable.length > 0 ? (sum(shown) / sum(comparable) - 1) * 100 : null,
+      total: currentCents / 100,
+      previousTotal: totalCents(before) / 100,
+      percentChange: priorCents ? (currentCents - priorCents) * 100 / priorCents : null,
     };
   }, [expenses, shownMonth, previousMonth, isCurrent, today]);
 
@@ -49,10 +50,10 @@ const SpendingSummary = ({ month }: SpendingSummaryProps) => {
         </p>
         <p className="text-3xl font-bold text-white">{formatCurrency(total)}</p>
         {percentChange !== null && (
-          <p className={`text-sm mt-2 flex items-center gap-1 ${isSpendingUp ? 'text-loss' : 'text-gain'}`}>
-            <svg className={`w-4 h-4 ${isSpendingUp ? '' : 'rotate-180'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <p className={`text-sm mt-2 flex items-center gap-1 ${percentChange === 0 ? 'text-gray-400' : isSpendingUp ? 'text-loss' : 'text-gain'}`}>
+            {percentChange !== 0 && <svg className={`w-4 h-4 ${isSpendingUp ? '' : 'rotate-180'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 10l7-7m0 0l7 7m-7-7v18" />
-            </svg>
+            </svg>}
             {formatPercent(percentChange)} vs {isCurrent ? `the same days of ${previousName}` : previousName}
           </p>
         )}

@@ -123,3 +123,14 @@ describe('store in a new month', () => {
     expect(localStorage.getItem('fintrack-demo')).toBeNull();
   });
 });
+
+it('takes a reset from another tab before saving the next change', async () => {
+  localStorage.clear();
+  const tab = await openTab();
+  tab.dispatch(removeHolding('1'));
+  const oldValue = localStorage.getItem('fintrack-demo');
+  localStorage.removeItem('fintrack-demo');
+  window.dispatchEvent(new StorageEvent('storage', { key: 'fintrack-demo', oldValue }));
+  tab.dispatch(addExpense(lunch));
+  expect((await openTab()).getState().portfolio.holdings).toHaveLength(5);
+});

@@ -84,7 +84,11 @@ export const store = configureStore({
 export const resetDemoData = () => {
   month = currentMonth();
   store.dispatch(resetDemo());
-  localStorage.removeItem(STORAGE_KEY);
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // The in-memory reset still works when browser storage is disabled.
+  }
 };
 
 // Save every change straight away, except one that another tab has just saved
@@ -99,7 +103,15 @@ store.subscribe(() => {
 window.addEventListener('storage', (event) => {
   if (event.key !== STORAGE_KEY) return;
   const saved = loadState();
-  if (!saved) return;
+  if (!saved) {
+    // Reset removes the saved state. Ignore stale removal events after a newer save.
+    if (event.newValue === null && event.oldValue !== null) {
+      month = currentMonth();
+      received = rootReducer(undefined, resetDemo());
+      store.dispatch(replaceState(received));
+    }
+    return;
+  }
   month = currentMonth();
 
   const { portfolio, watchlist, expenses } = store.getState();

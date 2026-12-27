@@ -1,57 +1,22 @@
 import { useState, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { RootState } from '../store/store';
-import { SpendingByCategory, ExpenseCategory, CATEGORY_CONFIG, Expense } from '../types';
+import { inMonth, spendingByCategory } from '../utils/spending';
 import { Card, CardHeader, CardTitle, Button, Modal } from '../components/common';
 import { SpendingPieChart } from '../components/charts';
 import { ExpenseForm, ExpenseList, SpendingSummary } from '../components/spending';
-import { parseDay } from '../utils/formatters';
+import { monthsBefore, toDayString } from '../utils/formatters';
 
 const Spending = () => {
   const [isAddExpenseOpen, setIsAddExpenseOpen] = useState(false);
-  const [selectedMonth, setSelectedMonth] = useState(() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  });
-  
+  const [chosenMonth, setChosenMonth] = useState<string | null>(null);
+  const now = new Date();
+  const currentMonth = toDayString(now).slice(0, 7);
+  const selectedMonth = chosenMonth ?? currentMonth;
+  const setSelectedMonth = (month: string) => setChosenMonth(month === currentMonth ? null : month);
   const expenses = useSelector((state: RootState) => state.expenses.expenses);
-
-  // Filter expenses by selected month
-  const filteredExpenses = useMemo(() => {
-    if (selectedMonth === 'all') return expenses;
-    const [year, month] = selectedMonth.split('-').map(Number);
-    return expenses.filter((expense: Expense) => {
-      const expenseDate = parseDay(expense.date);
-      return expenseDate.getFullYear() === year && expenseDate.getMonth() === month - 1;
-    });
-  }, [expenses, selectedMonth]);
-
-  // Calculate spending by category for selected month
-  const spendingByCategory = useMemo((): SpendingByCategory[] => {
-    const categoryTotals: Record<ExpenseCategory, number> = {
-      food: 0,
-      transport: 0,
-      entertainment: 0,
-      bills: 0,
-      other: 0,
-    };
-
-    let total = 0;
-    filteredExpenses.forEach((expense: Expense) => {
-      categoryTotals[expense.category] += expense.amount;
-      total += expense.amount;
-    });
-
-    return Object.entries(categoryTotals)
-      .filter(([, amount]) => amount > 0)
-      .map(([category, amount]) => ({
-        category: category as ExpenseCategory,
-        amount,
-        percentage: total > 0 ? (amount / total) * 100 : 0,
-        color: CATEGORY_CONFIG[category as ExpenseCategory].color,
-      }))
-      .sort((a, b) => b.amount - a.amount);
-  }, [filteredExpenses]);
+  const filteredExpenses = useMemo(() => inMonth(expenses, selectedMonth), [expenses, selectedMonth]);
+  const breakdown = useMemo(() => spendingByCategory(filteredExpenses), [filteredExpenses]);
 
   // Generate month options
   const monthOptions = useMemo(() => {
@@ -64,7 +29,11 @@ const Spending = () => {
       options.push({ value, label });
     }
     return options;
-  }, []);
+  }, [currentMonth]);
+
+  // Carry today's day into the selected month, clamping to its last day.
+  const monthsBack = monthOptions.findIndex(option => option.value === selectedMonth);
+  const initialDate = toDayString(monthsBefore(now, Math.max(0, monthsBack)));
 
   // Show the month a new expense went into, so it doesn't seem to disappear
   const handleExpenseAdded = (date: string) => {
@@ -115,8 +84,8 @@ const Spending = () => {
             <CardHeader>
               <CardTitle>Breakdown</CardTitle>
             </CardHeader>
-            {spendingByCategory.length > 0 ? (
-              <SpendingPieChart data={spendingByCategory} />
+            {breakdown.length > 0 ? (
+              <SpendingPieChart data={breakdown} />
             ) : (
               <div className="flex flex-col items-center justify-center py-12">
                 <div className="w-16 h-16 mb-4 rounded-full bg-dark-600 flex items-center justify-center">
@@ -164,7 +133,7 @@ const Spending = () => {
         title="Add New Expense"
         size="md"
       >
-        <ExpenseForm onSuccess={handleExpenseAdded} />
+        <ExpenseForm initialDate={initialDate} onSuccess={handleExpenseAdded} />
       </Modal>
     </div>
   );

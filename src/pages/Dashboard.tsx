@@ -2,14 +2,15 @@ import { useState, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import { RootState } from '../store/store';
-import { TimeRange, SpendingByCategory, ExpenseCategory, CATEGORY_CONFIG, Expense } from '../types';
+import { TimeRange } from '../types';
 import { usePortfolioHistory } from '../hooks/usePortfolio';
 import { Card, CardHeader, CardTitle } from '../components/common';
 import { PortfolioChart, SpendingPieChart } from '../components/charts';
 import { PortfolioSummary, HoldingsList, AddStockModal } from '../components/portfolio';
 import { WatchlistCard } from '../components/watchlist';
 import { ExpenseList } from '../components/spending';
-import { parseDay } from '../utils/formatters';
+import { inMonth, spendingByCategory } from '../utils/spending';
+import { toDayString } from '../utils/formatters';
 
 const Dashboard = () => {
   const [timeRange, setTimeRange] = useState<TimeRange>('1M');
@@ -17,37 +18,8 @@ const Dashboard = () => {
   const historicalData = usePortfolioHistory(timeRange);
   const expenses = useSelector((state: RootState) => state.expenses.expenses);
 
-  // Calculate spending by category for current month
-  const spendingByCategory = useMemo((): SpendingByCategory[] => {
-    const now = new Date();
-    const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-    
-    const categoryTotals: Record<ExpenseCategory, number> = {
-      food: 0,
-      transport: 0,
-      entertainment: 0,
-      bills: 0,
-      other: 0,
-    };
-
-    let total = 0;
-    expenses.forEach((expense: Expense) => {
-      if (parseDay(expense.date) >= thisMonthStart) {
-        categoryTotals[expense.category] += expense.amount;
-        total += expense.amount;
-      }
-    });
-
-    return Object.entries(categoryTotals)
-      .filter(([, amount]) => amount > 0)
-      .map(([category, amount]) => ({
-        category: category as ExpenseCategory,
-        amount,
-        percentage: total > 0 ? (amount / total) * 100 : 0,
-        color: CATEGORY_CONFIG[category as ExpenseCategory].color,
-      }))
-      .sort((a, b) => b.amount - a.amount);
-  }, [expenses]);
+  const month = toDayString(new Date()).slice(0, 7);
+  const breakdown = useMemo(() => spendingByCategory(inMonth(expenses, month)), [expenses, month]);
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -69,7 +41,6 @@ const Dashboard = () => {
           <Card variant="default" padding="md" className="h-full flex flex-col">
             <CardHeader>
               <CardTitle>Portfolio Performance</CardTitle>
-              <span className="hidden sm:inline text-sm text-gray-400">Your current holdings</span>
             </CardHeader>
             <PortfolioChart
               data={historicalData}
@@ -85,8 +56,8 @@ const Dashboard = () => {
             <CardHeader>
               <CardTitle>Monthly Spending</CardTitle>
             </CardHeader>
-            {spendingByCategory.length > 0 ? (
-              <SpendingPieChart data={spendingByCategory} />
+            {breakdown.length > 0 ? (
+              <SpendingPieChart data={breakdown} />
             ) : (
               <div className="flex items-center justify-center h-[300px]">
                 <p className="text-gray-500">No spending this month</p>
