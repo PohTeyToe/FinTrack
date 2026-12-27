@@ -170,12 +170,16 @@
 .paper[data-cut='text'] > *,
 .paper[data-cut='text']::before,
 .watch-row[data-cut='text'],
-.paper[data-cut='foot'] :is(.stamp, .tick, .paper-part) {
+.paper[data-cut='date'] .paper-date,
+.paper:is([data-cut='date'], [data-cut='foot']) :is(.stamp, .tick, .paper-part) {
   opacity: 0 !important; /* also over the slip dropping in */
   animation: none;
 }
 
-.paper, .watch-row { scroll-margin: 16px 0 calc(var(--pinned, 200px) + var(--dock, 0px) + 56px); }
+/* Reached by keyboard, a slip is there at once */
+.paper:focus-visible > * { transition: none; }
+
+.paper, .watch-row button { scroll-margin: 16px 0 calc(var(--pinned, 200px) + var(--dock, 0px) + 56px); }
 
 .more-below {
   position: sticky;
@@ -409,18 +413,23 @@
 
 .loss-why { @apply text-[15px]; }
 
-.is-deep { align-content: flex-start; padding-top: 18px; }
-.is-deep .loss-line, .is-deep .loss-why { width: 100%; }
+.is-deep { flex-flow: column nowrap; align-items: stretch; padding-top: 16px; }
 
 .loss-parts {
-  @apply flex flex-wrap gap-x-8 gap-y-1 pt-3 text-[15px];
-  width: 100%;
+  @apply flex min-w-0 flex-wrap gap-x-8 gap-y-1 text-[15px];
 }
 
 .loss-parts b { font-stretch: 82%; font-weight: 800; }
 
+/* The list of stocks and the stamp each have their own place */
+.loss-foot {
+  @apply ml-auto flex items-end justify-between gap-x-6 gap-y-2;
+}
+
+.is-deep .loss-foot { width: 100%; margin-top: auto; padding: 8px 0 12px; }
+
 .loss-stamp {
-  @apply ml-auto whitespace-nowrap px-3 text-xl uppercase text-table;
+  @apply ml-auto shrink-0 whitespace-nowrap px-3 text-xl uppercase text-table;
   border: 3px solid currentColor;
   border-radius: 6px;
   font-weight: 900;
@@ -430,12 +439,7 @@
   animation: stamp 0.28s cubic-bezier(0.5, 0, 0.8, 0.4) 0.22s backwards;
 }
 
-.is-deep .loss-stamp {
-  position: absolute;
-  right: 24px;
-  bottom: 24px;
-  font-size: clamp(1.25rem, 2.4vw, 2.25rem);
-}
+.is-deep .loss-stamp { font-size: clamp(1.25rem, 2.4vw, 2.25rem); }
 
 .empty-slip {
   @apply flex flex-col items-start justify-center gap-3 bg-paper px-6 py-10 sm:px-12;
@@ -477,12 +481,12 @@
 }
 
 /* On a low or enlarged screen only the strip stays, so there is still room for the slips */
-@media (max-height: 599px) {
+@media (max-height: 599px), (max-width: 385px) and (max-height: 699px) {
   .hero-card { display: contents !important; }
   .hero-card > * { background: theme('colors.paper'); }
   .hero-card > .worth { margin-top: 12px; }
   .hero-card > .sums { padding-bottom: 8px; }
-  .hero-card > .play { display: none; }
+  .hero-card > .play { margin: 12px 0; }
 
   .hero-card > .strip {
     position: sticky;
@@ -658,14 +662,13 @@
   .paper-room { height: clamp(300px, 100svh - var(--pinned, 250px) - 292px, 520px); }
   .worth-basis { font-stretch: 82%; }
   .loss-slip { @apply gap-x-3 px-4; }
+  .loss-slip:not(.is-deep) { row-gap: 2px; }
   .loss-line { font-size: 0.95rem; font-stretch: 84%; }
-  .loss-slip:not(.is-deep) { row-gap: 6px; }
-  .loss-line b { display: block; }
-  .loss-slip:not(.is-deep) .loss-line b { display: inline; }
-  .loss-why { display: none; }
-  .is-deep .loss-why { display: block; }
-  .loss-parts { flex-direction: column; gap: 0; }
-  .is-deep .loss-stamp { right: 16px; bottom: 22px; font-size: 1.1rem; }
+  .is-deep .loss-line b { display: block; }
+  .loss-parts { flex-flow: column nowrap; gap: 0; }
+  .loss-parts li { line-height: 23px; }
+  .loss-foot { flex-wrap: wrap; }
+  .is-deep .loss-stamp { font-size: 1.1rem; }
 }
 
 /* Room for the short name only */
@@ -677,13 +680,15 @@
 @media (max-width: 385px) {
   .worth { font-size: 13px; font-stretch: 84%; column-gap: 8px; }
   .worth-value { font-size: 1.2rem; font-stretch: 84%; }
+  .sums { flex-wrap: wrap; }
 }
 
 
 /* ---------- Forms and messages ---------- */
 
 .month-select {
-  @apply h-[52px] min-w-0 flex-1 cursor-pointer appearance-none rounded-full border-2 border-ink bg-transparent pl-5 pr-11 text-base font-bold lg:flex-none;
+  @apply h-[52px] min-w-0 flex-1 cursor-pointer appearance-none rounded-full border-2 border-ink bg-transparent pl-5 pr-11 text-base font-bold;
+  flex: 1 1 11rem;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 6l5 5 5-5' fill='none' stroke='%231a1446' stroke-width='2.4'/%3E%3C/svg%3E") right 18px center / 16px no-repeat;
 }
 
@@ -706,6 +711,45 @@
 @keyframes rise {
   from { transform: translateY(100%); }
 }
+
+/* The four totals: beside each other while they fit, under each other when an amount needs the room */
+.totals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1.5rem;
+}
+
+.totals > div { flex: 1 0 auto; max-width: 100%; }
+
+.totals > :first-child {
+  container-type: inline-size;
+  flex: 1 1 100%;
+}
+
+.totals-value {
+  margin-top: 0.25rem;
+  font-size: min(3rem, 100cqi / (var(--chars) * 0.72));
+  white-space: nowrap;
+}
+
+@media (min-width: 640px) {
+  .totals-value { font-size: min(3.75rem, 100cqi / (var(--chars) * 0.72)); }
+}
+
+@media (min-width: 1024px) {
+  .totals > :first-child { flex: 2 1 calc(var(--chars) * 0.72 * 3.75rem); }
+}
+
+/* Side by side, or the main one on top where both don't fit */
+.form-buttons {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.form-buttons > * { flex: 1 0 45%; }
 
 /* White paper on the warm page */
 .receipt {

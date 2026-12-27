@@ -67,7 +67,8 @@ describe('changes to the demo data', () => {
     click('Remove MSFT');
     click('Reset demo data');
     expect(held()).toHaveLength(5);
-    expect(localStorage.getItem('fintrack-demo')).toBeNull();
+    // Only which steps were taken, so the next visit gets sample data that ends on its own day
+    expect(Object.keys(JSON.parse(localStorage.getItem('fintrack-demo')!))).toEqual(['month', 'day', 'steps']);
   });
 
   it('asks for the shares before a watched stock joins the portfolio, and keeps watching it', () => {

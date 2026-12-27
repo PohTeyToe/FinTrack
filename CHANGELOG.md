@@ -15,6 +15,7 @@
 
 ### Added
 - A message when the browser cannot save changes
+- Changes made in two open tabs at the same time are both kept
 - "Reset demo data", undo for every add and delete, and a page for unknown addresses
 
 ### Removed

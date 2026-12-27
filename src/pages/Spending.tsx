@@ -67,7 +67,7 @@ const Spending = () => {
             {total ? `You spent ${formatCurrency(total)}` : 'You spent nothing'}{' '}
             <span className="whitespace-nowrap">{selectedMonth === 'all' ? 'in all.' : `in ${monthLabel}.`}</span>
           </h2>
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <select
               aria-label="Month"
               value={selectedMonth}
@@ -81,7 +81,7 @@ const Spending = () => {
               ))}
               <option value="all">All months</option>
             </select>
-            <Button size="lg" data-add onClick={() => setIsAddExpenseOpen(true)}>Add Expense</Button>
+            <Button size="lg" data-add className="grow lg:grow-0" onClick={() => setIsAddExpenseOpen(true)}>Add Expense</Button>
           </div>
         </div>
       </div>

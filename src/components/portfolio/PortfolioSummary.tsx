@@ -1,3 +1,4 @@
+import { CSSProperties } from 'react';
 import { usePortfolioSummary } from '../../hooks/usePortfolio';
 import { formatCurrency, formatPercent, formatChange, getChangeColor } from '../../utils/formatters';
 
@@ -7,13 +8,14 @@ const PortfolioSummary = () => {
   const widest = Math.max(totalValue, totalCost) || 1;
   const kept = (Math.min(totalValue, totalCost) / widest) * 100;
 
+  const value = formatCurrency(totalValue);
   const figure = 'mt-1 text-xl font-extrabold narrow sm:text-3xl';
   return (
     <section aria-label="Portfolio totals" className="receipt">
-      <div className="grid grid-cols-3 items-end gap-x-4 sm:gap-x-6 gap-y-6 lg:grid-cols-[1.7fr_1fr_1fr_1fr]">
-        <div className="col-span-3 lg:col-span-1">
+      <div className="totals">
+        <div style={{ '--chars': value.length } as CSSProperties}>
           <p className="text-sm font-semibold text-muted sm:text-base">Total Value</p>
-          <p className="display mt-1 text-5xl sm:text-6xl">{formatCurrency(totalValue)}</p>
+          <p className="display totals-value">{value}</p>
         </div>
         <div>
           <p className="text-sm font-semibold text-muted sm:text-base">Total Invested</p>

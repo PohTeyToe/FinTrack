@@ -23,3 +23,6 @@ if (!window.PointerEvent) {
     }
   } as typeof window.PointerEvent;
 }
+
+// jsdom has no layout to scroll
+window.scrollBy = () => {};

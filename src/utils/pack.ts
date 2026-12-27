@@ -1,5 +1,11 @@
 export interface Box { x: number; y: number; w: number; h: number }
-export interface Wall { boxes: Box[]; width: number; height: number }
+export interface Wall {
+  boxes: Box[];
+  width: number;
+  height: number;
+  /** Height of every paper, when there are too many in two columns to size them by amount */
+  row?: number;
+}
 
 /** The smallest paper that still holds a name and an amount */
 const MIN_W = 104;
@@ -78,7 +84,7 @@ const mosaic = (amounts: number[], width: number, height: number): Box[] => {
 };
 
 /** Two columns, split where they come out most alike, every height in proportion above the smallest */
-const twoColumns = (amounts: number[], width: number, height: number): Box[] => {
+const twoColumns = (amounts: number[], width: number, height: number, band: number): Pick<Wall, 'boxes' | 'row'> => {
   const place = (perCent: number) => {
     const heights = amounts.map((amount) => Math.max(MIN_H, amount * perCent));
     const total = sum(heights);
@@ -102,25 +108,29 @@ const twoColumns = (amounts: number[], width: number, height: number): Box[] => 
     if (place(middle).tallest <= height) low = middle;
     else high = middle;
   }
-  const { heights, split } = place(low);
+  const { heights, split, tallest } = place(low);
+  // More than fits: whole rows fill what shows of the wall, above the band that counts the rest
+  const row = tallest > height ? Math.max(MIN_H, (height - band) / Math.max(1, Math.floor((height - band) / MIN_H))) : undefined;
   let y = 0;
-  return heights.map((h, i) => {
+  const boxes = (row ? heights.map(() => row) : heights).map((h, i) => {
     if (i === split) y = 0;
     const box = { x: i < split ? 0 : width / 2, y, w: width / 2, h };
     y += h;
     return box;
   });
+  return { boxes, row };
 };
 
 /**
  * Lays papers out by date, down one column and then the next, a bigger amount on a bigger paper.
- * The wall grows past the given height when there are too many to read otherwise.
+ * The wall grows past the given height when there are too many to read otherwise. In two columns whole
+ * rows then fill that height, less a band kept free at its foot.
  */
-export const packInOrder = (amounts: number[], width: number, height: number): Wall => {
+export const packInOrder = (amounts: number[], width: number, height: number, band = 0): Wall => {
   if (!amounts.length || !width) return { boxes: [], width: 0, height };
   if (width < NARROW) {
-    const boxes = twoColumns(amounts, width, height);
-    return { boxes, width, height: Math.max(...boxes.map(({ y, h }) => y + h)) };
+    const { boxes, row } = twoColumns(amounts, width, height, band);
+    return { boxes, row, width, height: Math.max(...boxes.map(({ y, h }) => y + h)) };
   }
   // Only as tall as the count needs at the smallest size, and wide enough for that many columns
   const tall = Math.max(height, Math.ceil(amounts.length / Math.floor(width / MIN_W)) * MIN_H);

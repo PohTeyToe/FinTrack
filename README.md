@@ -62,7 +62,7 @@ Run the API locally from `backend/`. The dashboard does not call it.
 
 - **yfinance for market data:** the API requests several tickers in one `download()` call without an API key. Availability and freshness depend on the provider.
 
-- **Redux Toolkit for state:** holdings, watchlist and expenses are shared by several pages. One store also makes saving, undo and reset simple.
+- **Redux Toolkit for state:** holdings, watchlist and expenses are shared by several pages. One store also makes saving, undo and reset simple: each change is a small step applied to the newest saved copy, so two open tabs keep each other's work.
 
 - **PostgreSQL over SQLite:** several gunicorn workers can read and write at the same time.
 

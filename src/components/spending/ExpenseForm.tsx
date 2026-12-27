@@ -96,12 +96,12 @@ const ExpenseForm = ({ initialDate, onSuccess }: ExpenseFormProps) => {
               type="button"
               aria-pressed={category === key}
               onClick={() => setCategory(key)}
-              className={`flex flex-col items-center gap-1.5 border-2 px-1 py-3 text-[13px] font-semibold ${
+              className={`flex flex-col items-center gap-1.5 border-2 py-3 text-[13px] font-semibold ${
                 category === key ? 'border-ink bg-ink text-paper' : 'border-rule hover:border-ink'
               }`}
             >
               <Slip category={key} className="h-8 w-8" />
-              <span className="narrow">{config.label.split(' ')[0]}</span>
+              <span className="narrow tracking-tight sm:tracking-normal">{config.label.split(' ')[0]}</span>
             </button>
           ))}
         </div>

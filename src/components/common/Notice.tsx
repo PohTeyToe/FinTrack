@@ -1,6 +1,6 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useStore } from 'react-redux';
-import { replaceState, RootState, saving } from '../../store/store';
+import { useDispatch } from 'react-redux';
+import { saving, undoLast } from '../../store/store';
 
 type Announce = (text: string, change: () => void) => void;
 
@@ -13,27 +13,20 @@ export const useNotice = () => useContext(NoticeContext);
 const SHOWN_FOR_MS = 10_000;
 
 export const NoticeProvider = ({ children }: { children: ReactNode }) => {
-  const store = useStore<RootState>();
+  const dispatch = useDispatch();
   const saved = useSyncExternalStore(saving.subscribe, saving.works);
-  const [notice, setNotice] = useState<{ text: string; before: RootState } | null>(null);
+  const [notice, setNotice] = useState<{ text: string; undo: ReturnType<typeof undoLast> } | null>(null);
 
   const announce = useCallback<Announce>((text, change) => {
-    const before = store.getState();
     change();
-    setNotice({ text, before });
-  }, [store]);
+    setNotice({ text, undo: undoLast() });
+  }, []);
 
   useEffect(() => {
     if (!notice) return;
-    const close = () => setNotice(null);
-    const timer = setTimeout(close, SHOWN_FOR_MS);
-    // Undo brings back the whole earlier state, so it must not outlive the next change
-    const unsubscribe = store.subscribe(close);
-    return () => {
-      clearTimeout(timer);
-      unsubscribe();
-    };
-  }, [notice, store]);
+    const timer = setTimeout(() => setNotice(null), SHOWN_FOR_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
   // The note stands under the page instead of on it: whatever is fixed to the bottom moves up
   const bar = useRef<HTMLDivElement>(null);
@@ -45,7 +38,8 @@ export const NoticeProvider = ({ children }: { children: ReactNode }) => {
 
   const undo = () => {
     if (!notice) return;
-    store.dispatch(replaceState(notice.before));
+    dispatch(notice.undo);
+    setNotice(null);
     document.getElementById('main')?.focus({ preventScroll: true }); // the button is gone
   };
 

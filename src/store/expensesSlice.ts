@@ -1,5 +1,5 @@
 // Expense state management
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, nanoid, PayloadAction } from '@reduxjs/toolkit';
 import { Expense } from '../types';
 import { sampleExpenses } from '../data/sampleData';
 
@@ -20,13 +20,13 @@ const expensesSlice = createSlice({
   name: 'expenses',
   initialState,
   reducers: {
-    addExpense: (state, action: PayloadAction<Omit<Expense, 'id'>>) => {
-      const newExpense: Expense = {
-        ...action.payload,
-        id: `exp-${Date.now()}`,
-      };
-      state.expenses.unshift(newExpense);
-      state.expenses.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    // The id comes with the action, so the same step gives the same row in every tab
+    addExpense: {
+      prepare: (expense: Omit<Expense, 'id'>) => ({ payload: { ...expense, id: `exp-${nanoid()}` } }),
+      reducer: (state, action: PayloadAction<Expense>) => {
+        state.expenses.unshift(action.payload);
+        state.expenses.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+      },
     },
     updateExpense: (state, action: PayloadAction<Expense>) => {
       const index = state.expenses.findIndex(e => e.id === action.payload.id);

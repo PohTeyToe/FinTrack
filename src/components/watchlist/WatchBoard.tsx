@@ -65,21 +65,24 @@ const WatchBoard = ({ onAddStock }: { onAddStock: () => void }) => {
   const lastChoice = dates.length - 2;
   const [chosen, setChosen] = useState<number | null>(null);
   const from = Math.min(chosen ?? lastChoice, lastChoice);
-  const isToday = from === lastChoice;
+  const isLatest = from === lastChoice;
 
   const ranked = useMemo(() => items
     .map((item) => {
       const prices = priceHistory(item.symbol).slice(-dates.length);
       if (prices[from]) return { item, prices, move: (item.currentPrice / prices[from] - 1) * 100 };
       // Without a history there is only the day's own move
-      return { item, prices: [], move: isToday ? item.dailyChangePercent : null };
+      return { item, prices: [], move: isLatest ? item.dailyChangePercent : null };
     })
-    .sort((a, b) => (b.move ?? -Infinity) - (a.move ?? -Infinity)), [items, dates, from, isToday]);
+    .sort((a, b) => (b.move ?? -Infinity) - (a.move ?? -Infinity)), [items, dates, from, isLatest]);
   const moved = ranked.filter((row): row is typeof row & { move: number } => row.move !== null);
   const drawn = moved.filter(({ prices }) => prices.length > 0);
   const list = useGlide(ranked.map(({ item }) => item.id).join());
 
-  const when = isToday ? 'today' : `since ${shortDay(dates[from])}`;
+  const latest = dates[dates.length - 1];
+  // On a weekend the latest prices are from Friday
+  const isToday = isLatest && latest === today;
+  const when = isToday ? 'today' : isLatest ? 'latest trading day' : `since ${shortDay(dates[from])}`;
   const said = (move: number) => (move === 0 ? 'unchanged' : `${move > 0 ? 'up' : 'down'} ${formatPercent(Math.abs(move), false)}`);
   const leader = moved[0];
   const trailer = moved[moved.length - 1];
@@ -98,8 +101,8 @@ const WatchBoard = ({ onAddStock }: { onAddStock: () => void }) => {
           {!ranked.length ? 'You are not watching any stocks.' : !leader ? 'No history for this day.' : (
             <>
               <b>{leader.item.symbol}</b>{' '}
-              {moved.length === 1 ? 'is' : leader.move < 0 ? 'fell the least,' : 'leads your watchlist,'} <span className="whitespace-nowrap">{said(leader.move)}</span>{' '}
-              <span className="whitespace-nowrap">{when}.</span>
+              {moved.length === 1 ? 'is' : leader.move < 0 ? 'fell the least,' : 'leads your watchlist,'} <span className="whitespace-nowrap">{said(leader.move)}{isLatest && !isToday && '.'}</span>{' '}
+              {(isToday || !isLatest) && <span className="whitespace-nowrap">{when}.</span>}
             </>
           )}
         </h2>
@@ -107,7 +110,7 @@ const WatchBoard = ({ onAddStock }: { onAddStock: () => void }) => {
       </div>
       <p className="hero-note">
         {moved.length > 1
-          ? `${trailer.item.symbol} is last, ${said(trailer.move)}. Made-up prices, every weekday.`
+          ? `${isLatest && !isToday ? `On the latest trading day, ${shortDay(latest)}. ` : ''}${trailer.item.symbol} is last, ${said(trailer.move)}. Made-up prices, every weekday.`
           : ranked.length ? 'Add another stock to give it some company.' : 'Pick from twelve stocks at made-up prices.'}
       </p>
 
@@ -122,7 +125,7 @@ const WatchBoard = ({ onAddStock }: { onAddStock: () => void }) => {
         </>
       ) : (
         <>
-          <ol ref={list} className="watch-rows" aria-label={`Best move ${when} first`}>
+          <ol ref={list} className="watch-rows" aria-label="Best move first">
             {ranked.map(({ item, move }) => (
               <li
                 key={item.id}
@@ -186,13 +189,13 @@ const WatchBoard = ({ onAddStock }: { onAddStock: () => void }) => {
           <MoreBelow count={under} name={['stock', 'stocks']} />
           <div className="hero-card no-play">
             <div className="worth">
-              <p>{isToday ? 'Moves over the latest trading day.' : `Moves since the ${shortDay(dates[from])} close.`}</p>
+              <p>{isLatest ? `Moves over the latest trading day, ${shortDay(latest)}.` : `Moves since the ${shortDay(dates[from])} close.`}</p>
               <p className="hidden text-muted sm:block">Drag to count from another day.</p>
             </div>
             <dl className="sums">
               <div><dt>Watching</dt><dd>{ranked.length} {ranked.length === 1 ? 'stock' : 'stocks'}</dd></div>
               <div><dt>Gainers / Losers</dt><dd>{up} up, {down} down</dd></div>
-              <div><dt>{isToday ? 'Avg. Day Change' : 'Avg. Change'}</dt><dd>{formatPercent(average)}</dd></div>
+              <div><dt>{isLatest ? 'Avg. Day Change' : 'Avg. Change'}</dt><dd>{formatPercent(average)}</dd></div>
             </dl>
             <DragStrip
               count={dates.length - 1}
@@ -201,8 +204,8 @@ const WatchBoard = ({ onAddStock }: { onAddStock: () => void }) => {
               index={from}
               onChange={(next) => { setTouched(true); setChosen(next); }}
               label="Compare since"
-              valueText={leader ? `${isToday ? 'Today' : `Since ${shortDay(dates[from])}`}: ${moved.map(({ item, move }) => `${item.symbol} ${formatPercent(move)}`).join(', ')}` : ''}
-              knob={isToday ? 'Today' : shortDay(dates[from])}
+              valueText={leader ? `${isToday ? 'Today' : isLatest ? 'Latest trading day' : `Since ${shortDay(dates[from])}`}: ${moved.map(({ item, move }) => `${item.symbol} ${formatPercent(move)}`).join(', ')}` : ''}
+              knob={isToday ? 'Today' : isLatest ? 'Latest' : shortDay(dates[from])}
               ticks={dates.slice(0, -1).map((date, index) => ({ index, text: shortDay(date) })).filter(({ index }) => index % 5 === 0)}
               hint={touched ? undefined : 'Drag back in time'}
               className="day-strip race-strip"

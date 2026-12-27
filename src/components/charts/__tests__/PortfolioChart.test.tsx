@@ -102,3 +102,8 @@ it('uses the same calendar month for the mini chart as the portfolio', async () 
     vi.useRealTimers();
   }
 });
+
+it('names the year of the day it shows', () => {
+  const { container } = render(<PortfolioChart data={mockData} timeRange="1Y" onTimeRangeChange={vi.fn()} />);
+  expect(container.querySelector('.strip-knob')).toHaveTextContent('Dec 5, 2025 $10,300.00');
+});

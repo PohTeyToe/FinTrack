@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { ChartDataPoint, TimeRange } from '../../types';
 import { formatChartDate, formatCurrency, formatDate, formatPercent } from '../../utils/formatters';
-import { shortDay } from '../../utils/shortDay';
 import DragStrip from '../strip/DragStrip';
 
 interface PortfolioChartProps {
@@ -45,6 +44,8 @@ const PortfolioChart = ({ data, timeRange, onTimeRangeChange }: PortfolioChartPr
   const room = (Math.max(...values) - Math.min(...values)) * 0.08 || first.value * 0.02 || 1;
   const low = Math.min(...values) - room;
   const high = Math.max(...values) + room;
+
+  const knob = `${formatDate(point.date)}  ${formatCurrency(point.value)}`;
 
   // As many dates as fit a phone, both ends included
   const marks = Math.min(5, data.length);
@@ -90,8 +91,8 @@ const PortfolioChart = ({ data, timeRange, onTimeRangeChange }: PortfolioChartPr
         onHoverEnd={() => setChosen(null)}
         label="Day in the portfolio chart"
         valueText={`${formatDate(point.date)}: ${formatCurrency(point.value)}`}
-        knob={`${shortDay(point.date)}  ${formatCurrency(point.value)}`}
-        knobWidth={168}
+        knob={knob}
+        knobWidth={Math.max(168, knob.length * 7.4 + 34)}
         inset={20}
         ticks={ticks}
         className="worth-strip"

@@ -26,7 +26,10 @@ it("orders the list by the day's move and keeps every figure", () => {
   expect(rows()[0]).toHaveTextContent('+2.40%');
   expect(rows()[0]).toHaveTextContent('$478.92');
   expect(rows()[3]).toHaveTextContent('-1.59%');
-  expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('NFLX leads your watchlist, up 2.40% today.');
+  expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('NFLX leads your watchlist, up 2.40%.');
+  // The clock stands on a Sunday
+  expect(screen.getByText(/On the latest trading day, Dec 25/)).toBeVisible();
+  expect(document.querySelector('main')).not.toHaveTextContent(/today/i);
   expect(screen.getByText('3 up, 1 down')).toBeVisible();
   expect(screen.getByText('4 stocks')).toBeVisible();
   expect(screen.getByText('Avg. Day Change').nextElementSibling).toHaveTextContent('+1.10%');
@@ -65,4 +68,16 @@ it('lists a stock without a price history last, without inventing a figure', () 
   expect(document.body.innerHTML).not.toContain('NaN');
   expect(symbols()[4]).toBe('ZZZ');
   expect(rows()[4]).toHaveTextContent('No history for this day');
+});
+
+it("says today when the day's prices are today's, here and on the dashboard", () => {
+  vi.setSystemTime(new Date(2026, 11, 28, 10));
+  act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+  expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('up 2.40% today.');
+  fireEvent.click(screen.getByRole('link', { name: 'Dashboard' }));
+  expect(screen.getByText('Advanced Micro Devices').closest('li')).toHaveTextContent('+2.25% today');
+  vi.setSystemTime(new Date(2026, 11, 26, 10));
+  act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+  expect(screen.getByText('Advanced Micro Devices').closest('li')).not.toHaveTextContent('today');
+  expect(screen.getByText('Moves on the latest trading day, Dec 25.')).toBeVisible();
 });

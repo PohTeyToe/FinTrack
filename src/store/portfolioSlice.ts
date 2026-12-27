@@ -1,5 +1,5 @@
 // Portfolio state management with Redux Toolkit
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, nanoid, PayloadAction } from '@reduxjs/toolkit';
 import { Holding } from '../types';
 import { positionCents, sampleHoldings } from '../data/sampleData';
 
@@ -20,21 +20,21 @@ const portfolioSlice = createSlice({
   initialState,
   reducers: {
     // More of a stock already held joins its row, at the average cost of both
-    addHolding: (state, action: PayloadAction<Omit<Holding, 'id'>>) => {
-      const held = state.holdings.find(h => h.symbol === action.payload.symbol);
-      if (held) {
-        const shares = Number((held.shares + action.payload.shares).toFixed(3)); // the form allows thousandths
-        const previousCost = positionCents(held.shares, held.avgCost);
-        const purchaseCost = positionCents(action.payload.shares, action.payload.avgCost);
-        held.avgCost = (previousCost + purchaseCost) / 100 / shares;
-        held.shares = shares;
-        return;
-      }
-      const newHolding: Holding = {
-        ...action.payload,
-        id: Date.now().toString(),
-      };
-      state.holdings.push(newHolding);
+    // The id comes with the action, so the same step gives the same row in every tab
+    addHolding: {
+      prepare: (holding: Omit<Holding, 'id'>) => ({ payload: { ...holding, id: nanoid() } }),
+      reducer: (state, action: PayloadAction<Holding>) => {
+        const held = state.holdings.find(h => h.symbol === action.payload.symbol);
+        if (held) {
+          const shares = Number((held.shares + action.payload.shares).toFixed(3)); // the form allows thousandths
+          const previousCost = positionCents(held.shares, held.avgCost);
+          const purchaseCost = positionCents(action.payload.shares, action.payload.avgCost);
+          held.avgCost = (previousCost + purchaseCost) / 100 / shares;
+          held.shares = shares;
+          return;
+        }
+        state.holdings.push(action.payload);
+      },
     },
     updateHolding: (state, action: PayloadAction<Holding>) => {
       const index = state.holdings.findIndex(h => h.id === action.payload.id);

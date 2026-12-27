@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { SampleStock, searchStocks } from '../../data/sampleData';
 import { formatCurrency, formatPercent } from '../../utils/formatters';
+import { useTradingDay } from '../../hooks/useTradingDay';
 import Input from './Input';
 
 interface StockPickerProps {
@@ -13,6 +14,7 @@ interface StockPickerProps {
 /** Search the demo's stock list and pick one */
 const StockPicker = ({ selected, onSelect, unavailable }: StockPickerProps) => {
   const [query, setQuery] = useState('');
+  const { isToday } = useTradingDay();
 
   if (selected) {
     const changePercent = (selected.change / (selected.price - selected.change)) * 100;
@@ -26,7 +28,7 @@ const StockPicker = ({ selected, onSelect, unavailable }: StockPickerProps) => {
           <button type="button" onClick={() => onSelect(null)} className="link py-2 text-sm">Change</button>
         </div>
         <p className="mt-2 text-sm">
-          Sample price: <strong>{formatCurrency(selected.price)}</strong>, {formatPercent(changePercent)} today
+          Sample price: <strong>{formatCurrency(selected.price)}</strong>, {formatPercent(changePercent)} {isToday ? 'today' : 'on the latest trading day'}
         </p>
       </div>
     );

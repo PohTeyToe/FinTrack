@@ -31,7 +31,7 @@ it('says so when the browser refuses to save, until a save works again', () => {
   act(resetDemoData);
 });
 
-it('keeps an unsaved change when another tab saves, until the visitor chooses', () => {
+it('adds an unsaved change to what another tab saves, without a question', () => {
   window.history.replaceState(null, '', '/');
   resetDemoData();
   store.dispatch(removeHolding('2')); // the other tab's change, as it will arrive
@@ -40,16 +40,15 @@ it('keeps an unsaved change when another tab saves, until the visitor chooses', 
   render(<App />);
   const blocked = full();
   fireEvent.click(screen.getByRole('button', { name: 'Remove AAPL' }));
+  expect(screen.getByText(/not saving your changes/)).toBeVisible();
   blocked.mockRestore();
   localStorage.setItem(STORAGE_KEY, theirs);
   act(() => { window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY, newValue: theirs })); });
 
-  expect(held()).toEqual(['GOOGL', 'MSFT', 'TSLA', 'NVDA']);
-  expect(screen.getByText(/Another tab has saved/)).toBeVisible();
-  expect(localStorage.getItem(STORAGE_KEY)).toBe(theirs);
-  fireEvent.click(screen.getByRole('button', { name: "Use the other tab's" }));
-  expect(held()).toEqual(['AAPL', 'MSFT', 'TSLA', 'NVDA']);
-  expect(screen.queryByText(/Another tab has saved/)).toBeNull();
+  expect(held()).not.toContain('AAPL');
+  expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).steps.length).toBeGreaterThan(0);
+  expect(screen.queryByText(/not saving your changes/)).toBeNull();
+  expect(screen.queryByText(/other tab/i)).toBeNull();
 });
 
 it('keeps the warning after a reset that could neither write nor remove', () => {

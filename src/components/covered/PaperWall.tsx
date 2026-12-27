@@ -1,4 +1,4 @@
-import { memo, useMemo } from 'react';
+import { memo, RefObject, useLayoutEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Close } from '../../data/sampleData';
 import { Expense } from '../../types';
@@ -6,6 +6,7 @@ import { formatChange, formatCurrency } from '../../utils/formatters';
 import { coveredPercent, coveredShare, coveredSince, MonthDay, MonthItem } from '../../utils/coverage';
 import { packInOrder } from '../../utils/pack';
 import { shortDay } from '../../utils/shortDay';
+import { BAND } from '../../hooks/usePinned';
 import { useSize } from '../../hooks/useSize';
 import { DATED_STAMP, Stamp } from '../common';
 
@@ -45,6 +46,17 @@ const Paper = memo(({ expense, x, y, w, h, here, share, percent, since, picked, 
   const stamp = Math.max(under, beside);
   const small = (w > 98 && h > 84) || w > 90 + nameWidth;
 
+  // The percentage stands on the white part or on the colored one, never across the edge between them
+  const ink = share * w;
+  const taken = h < 62 ? 14 + amount.length * Math.max(13, amountSize) * 0.45 : 0;
+  const full = `${percent}% covered`;
+  const [part, right] =
+    w - ink > 90 ? [full, 9]
+    : ink - taken > 96 ? [full, w - ink + 8]
+    : w - ink > 48 ? [`${percent}%`, 9]
+    : ink - taken > 44 ? [`${percent}%`, w - ink + 8]
+    : ['', 0];
+
   const status = !here
     ? 'not here yet'
     : since ? `covered since ${shortDay(since)}`
@@ -69,7 +81,7 @@ const Paper = memo(({ expense, x, y, w, h, here, share, percent, since, picked, 
           </span>
           {h > 130 && <span className="paper-date">{shortDay(expense.date)}</span>}
         </span>
-        {!since && share > 0 && <span className="paper-part">{percent}%{w > 150 && ' covered'}</span>}
+        {!since && share > 0 && part && <span className="paper-part" style={{ right }}>{part}</span>}
         {since && (stamp >= DATED_STAMP || small ? <Stamp since={since} width={stamp} /> : <Tick />)}
       </span>
       {!here && <span className="paper-due">{shortDay(expense.date)}</span>}
@@ -78,36 +90,79 @@ const Paper = memo(({ expense, x, y, w, h, here, share, percent, since, picked, 
 });
 Paper.displayName = 'Paper';
 
+interface LossSlipProps {
+  day: MonthDay;
+  height: number;
+  /** Width of the wall */
+  width: number;
+  base: Close | null;
+}
+
 /** A loss is one more paper, and it stands in front of every other one */
-const LossSlip = ({ day, height, base, narrow }: { day: MonthDay; height: number; base: Close | null; narrow: boolean }) => {
-  const all = Object.entries(day.close?.worth ?? {})
+const LossSlip = ({ day, height, width, base }: LossSlipProps) => {
+  const narrow = width < NARROW;
+  const lost = formatCurrency(-day.gain / 100);
+  const toGo = formatCurrency((day.spent - day.gain) / 100);
+  const parts = Object.entries(day.close?.worth ?? {})
     .map(([symbol, cents]) => ({ symbol, cents: cents - (base?.worth[symbol] ?? cents) }))
     .sort((a, b) => a.cents - b.cents);
+
+  const isDeep = height >= (narrow ? 164 : 180);
+  // On a phone the stamp stands beside the list of stocks, or under it where that is too narrow
+  const isBeside = width - 44 > 150 + (toGo.length + 6) * 11;
+  const left = height - (isBeside ? 176 : 222);
+  const rows = narrow ? Math.floor(left / 23) : 6;
+  const rest = parts.slice(rows - 1);
   // The rows always add up to the loss: what does not fit is summed in the last one
-  const rows = narrow ? Math.max(2, Math.floor((height - 200) / 23)) : 6;
-  const rest = all.slice(rows - 1);
-  const parts = all.length > rows
-    ? [...all.slice(0, rows - 1), { symbol: `${rest.length} others`, cents: rest.reduce((sum, { cents }) => sum + cents, 0) }]
-    : all;
+  const listed = parts.length > rows
+    ? [...parts.slice(0, rows - 1), { symbol: `${rest.length} others`, cents: rest.reduce((sum, { cents }) => sum + cents, 0) }]
+    : parts;
+
+  // Room for the figure: beside a phone's edges, or above the other lines of the slip
+  const fits = (width - 44) / (lost.length * 0.66);
+  const size = narrow
+    ? (isDeep ? Math.min(46, fits) : 21)
+    : (isDeep ? Math.min(76, height - 138) : Math.min(width < 900 ? 28 : 40, 20 + (height - 60) * 0.2));
 
   return (
-    <div className={`loss-slip ${height > (narrow ? 130 : 100) ? 'is-deep' : ''}`} style={{ height: height - GAP }}>
+    <div className={`loss-slip ${isDeep ? 'is-deep' : ''}`} style={{ height: height - GAP }}>
       <p className="loss-line">
-        Your stocks are down{' '}
-        <b style={{ fontSize: narrow ? (height > 130 ? 46 : 22) : Math.min(76, 20 + Math.max(0, height - 60) * 0.3) }}>
-          {formatCurrency(-day.gain / 100)}
-        </b>
+        Your stocks are down <b style={{ fontSize: size }}>{lost}</b>
         {base && ` since ${shortDay(base.date)}`}.
       </p>
-      <p className="loss-why">They have to win that back before they cover anything.</p>
-      {height > (narrow ? 245 : 170) && parts.length > 0 && (
-        <ul className="loss-parts" aria-label="Change by stock">
-          {parts.map(({ symbol, cents }) => <li key={symbol}><span>{symbol}</span> <b>{formatChange(cents / 100)}</b></li>)}
-        </ul>
+      {(narrow ? isDeep && height >= 210 : isDeep || width > 1100) && (
+        <p className="loss-why">They have to win that back before they cover anything.</p>
       )}
-      <span className="loss-stamp" aria-hidden="true">{formatCurrency((day.spent - day.gain) / 100)} to go</span>
+      <div className="loss-foot">
+        {isDeep && rows >= 2 && parts.length > 0 && (
+          <ul className="loss-parts" aria-label="Change by stock">
+            {listed.map(({ symbol, cents }) => <li key={symbol}><span>{symbol}</span> <b>{formatChange(cents / 100)}</b></li>)}
+          </ul>
+        )}
+        <span className="loss-stamp" aria-hidden="true">{toGo} to go</span>
+      </div>
     </div>
   );
+};
+
+/** On a phone: the height between the top of the wall and the pinned chart, before any scrolling */
+const useVisible = (wall: RefObject<HTMLElement>, key: unknown) => {
+  const [visible, setVisible] = useState(0);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const element = wall.current;
+      const card = element?.closest('section')?.querySelector<HTMLElement>('.hero-card');
+      if (!element || !card) return;
+      const top = element.getBoundingClientRect().top + window.scrollY;
+      const pinned = card.offsetHeight ? card.offsetHeight + 8 : card.querySelector<HTMLElement>('.strip')!.offsetHeight;
+      setVisible(Math.round(document.documentElement.clientHeight - pinned - top));
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    void document.fonts?.ready.then(measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [wall, key]);
+  return visible;
 };
 
 interface PaperWallProps {
@@ -124,21 +179,28 @@ const PaperWall = ({ items, days, index, base, picked, onPick }: PaperWallProps)
   const [ref, room] = useSize<HTMLDivElement>({ width: 1286, height: 420 });
   const narrow = room.width < NARROW;
   const total = items.reduce((sum, { cents }) => sum + cents, 0);
-  const least = narrow ? 98 : 66;
+  const visible = useVisible(ref, `${items.length} ${room.width} ${days[0].date}`);
+  const height = narrow && visible > 0 ? Math.max(visible, 100) : room.height;
+  const least = narrow ? 104 : 66;
 
   // A month that ends in a loss keeps room for it from the start, so its papers all fit on the last day
   const ending = days[days.length - 1].gain;
-  const kept = ending < 0 ? Math.round(Math.max(least, Math.min(room.height * 0.4, (room.height * -ending) / (total - ending)))) : 0;
+  const kept = ending < 0 ? Math.round(Math.max(least, Math.min(height * 0.4, (height * -ending) / (total - ending)))) : 0;
   const wall = useMemo(
-    () => packInOrder(items.map(({ cents }) => cents), room.width, room.height - kept),
-    [items, room.width, room.height, kept]
+    () => packInOrder(items.map(({ cents }) => cents), room.width, height - kept, BAND),
+    [items, room.width, height, kept]
   );
   const day = days[index];
 
   // On the scale of the papers, within reason
-  const lossHeight = day.gain < 0
-    ? Math.round(Math.max(least, Math.min(340, (wall.height * wall.width * -day.gain) / total / room.width)))
-    : 0;
+  const scale = (wall.height * wall.width) / total / room.width;
+  let lossHeight = day.gain < 0 ? Math.round(Math.max(least, Math.min(340, scale * -day.gain))) : 0;
+  if (lossHeight && wall.row) {
+    // Up to the next whole row, so that whole papers fill the screen under it as well
+    const free = height - BAND;
+    const rows = Math.floor((free - lossHeight) / wall.row);
+    lossHeight = Math.round(Math.max(least, rows > 0 ? free - rows * wall.row : free));
+  }
   // A nearly empty month keeps the free part of the table for the next paper
   const alone = narrow && items.length === 1;
   const spare = alone ? room.width / 2 : room.width - wall.width;
@@ -146,7 +208,7 @@ const PaperWall = ({ items, days, index, base, picked, onPick }: PaperWallProps)
   return (
     <div className="paper-wall" style={{ height: wall.height + Math.max(lossHeight, kept) }} role="group" aria-label="Expenses, oldest first">
       <div ref={ref} className="paper-room" />
-      {lossHeight > 0 && <LossSlip day={day} height={lossHeight} base={base} narrow={narrow} />}
+      {lossHeight > 0 && <LossSlip day={day} height={lossHeight} width={room.width} base={base} />}
       <div className="paper-rows" style={{ transform: `translateY(${lossHeight}px)` }}>
         {items.map((item, i) => {
           const box = wall.boxes[i];

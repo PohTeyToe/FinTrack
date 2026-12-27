@@ -32,9 +32,9 @@ const AddToWatchlistForm = ({ onClose }: { onClose: () => void }) => {
           unavailable={(symbol) => (watchlist.some((item) => item.symbol === symbol) ? 'In watchlist' : undefined)}
         />
       </div>
-      <div className="mt-6 flex gap-3">
-        <Button variant="secondary" size="lg" className="flex-1" onClick={onClose}>Cancel</Button>
-        <Button type="submit" size="lg" className="flex-1" disabled={!stock}>Add to Watchlist</Button>
+      <div className="form-buttons">
+        <Button variant="secondary" size="lg" onClick={onClose}>Cancel</Button>
+        <Button type="submit" size="lg" disabled={!stock}>Add to Watchlist</Button>
       </div>
     </form>
   );

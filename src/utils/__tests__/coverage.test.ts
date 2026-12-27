@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coveredShare, coveredSince, monthCoverage } from '../coverage';
+import { coveredPercent, coveredShare, coveredSince, monthCoverage } from '../coverage';
 import { packInOrder } from '../pack';
 
 const expense = (id: string, date: string, amount: number) =>
@@ -96,4 +96,17 @@ it('fits many small expenses in a wall about as tall as the room for it', () => 
     expect(wall.height).toBeLessThanOrEqual(420);
     for (const { w, h } of wall.boxes) expect(Math.min(w / 104, h / 47.99)).toBeGreaterThanOrEqual(1);
   }
+});
+
+it('rounds a part down: 99.9% covered shows 99%', () => {
+  const item = { ...items[0], cents: 1000, before: 0 };
+  expect(coveredPercent(item, { ...days[0], gain: 999 })).toBe(99);
+  expect(coveredPercent(item, { ...days[0], gain: 1000 })).toBe(100);
+});
+
+it('fills the height that shows with whole rows when there are too many papers for a phone', () => {
+  const wall = packInOrder(Array.from({ length: 16 }, (_, i) => 1000 + i * 700), 364, 330, 36);
+  expect(wall.row).toBeGreaterThanOrEqual(48);
+  expect((330 - 36) / wall.row!).toBeCloseTo(Math.round((330 - 36) / wall.row!), 6);
+  expect(wall.boxes.every(({ h }) => h === wall.row)).toBe(true);
 });

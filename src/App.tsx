@@ -62,7 +62,7 @@ const Navigation = () => {
 const Layout = ({ children }: { children: React.ReactNode }) => {
   const { pathname } = useLocation();
   const navigationType = useNavigationType();
-  const status = useSyncExternalStore(saving.subscribe, saving.status);
+  const saved = useSyncExternalStore(saving.subscribe, saving.works);
 
   // Start a newly opened page at the top; Back and Forward are left to the browser
   useEffect(() => {
@@ -77,23 +77,12 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
     <div className="min-h-screen pb-[var(--dock,0px)]">
       <a href="#main" className="skip-link">Skip to content</a>
       <Navigation />
-      {status !== 'saved' && (
-        <div role="status" className="bg-ink py-2.5 text-[15px] font-medium text-paper">
-          {status === 'failed' ? (
-            <p className="page">
-              This browser is not saving your changes. Its storage is full or switched off, so they last until you close or reload the page.
-            </p>
-          ) : (
-            <div className="page flex flex-wrap items-center gap-x-6 gap-y-1">
-              <p>Another tab has saved other changes. This tab still shows yours, which are not saved.</p>
-              {([['theirs', "Use the other tab's"], ['mine', 'Save mine instead']] as const).map(([keep, label]) => (
-                <button key={keep} onClick={() => saving.settle(keep)} className="py-1.5 font-bold text-[#ffd22e] underline decoration-2 underline-offset-4 outline-[#ffd22e]">
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+      {!saved && (
+        <p role="status" className="bg-ink py-2.5 text-[15px] font-medium text-paper">
+          <span className="page block">
+            This browser is not saving your changes. Its storage is full or switched off, so they last until you close or reload the page.
+          </span>
+        </p>
       )}
       <main id="main" tabIndex={-1} className="outline-none">{children}</main>
     </div>
