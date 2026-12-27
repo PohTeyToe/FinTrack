@@ -106,6 +106,8 @@ export interface PortfolioReturnsResponse {
   total_gain_percent: number;
   daily_change: number | null;
   period_return: number | null;
+  period_start: string | null;
+  period_end: string | null;
   data_source: 'unavailable' | 'yfinance';
   holdings: Array<{ symbol: string; market_value: number; gain_loss: number; gain_loss_pct: number }>;
   time_series: Array<{ date: string; value: number }>;

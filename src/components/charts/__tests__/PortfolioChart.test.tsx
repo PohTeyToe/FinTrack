@@ -61,6 +61,13 @@ describe('PortfolioChart', () => {
   });
 });
 
+it('leaves focus alone when the chart is pressed, so the first tap shows the day under it', () => {
+  const { container } = render(
+    <PortfolioChart data={mockData} timeRange="1W" onTimeRangeChange={vi.fn()} />
+  );
+  expect(fireEvent.mouseDown(container.querySelector('.recharts-responsive-container')!)).toBe(false);
+});
+
 it('explains the fixed share count and shows where the selected range starts', () => {
   render(<PortfolioChart data={mockData} timeRange="1W" onTimeRangeChange={vi.fn()} />);
   expect(screen.getByRole('button', { name: '1W', pressed: true })).toBeVisible();

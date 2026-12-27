@@ -34,9 +34,9 @@ Run the API locally from `backend/`. The dashboard does not call it.
 - **Accounts:** token sign-up, sign-in and sign-out. Each user sees only their own data
 - **Portfolios:** create, read, update and delete portfolios, holdings and transactions (buy, sell, dividend)
 - **Market data:** quotes and price history from yfinance, cached in each process for 5 minutes by default
-- **Returns:** 1W, 1M, 3M, 1Y or ALL (5 years). Current totals use stored prices. The series uses downloaded closes for the current share counts on dates available for every position. Missing comparisons are returned as `null`
+- **Returns:** 1W, 1M, 3M, 1Y or ALL (5 years). Current totals use stored prices. The series uses downloaded closes for the current share counts on dates available for every position. `period_start` and `period_end` give the days the return covers, which can be fewer than asked for when a stock is new. Missing comparisons are returned as `null`
 - **Allocation:** weight per sector and a diversification score
-- **Spending analytics:** category breakdown, unusual months, rolling averages with a trend line, and a report for an inclusive date range with an equal-length prior period
+- **Spending analytics:** category breakdown, unusual months (a category needs spending in at least six months, so ask for `6M` or `1Y`), rolling averages with a trend line, and a report for an inclusive date range with an equal-length prior period
 - **Budgets:** a monthly limit per category. A zero limit flags any spending, and an unset limit leaves the category unbudgeted
 - **CSV export:** holdings with transactions, and spending
 - **Watchlist:** watched stocks with a target price and notes

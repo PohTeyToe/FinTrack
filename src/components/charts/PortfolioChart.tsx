@@ -102,7 +102,8 @@ const PortfolioChart = ({
 
       {/* Chart */}
       <div className="relative flex-1 min-h-[250px]">
-        <div className="absolute inset-0">
+        {/* Focusing the chart selects its first day, so a press must not focus it. Tab still does. */}
+        <div className="absolute inset-0" onMouseDown={(event) => event.preventDefault()}>
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={data} accessibilityLayer>
               <defs>

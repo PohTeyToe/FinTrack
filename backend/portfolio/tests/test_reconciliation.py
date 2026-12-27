@@ -62,7 +62,18 @@ def test_partial_history_does_not_report_a_subset_as_the_portfolio(user) -> None
     assert result["time_series"] == []
     assert result["data_source"] == "unavailable"
     assert result["period_return"] is None
+    assert result["period_start"] is result["period_end"] is None
     assert result["daily_change"] is None
+
+    # BBB is new: only the last two days cover both positions.
+    prices = pd.DataFrame(
+        {"AAA": [10, 20, 30, 33], "BBB": [None, None, 30, 33]},
+        index=pd.date_range("2026-01-29", periods=4),
+    )
+    with patch("portfolio.services._fetch_historical_prices", return_value=prices):
+        result = client.get(url).data
+    assert result["period_return"] == 10
+    assert (result["period_start"], result["period_end"]) == ("2026-01-31", "2026-02-01")
     assert client.get(url, {"period": "bad"}).status_code == 400
 
 

@@ -8,6 +8,8 @@
 - Adding a watched stock to the portfolio asks for the shares and cost first
 - The spending page compares the chosen month, not always the current one
 - README separates what the live demo does from what the API does
+- API: a comparison without enough data is `null` instead of 0 or a figure for some of the positions, and a spending report whose start is after its end returns 400
+- API: returns include `period_start` and `period_end`, the days the return covers
 
 ### Added
 - "Reset demo data", undo for every add and delete, and a page for unknown addresses

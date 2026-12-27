@@ -97,6 +97,8 @@ def calculate_portfolio_returns(
         ],
         "daily_change": None,
         "period_return": None,
+        "period_start": None,
+        "period_end": None,
         "time_series": [],
         "data_source": "unavailable",
     }
@@ -127,6 +129,9 @@ def calculate_portfolio_returns(
         result["daily_change"] = float(values[-1] - values[-2])
         if values[0] > 0:
             result["period_return"] = float(cents((values[-1] - values[0]) * 100 / values[0]))
+            # A young position can leave far fewer days than the period asked for.
+            result["period_start"] = result["time_series"][0]["date"]
+            result["period_end"] = result["time_series"][-1]["date"]
     return result
 
 
