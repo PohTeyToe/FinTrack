@@ -12,6 +12,7 @@ const sizes = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl' };
 
 const Modal = ({ isOpen, onClose, title, children, size = 'md' }: ModalProps) => {
   const ref = useRef<HTMLDialogElement>(null);
+  const pressedBackdrop = useRef(false);
 
   useLayoutEffect(() => {
     const dialog = ref.current;
@@ -36,8 +37,12 @@ const Modal = ({ isOpen, onClose, title, children, size = 'md' }: ModalProps) =>
       ref={ref}
       aria-label={title}
       onCancel={onClose}
+      // Selecting text can end outside the form. Only a press that also began there closes it.
+      onMouseDown={(event) => {
+        pressedBackdrop.current = event.target === event.currentTarget;
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (pressedBackdrop.current && event.target === event.currentTarget) onClose();
       }}
       className={`!m-auto w-[calc(100%-2rem)] ${sizes[size]} rounded-2xl bg-transparent text-white
         backdrop:bg-black/70 backdrop:backdrop-blur-sm`}

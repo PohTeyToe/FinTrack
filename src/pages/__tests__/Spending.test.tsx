@@ -125,3 +125,18 @@ it('keeps keyboard focus inside the expense dialog', () => {
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(open).toHaveFocus();
 });
+
+it('keeps the form open when a text selection ends outside it', () => {
+  renderSpending(expenses);
+  fireEvent.click(screen.getByRole('button', { name: 'Add Expense' }));
+  const dialog = screen.getByRole('dialog');
+
+  // The browser reports the click on the dialog when the press and release are on different elements
+  fireEvent.mouseDown(screen.getByLabelText('Amount'));
+  fireEvent.click(dialog);
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+  fireEvent.mouseDown(dialog);
+  fireEvent.click(dialog);
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
