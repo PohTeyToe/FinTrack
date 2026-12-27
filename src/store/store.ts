@@ -60,15 +60,15 @@ const run = (state: RootState, { action }: Step): RootState => reducer(state, ac
 interface Copy {
   state: RootState;
   day?: string;
-  /** Ids of the latest steps in it, by which a tab can tell that its own was written over */
-  steps: string[];
+  /** Ids of the latest steps in it, by which a tab can tell that its own was written over. An older version keeps none */
+  steps?: string[];
 }
 
 const STEPS_KEPT = 50;
 
 const isText = (value: unknown) => typeof value === 'string';
 const areNumbers = (...values: unknown[]) => values.every(Number.isFinite);
-const isDay = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+const isDay = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
 const isQuote = (q: Holding | WatchlistItem) =>
   isText(q.id) && isText(q.symbol) && isText(q.name) && areNumbers(q.currentPrice, q.dailyChange, q.dailyChangePercent);
 
@@ -86,8 +86,8 @@ const readCopy = (): Copy | undefined => {
   try {
     const { month: savedMonth, day, steps, ...state } = JSON.parse(localStorage.getItem(STORAGE_KEY)!);
     if (savedMonth !== currentMonth()) return undefined;
-    const ids = Array.isArray(steps) ? steps.filter(isText) : [];
-    if (Array.isArray(steps) && !Object.keys(state).length) {
+    const ids = Array.isArray(steps) ? steps.filter(isText) : undefined;
+    if (ids && !Object.keys(state).length) {
       return { state: sampleData(), day: toDayString(new Date()), steps: ids };
     }
     return isWhole(state) ? { state, day: isDay(day) ? day : undefined, steps: ids } : undefined;
@@ -139,6 +139,13 @@ let unsaved: Step[] = [];
 const WATCHED_FOR_MS = 5000;
 let watched: { step: Step; until: number }[] = [];
 
+/** Ids of the steps in the shared data as last seen here, for when the copy that listed them is gone */
+let known: string[] = [];
+
+/** This tab's steps that another tab left out. A copy without a list can't tell, so nothing is applied twice */
+const leftOut = (copy?: Copy) =>
+  copy?.steps ? watched.filter(({ step }) => !copy.steps!.includes(step.id)).map(({ step }) => step) : [];
+
 const NOTHING: Changes = { holdings: [], items: [], expenses: [] };
 let lastChanges = NOTHING;
 
@@ -167,6 +174,7 @@ const steps: Middleware<object, RootState> = ({ getState }) => (next) => (action
 
 const first = readCopy();
 if (first?.day) sampleDay = first.day;
+if (first?.steps) known = first.steps;
 
 export const store = configureStore({
   reducer,
@@ -193,22 +201,24 @@ const settle = () => {
   const copy = readCopy();
   const now = performance.now();
   watched = watched.filter(({ until }) => until > now);
-  const missing = copy ? watched.filter(({ step }) => !copy.steps.includes(step.id)).map(({ step }) => step) : [];
-  const todo = [...missing, ...unsaved];
+  const todo = [...leftOut(copy), ...unsaved];
 
-  // An unreadable copy is replaced by what this tab knows
+  // A copy that is gone or unreadable is replaced by what this tab knows, steps included
   shared = copy?.state ?? shared;
+  known = copy?.steps ?? known;
   if (todo.some(({ action }) => resetDemo.match(action))) sampleDay = toDayString(new Date());
   else if (copy?.day) sampleDay = copy.day;
   const result = todo.reduce(run, shared);
 
   if (todo.length) {
-    const ids = [...(copy?.steps ?? []), ...todo.map(({ id }) => id)].slice(-STEPS_KEPT);
+    const ids = [...known, ...todo.map(({ id }) => id)].slice(-STEPS_KEPT);
     const isSample = resetDemo.match(todo[todo.length - 1].action);
     if (writeCopy(ids, isSample ? undefined : result)) {
       shared = result;
+      known = ids;
       unsaved = [];
-      watched = [...watched.filter(({ step }) => !todo.includes(step)), ...todo.map((step) => ({ step, until: now + WATCHED_FOR_MS }))];
+      watched = [...watched.filter(({ step }) => !todo.includes(step)), ...todo.map((step) => ({ step, until: now + WATCHED_FOR_MS }))]
+        .filter(({ step }) => ids.includes(step.id)); // one that fell off the list would look left out
       setSaved(true);
     } else {
       // Kept on screen, and applied to the newest copy by the next save that works
@@ -261,7 +271,7 @@ window.addEventListener('storage', (event) => {
     else present(shared);
     return;
   }
-  if (unsaved.length || watched.some(({ step }) => !copy.steps.includes(step.id))) save();
+  if (unsaved.length || leftOut(copy).length) save();
   else settle();
 });
 

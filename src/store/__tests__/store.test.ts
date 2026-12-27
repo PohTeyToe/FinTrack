@@ -106,6 +106,7 @@ describe('store with two tabs open', () => {
 it.each([
   ['a list that is not one', (s) => { s.portfolio.holdings = 'none'; }],
   ['an amount that is text', (s) => { s.expenses.expenses[0].amount = '12'; }],
+  ['a day that does not exist', (s) => { s.expenses.expenses[0].date = '2026-12-45'; }],
   ['an unknown category', (s) => { s.expenses.expenses[0].category = 'toString'; }],
   ['no watchlist', (s) => { delete s.watchlist; }],
 ] as [string, (saved: any) => void][])('starts with the sample data when the save has %s', async (_, spoil) => {
@@ -142,6 +143,39 @@ describe('two tabs that do not hear of each other in time', () => {
     expect(ids(tabA)).toEqual(['1', '2', '5']);
     expect(ids(tabB)).toEqual(['1', '2', '5']);
     expect(await saved()).toEqual(['1', '2', '5']);
+  });
+
+  it('does not apply a change twice when the saved copy was cleared and written anew', async () => {
+    const [tabA, tabB] = [await openTab(), await openTab()];
+    tabA.dispatch(addExpense(lunch));
+    announceSave(); // B has it now
+    localStorage.removeItem('fintrack-demo'); // by hand, and nobody is told
+    tabB.dispatch(removeHolding('4'));
+    announceSave();
+    for (const tab of [tabA, tabB, await openTab()]) {
+      expect(tab.getState().expenses.expenses.filter((e) => e.description === lunch.description)).toHaveLength(1);
+      expect(ids(tab)).toEqual(['1', '2', '3', '5']);
+    }
+  });
+
+  it('does not apply a change twice when a tab with an older version saves without a list of steps', async () => {
+    const tab = await openTab();
+    tab.dispatch(addExpense(lunch));
+    const { steps, ...older } = JSON.parse(localStorage.getItem('fintrack-demo')!);
+    expect(steps).toHaveLength(1);
+    localStorage.setItem('fintrack-demo', JSON.stringify(older));
+    announceSave();
+    tab.dispatch(removeHolding('4'));
+    const { expenses, portfolio } = (await openTab()).getState();
+    expect(expenses.expenses.filter((e) => e.description === lunch.description)).toHaveLength(1);
+    expect(portfolio.holdings).toHaveLength(4);
+  });
+
+  it('keeps the ids of the last 50 steps only', async () => {
+    const tab = await openTab();
+    for (let i = 0; i < 60; i++) tab.dispatch(addExpense({ ...lunch, amount: i + 1 }));
+    expect(JSON.parse(localStorage.getItem('fintrack-demo')!).steps).toHaveLength(50);
+    expect(tab.getState().expenses.expenses.filter((e) => e.description === lunch.description)).toHaveLength(60);
   });
 
   it('puts a reset and a change one after the other, the same in both tabs', async () => {
@@ -221,6 +255,19 @@ describe('two tabs that do not hear of each other in time', () => {
       expect(ids(tab)).toEqual(['1', '2', '3', '5']);
       expect(localStorage.getItem('fintrack-demo')).toBeNull();
       turns.forEach((turn) => turn());
+      expect(await saved()).toEqual(['1', '2', '3', '5']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('saves what still waits for its turn when the page is closed', async () => {
+    vi.stubGlobal('navigator', { locks: { request: () => new Promise(() => {}) } }); // another tab holds it
+    try {
+      const tab = await openTab();
+      tab.dispatch(removeHolding('4'));
+      expect(localStorage.getItem('fintrack-demo')).toBeNull();
+      window.dispatchEvent(new Event('pagehide'));
       expect(await saved()).toEqual(['1', '2', '3', '5']);
     } finally {
       vi.unstubAllGlobals();

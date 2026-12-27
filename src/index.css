@@ -648,6 +648,8 @@
 .category-key li { @apply flex items-center gap-3; }
 .category-key strong { @apply text-lg font-extrabold; font-stretch: 84%; }
 .category-key small { @apply text-sm; }
+/* Two columns would cut a six-figure amount here */
+@media (max-width: 359px) { .category-key { @apply grid-cols-1; } }
 
 /* On a phone the arrows stand beside the date, on the headline's last line */
 @media (max-width: 767px) {
