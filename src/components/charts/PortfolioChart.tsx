@@ -75,7 +75,7 @@ const PortfolioChart = ({
           {formatPercent(percentChange)} {RANGE_LABELS[timeRange]}
         </p>
         <p className="mt-2 text-sm text-gray-400">
-          From {formatCurrency(first.value)} on {formatDate(first.date)}. Today's shares at past sample prices.
+          {formatCurrency(first.value)} on {formatDate(first.date)}. Current shares at past sample prices.
         </p>
       </div>
 

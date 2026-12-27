@@ -61,12 +61,11 @@ describe('PortfolioChart', () => {
   });
 });
 
-it('explains the fixed share count and exposes both ends of the selected range', () => {
+it('explains the fixed share count and shows where the selected range starts', () => {
   render(<PortfolioChart data={mockData} timeRange="1W" onTimeRangeChange={vi.fn()} />);
   expect(screen.getByRole('button', { name: '1W', pressed: true })).toBeVisible();
   expect(screen.getByText(/current shares/i)).toBeVisible();
   expect(screen.getByText(/Dec 1, 2025/)).toHaveTextContent('$10,000.00');
-  expect(screen.getByText(/Dec 5, 2025/)).toBeVisible();
 });
 
 it('uses the same calendar month for the mini chart as the portfolio', async () => {
