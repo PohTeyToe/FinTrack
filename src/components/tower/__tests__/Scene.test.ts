@@ -74,6 +74,24 @@ it('tells a different true thing every round, each in at most twelve seconds, an
   expect(longest).toBeLessThan(1.7);
 });
 
+it('lets every sentence of the film stand long enough to be read', () => {
+  pass(75);
+  let count = 0;
+  const spoken = said.filter((s, i) => s.text !== said[i - 1]?.text); // said again, it is still the same sentence
+  spoken.slice(0, -1).forEach((s, i) => {
+    const words = s.text.split(' ').length;
+    if (s.how !== 'film' || words < 4) return;
+    count++;
+    expect(spoken[i + 1].at - s.at, `"${s.text}" before "${spoken[i + 1].text}"`).toBeGreaterThanOrEqual(words * 0.2);
+  });
+  expect(count).toBeGreaterThan(10);
+  // Afterwards it counts again, also where there are only a few bills
+  const [december] = book.months;
+  start({ ...book, months: [{ ...december, bills: december.bills.slice(0, 3) }] });
+  pass(8);
+  expect(said.some((s) => /^December: \d of \d bills? paid\.$/.test(s.text))).toBe(true);
+});
+
 it('never leaves a sentence standing that is no longer true', () => {
   let checked = 0;
   pass(60, () => {

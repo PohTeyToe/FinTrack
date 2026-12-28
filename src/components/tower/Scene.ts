@@ -334,7 +334,7 @@ export class Scene extends Picture {
     const weight = (d: number) => (!this.lands(d) ? 0.12 : brief ? 1 : [3, 2.2, 2, 1.5][landing.indexOf(d)] ?? 1);
     let all = 0; for (let d = from; d <= to; d++) all += weight(d);
     this.showOpen = false; this.counted = '';
-    let full = this.covered();
+    let full = this.covered(), stood = Infinity; // for how long the page's first sentence has been there
     for (let d = from; d <= to; d++) {
       this.setDay(d);
       const t = (weight(d) * seconds) / (all || 1), first = !brief && this.round === 0 && d === 1 && this.lands(d);
@@ -343,15 +343,17 @@ export class Scene extends Picture {
         const [bill] = this.things;
         if (bill?.tight) this.say(['Your stocks just paid the ', `${this.billWord(bill.id)}${bill.what.endsWith(' bill') ? ' bill' : ''}.`]);
         yield t * 0.28;
+        stood = t * 0.28;
       } else if (this.month.bills.length <= 3 && !brief && d < to) {
         // Few bills: each gets its day
         const open = this.month.bills.filter((b) => b.day < d && !full.has(b.id)), now = this.covered();
         const paid = open.find((b) => now.has(b.id));
         full = now;
-        if (paid) { yield 0.6; this.say([`Paid on ${shortDay(`${this.month.month}-${String(d).padStart(2, '0')}`)}: ${paid.what}.`]); yield 1.1; this.counted = ''; }
-        else yield t;
-      } else { yield t; }
-      this.counting = true;
+        if (paid) { yield 0.6; this.say([`Paid on ${shortDay(`${this.month.month}-${String(d).padStart(2, '0')}`)}: ${paid.what}.`]); yield 1.1; this.counted = ''; stood = Infinity; }
+        else { yield t; stood += t; }
+      } else { yield t; stood += t; }
+      // The days go on, but the counting waits until that sentence has been read
+      this.counting = stood >= 1.5;
     }
   }
   /** While a month builds, the sentence keeps count of what is paid in the picture */
@@ -397,7 +399,9 @@ export class Scene extends Picture {
         yield* this.fetch(story.helper, true);
         yield* this.stretch(story.helper, this.sharesOf(story.helper) + story.more, 1.9);
         this.say([`With ${story.more} more `, this.stockWord(story.helper), ` ${story.more === 1 ? 'share' : 'shares'}, all of ${word} is paid.`]);
+        // Ten words take longer to read than the way back to the edge
         yield* this.glide(1.2, () => this.edge(story.helper));
+        yield 1.1;
       }
       this.leave();
     }
@@ -449,6 +453,7 @@ export class Scene extends Picture {
       this.say(story.more > 0 ? [`With ${story.more} more `, this.stockWord(story.stock), ` ${story.more === 1 ? 'share' : 'shares'}, all of ${word} is paid.`]
         : [`${story.shares} `, this.stockWord(story.stock), ` ${story.shares === 1 ? 'share' : 'shares'} would have been enough.`]);
       yield* this.glide(1.5, () => this.edge(story.stock));
+      yield 0.8;
       this.leave();
     }
     if (story.kind === 'best') {
