@@ -70,10 +70,10 @@ const ExpenseList = ({ expenses: selectedExpenses, limit, showDelete = true, cov
                       <p className="font-semibold leading-snug [overflow-wrap:anywhere]">{expense.description}</p>
                       <p className="text-sm">{CATEGORY_CONFIG[expense.category].label}</p>
                     </div>
-                    {cover?.since && <Stamp since={cover.since} />}
+                    {cover?.since && <Stamp />}
                     <div className="relative shrink-0 text-right">
                       <p className="narrow text-lg font-extrabold leading-tight">-{formatCurrency(expense.amount)}</p>
-                      {cover && <p className={`text-[13px] font-medium ${cover.since ? 'sm:sr-only' : ''}`}>{coverText(cover)}</p>}
+                      {cover && <p className="text-[13px] font-medium">{coverText(cover)}</p>}
                     </div>
                   </div>
                   {showDelete && (

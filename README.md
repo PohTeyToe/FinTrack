@@ -6,9 +6,11 @@ Explore a sample portfolio and three months of spending in React. A separate Dja
 
 The live demo uses made-up prices, holdings and expenses. It runs entirely in your browser. No sign-in or market feed is needed.
 
-**Try it.** Drag the date back through the month. Each expense is a slip of paper, and the stocks' gain so far covers them oldest first. When prices fall, the stamps come off again. It counts the shares you hold now, at made-up prices, and it is a gain on paper: nothing is sold.
+**Try it.** Drag the date or a bill sideways. Yellow shows what's still open. Green rises as your stocks gain, filling the oldest bill first. A full bill gets stamped. If prices fall, stamps come off again. It's all on paper. Nothing is sold.
 
-![The dashboard: a month of expenses as slips of paper, most of them stamped covered](./screenshots/dashboard.png)
+Tap the covered count to find a bill and follow it through the month. Open **holdings** for that day's numbers and your latest portfolio. You can also use the arrow keys on the date or press Play.
+
+![Two open bills beside a stack of covered receipts. Home supplies is partly covered.](./screenshots/dashboard.png)
 
 <details>
 <summary>Spending, watchlist and phone</summary>
@@ -21,7 +23,7 @@ The live demo uses made-up prices, holdings and expenses. It runs entirely in yo
 
 ## What the live demo does
 
-- **What your stocks covered:** the holdings' gain since the last close of the month before, set against that month's expenses day by day, with the biggest gain or loss of each day. A loss has to be won back first
+- **Bill coverage** uses the shares you hold now. It compares their value each day to the last close before the month began. Gains must make up any loss before they can cover a bill.
 - **Portfolio:** total value, gain, day change, and a chart of current shares at historical sample prices over a week, month, three months or 52 weeks
 - **Holdings:** add stocks from a built-in list of 12 at sample prices, remove them, and see the gain on each
 - **Spending:** add and delete expenses, see when each one was covered, a month's total by category, and a comparison with the month before
@@ -85,7 +87,7 @@ It opens at `http://localhost:3000`, on the same sample data as the live demo.
 
 ```
 src/                      # React dashboard
-├── components/           # charts, common, portfolio, spending, watchlist
+├── components/           # charts, common, covered, portfolio, spending, watchlist
 ├── data/                 # The demo's sample data
 ├── hooks/                # Portfolio totals and history
 ├── pages/                # Dashboard, Spending, Watchlist

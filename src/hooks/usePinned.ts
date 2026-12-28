@@ -1,8 +1,8 @@
 import { RefObject, useEffect, useState } from 'react';
 
 /** Height of the band above the pinned chart that says how much is under it */
-export const BAND = 36;
-/** The orange rim around the chart, which covers what is under it too */
+const BAND = 36;
+/** The rim around the chart, which covers what is under it too */
 const RIM = 8;
 
 /**
@@ -11,8 +11,6 @@ const RIM = 8;
  * is, so that a slip reached by keyboard scrolls clear of it.
  *
  * A slip that holds the keyboard focus is never left out: it scrolls clear, and stays visible if it can't.
- *
- * A slip marks the part that must be whole with data-text. Without a mark all of it must be.
  */
 export const usePinned = (section: RefObject<HTMLElement>, slips: string, layout: unknown) => {
   const [more, setMore] = useState(0);
@@ -27,17 +25,13 @@ export const usePinned = (section: RefObject<HTMLElement>, slips: string, layout
     const check = () => {
       const top = pinned().getBoundingClientRect().top;
       const papers = Array.from(root.querySelectorAll<HTMLElement>(slips));
-      const boxes = papers.map((paper) => ({
-        bottom: paper.getBoundingClientRect().bottom,
-        text: (paper.querySelector('[data-text]') ?? paper).getBoundingClientRect().bottom,
-        date: paper.querySelector('.paper-date')?.getBoundingClientRect().bottom ?? 0,
-      }));
-      const covered = boxes.some(({ text }) => text > top - RIM);
+      const bottoms = papers.map(paper => paper.getBoundingClientRect().bottom);
+      const covered = bottoms.some(bottom => bottom > top - RIM);
       const edge = top - (covered ? BAND : RIM);
       let under = 0;
       papers.forEach((paper, i) => {
         const isFocused = paper.contains(document.activeElement) && document.activeElement!.matches(':focus-visible');
-        const cut = isFocused ? '' : boxes[i].text > edge ? 'text' : boxes[i].date > edge ? 'date' : boxes[i].bottom > edge + 6 ? 'foot' : '';
+        const cut = !isFocused && bottoms[i] > edge ? 'text' : '';
         if (cut === 'text') under++;
         if ((paper.dataset.cut ?? '') !== cut) paper.dataset.cut = cut;
       });

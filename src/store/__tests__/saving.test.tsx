@@ -15,7 +15,7 @@ const held = () => store.getState().portfolio.holdings.map((h) => h.symbol);
 
 it('says so when the browser refuses to save, until a save works again', () => {
   vi.stubGlobal('scrollTo', vi.fn());
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/#holdings');
   resetDemoData();
   render(<App />);
   const blocked = full();
@@ -32,7 +32,7 @@ it('says so when the browser refuses to save, until a save works again', () => {
 });
 
 it('adds an unsaved change to what another tab saves, without a question', () => {
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/#holdings');
   resetDemoData();
   store.dispatch(removeHolding('2')); // the other tab's change, as it will arrive
   const theirs = localStorage.getItem(STORAGE_KEY)!;

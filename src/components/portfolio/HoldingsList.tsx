@@ -71,7 +71,7 @@ const HoldingsList = ({ onAddStock }: HoldingsListProps) => {
   const widest = Math.max(...holdings.map((h) => Math.max(holdingTotals(h).value, holdingTotals(h).cost)));
 
   return (
-    <section id="holdings" className="scroll-mt-6">
+    <section>
       <div className="mb-4 flex items-center justify-between gap-4">
         <h2 className="display text-3xl">Holdings</h2>
         <Button data-add onClick={onAddStock}>Add Stock</Button>

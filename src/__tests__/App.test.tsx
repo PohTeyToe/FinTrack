@@ -9,7 +9,7 @@ describe('App navigation', () => {
   beforeEach(() => {
     scrollTo.mockClear();
     vi.stubGlobal('scrollTo', scrollTo);
-    window.history.replaceState(null, '', '/');
+    window.history.replaceState(null, '', '/#holdings');
   });
 
   afterEach(() => {
@@ -52,7 +52,7 @@ describe('changes to the demo data', () => {
   beforeEach(resetDemoData);
 
   it('can undo a removal', () => {
-    at('/');
+    at('/#holdings');
     click('Remove AAPL');
     expect(held()).not.toContain('AAPL');
     expect(screen.getByRole('status')).toHaveTextContent('Removed AAPL from your holdings.');
@@ -62,7 +62,7 @@ describe('changes to the demo data', () => {
   });
 
   it('puts the sample data back and saves nothing', () => {
-    at('/');
+    at('/#holdings');
     click('Remove AAPL');
     click('Remove MSFT');
     click('Reset demo data');
@@ -82,7 +82,7 @@ describe('changes to the demo data', () => {
   });
 
   it('moves the focus to the next row after a removal, and back to the page after an undo', () => {
-    at('/');
+    at('/#holdings');
     screen.getByRole('button', { name: 'Remove AAPL' }).focus();
     click('Remove AAPL');
     expect(screen.getByRole('button', { name: 'Remove GOOGL' })).toHaveFocus();
@@ -97,10 +97,11 @@ describe('changes to the demo data', () => {
     vi.setSystemTime(new Date(2026, 11, 28, 23, 59, 58));
     try {
       resetDemoData();
-      at('/');
-      expect(screen.getByRole('heading', { name: /Your stocks covered/ })).toHaveTextContent('by Dec 28.');
+      at('/#holdings');
+      const range = screen.getByRole('slider', { name: 'Day of the month' });
+      expect(range).toHaveAttribute('max', '27');
       act(() => { vi.advanceTimersByTime(3000); });
-      expect(screen.getByRole('heading', { name: /Your stocks covered/ })).toHaveTextContent('by Dec 29.');
+      expect(range).toHaveAttribute('max', '28');
       expect(screen.getByRole('slider', { name: 'Day in the portfolio chart' })).toHaveAttribute('aria-valuetext', expect.stringContaining('Dec 29, 2026'));
     } finally {
       vi.useRealTimers();

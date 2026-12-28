@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import { MonthDay } from '../../../utils/coverage';
@@ -33,8 +34,69 @@ it('counts a part in whole cents: 29 cents of a dollar is 29%', () => {
   const expense = { id: 'a', amount: 1, category: 'food' as const, description: 'Gum', date: '2026-12-01' };
   render(
     <MemoryRouter>
-      <PaperWall items={[{ expense, cents: 100, before: 0 }]} days={[day('2026-12-01', 29, 100)]} index={0} base={null} picked={null} onPick={vi.fn()} />
+      <PaperWall items={[{ expense, cents: 100, before: 0 }]} days={[day('2026-12-01', 29, 100)]} index={0} showBills={vi.fn()} picked={null} onPick={vi.fn()} />
     </MemoryRouter>
   );
   expect(screen.getByRole('button', { name: /Gum/ })).toHaveAccessibleName(/29% covered/);
+});
+
+it('tracks a pull from the paper or grip without jumping, and lets the browser cancel a scroll', () => {
+  const days = Array.from({ length: 11 }, (_, i) => day(`2026-12-${String(i + 1).padStart(2, '0')}`, i * 500, 1000));
+  const Sample = () => {
+    const [index, setIndex] = useState(5);
+    return (
+      <DayStrip days={days} index={index} onChange={setIndex}>
+        <div className="paper-wall"><button type="button">Receipt</button></div>
+      </DayStrip>
+    );
+  };
+  const { container } = render(<Sample />);
+  const slider = screen.getByRole('slider');
+  const track = container.querySelector('.time-track')!;
+  const receipt = screen.getByRole('button', { name: 'Receipt' });
+  const grip = container.querySelector('.grip')!;
+  vi.spyOn(track, 'getBoundingClientRect').mockReturnValue({ left: 50, width: 300 } as DOMRect);
+  const send = (target: Element, type: string, x: number, y = 40, id = 1) =>
+    fireEvent(target, new PointerEvent(type, { clientX: x, clientY: y, pointerId: id, pointerType: 'touch', isPrimary: id === 1, bubbles: true }));
+
+  send(receipt, 'pointerdown', 118);
+  send(receipt, 'pointermove', 119, 100);
+  send(receipt, 'pointercancel', 119);
+  expect(slider).toHaveValue('5');
+  send(receipt, 'pointerdown', 118);
+  send(receipt, 'pointermove', 178);
+  expect(slider).toHaveValue('7');
+  send(receipt, 'pointerdown', 40, 40, 2);
+  send(receipt, 'pointermove', 200, 40, 2);
+  send(receipt, 'pointerup', 200, 40, 2);
+  expect(slider).toHaveValue('7');
+  send(receipt, 'pointermove', 88);
+  expect(slider).toHaveValue('4');
+  send(receipt, 'pointercancel', 88);
+  expect(slider).toHaveValue('5');
+
+  send(grip, 'pointerdown', 165);
+  send(grip, 'pointermove', 195);
+  expect(slider).toHaveValue('6');
+  fireEvent(window, new Event('blur'));
+  send(grip, 'pointermove', 400);
+  expect(slider).toHaveValue('6');
+  send(track, 'pointerdown', 80);
+  send(track, 'pointerup', 80);
+  expect(slider).toHaveValue('1');
+});
+
+it('keeps keyboard focus and ends a pull when a released mouse returns to the window', () => {
+  const days = Array.from({ length: 3 }, (_, i) => day(`2026-12-0${i + 1}`, i * 500, 1000));
+  const change = vi.fn();
+  const { container } = render(<DayStrip days={days} index={1} onChange={change} />);
+  const track = container.querySelector('.time-track')!;
+  vi.spyOn(track, 'getBoundingClientRect').mockReturnValue({ left: 50, width: 300 } as DOMRect);
+  const mouse = { pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: 200, buttons: 1, bubbles: true };
+  fireEvent(track, new PointerEvent('pointerdown', mouse));
+  expect(fireEvent.mouseDown(track)).toBe(false);
+  expect(screen.getByRole('slider')).toHaveFocus();
+  fireEvent(track, new PointerEvent('pointermove', { ...mouse, clientX: 50, buttons: 0 }));
+  fireEvent(track, new PointerEvent('pointermove', { ...mouse, clientX: 350 }));
+  expect(change).not.toHaveBeenCalled();
 });

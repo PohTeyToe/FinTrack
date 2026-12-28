@@ -75,6 +75,7 @@ it("says today when the day's prices are today's, here and on the dashboard", ()
   act(() => { document.dispatchEvent(new Event('visibilitychange')); });
   expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('up 2.40% today.');
   fireEvent.click(screen.getByRole('link', { name: 'Dashboard' }));
+  fireEvent.click(screen.getByRole('link', { name: '5 holdings' }));
   expect(screen.getByText('Advanced Micro Devices').closest('li')).toHaveTextContent('+2.25% today');
   vi.setSystemTime(new Date(2026, 11, 26, 10));
   act(() => { document.dispatchEvent(new Event('visibilitychange')); });

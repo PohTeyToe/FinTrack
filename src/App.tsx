@@ -19,13 +19,13 @@ const Navigation = () => {
 
   return (
     <header className="bg-table">
-      <div className="page flex flex-wrap items-center justify-between gap-x-6 py-3 md:h-[68px] md:flex-nowrap">
-        <NavLink to="/" className="flex items-center gap-2.5" aria-label="FinTrack, dashboard">
+      <div className="page flex flex-wrap items-center justify-between gap-x-1 pb-1 pt-2 md:h-[68px] md:gap-x-6 md:py-3 md:flex-nowrap">
+        <NavLink to="/" className="flex items-center gap-1 sm:gap-2.5" aria-label="FinTrack, dashboard">
           <svg viewBox="0 0 32 32" className="h-8 w-8" aria-hidden="true">
             <path d="M5 2h22v28l-3.7-3-3.6 3-3.7-3-3.7 3-3.6-3L5 30z" fill="#1a1446" />
             <path d="M10 14.5l4.4 4.6L22.5 9" fill="none" stroke="#ffd22e" strokeWidth="3.6" />
           </svg>
-          <span className="display text-[22px]">FinTrack</span>
+          <span className="display text-[18px] min-[370px]:text-[22px]">FinTrack</span>
         </NavLink>
 
         <nav aria-label="Pages" className="order-last -mx-3 flex w-full md:order-none md:mx-0 md:w-auto md:flex-1">
@@ -43,13 +43,13 @@ const Navigation = () => {
         </nav>
 
         {/* The one label that covers every page, and the way back to it */}
-        <div className="flex items-center gap-1 text-sm font-semibold sm:gap-3">
+        <div className="flex items-center gap-1 text-[13px] font-semibold sm:gap-3 sm:text-sm">
           <span className="whitespace-nowrap" title="Prices, holdings and spending are made up">
             Sample data
           </span>
           <button
             onClick={() => announce('The sample data is back.', resetDemoData)}
-            className="whitespace-nowrap rounded-full border-2 border-ink px-3 py-1.5 hover:bg-ink hover:text-paper"
+            className="whitespace-nowrap rounded-full border-2 border-ink px-2.5 py-1.5 hover:bg-ink hover:text-paper"
           >
             Reset <span className="sr-only sm:not-sr-only">demo data</span>
           </button>
@@ -66,7 +66,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
 
   // Start a newly opened page at the top; Back and Forward are left to the browser
   useEffect(() => {
-    if (navigationType === 'PUSH') window.scrollTo(0, 0);
+    if (navigationType === 'PUSH' && !window.location.hash) window.scrollTo(0, 0);
   }, [pathname, navigationType]);
 
   useEffect(() => {

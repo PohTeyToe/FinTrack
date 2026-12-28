@@ -18,6 +18,9 @@ afterEach(() => {
 it('reconciles the sample cards, chart, category totals and monthly filter', () => {
   window.history.replaceState(null, '', '/');
   render(<App />);
+  const slider = screen.getByRole('slider', { name: 'Day of the month' });
+  fireEvent.change(slider, { target: { value: '26' } });
+  fireEvent.click(screen.getByRole('link', { name: '5 holdings' }));
   expect(screen.getAllByText('$14,570.72')).toHaveLength(3);
   expect(screen.getByText('$2,977.62')).toBeVisible();
   expect(screen.getByText('+$166.22')).toBeVisible();
@@ -31,7 +34,8 @@ it('reconciles the sample cards, chart, category totals and monthly filter', () 
       expect(inside.getByText(value)).toBeVisible();
     }
   };
-  checkCategories(within(screen.getByRole('list', { name: 'Spending by category in December' })));
+  expect(screen.queryByRole('list', { name: 'Spending by category in December' })).toBeNull();
+  expect(screen.getByText('$21.07')).toBeVisible();
   expect(screen.getByText('$927.47')).toBeVisible();
   fireEvent.click(screen.getAllByText('View all →')[1]);
   checkCategories();

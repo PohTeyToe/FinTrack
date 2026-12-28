@@ -8,7 +8,7 @@ import { WatchPreview } from '../components/watchlist';
 import { ExpenseList } from '../components/spending';
 import MonthCovered from '../components/covered/MonthCovered';
 
-const Dashboard = () => {
+const Portfolio = () => {
   const [timeRange, setTimeRange] = useState<TimeRange>('1Y');
   const [isAddStockModalOpen, setIsAddStockModalOpen] = useState(false);
   const historicalData = usePortfolioHistory(timeRange);
@@ -16,14 +16,7 @@ const Dashboard = () => {
 
   return (
     <>
-      <h1 className="sr-only">Dashboard</h1>
-      <div className="bg-table">
-        <div className="page">
-          <MonthCovered />
-        </div>
-      </div>
-
-      <div className="page space-y-14 pb-20 pt-12">
+      <div className="space-y-12">
         <PortfolioSummary />
 
         <HoldingsList onAddStock={() => setIsAddStockModalOpen(true)} />
@@ -56,5 +49,12 @@ const Dashboard = () => {
     </>
   );
 };
+
+const Dashboard = () => (
+  <>
+    <h1 className="sr-only">Dashboard</h1>
+    <MonthCovered><Portfolio /></MonthCovered>
+  </>
+);
 
 export default Dashboard;

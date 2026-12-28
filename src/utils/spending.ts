@@ -6,7 +6,7 @@ export const inMonth = (expenses: Expense[], month: string) =>
 export const totalCents = (expenses: Expense[]) =>
   expenses.reduce((sum, expense) => sum + Math.round(expense.amount * 100), 0);
 
-/** Use the same category totals on the dashboard and the spending page. */
+/** Compute category totals and shares from whole cents. */
 export function spendingByCategory(expenses: Expense[]): SpendingByCategory[] {
   const totals = new Map<ExpenseCategory, number>();
   for (const { category, amount } of expenses) {
