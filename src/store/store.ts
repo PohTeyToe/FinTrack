@@ -454,7 +454,8 @@ document.addEventListener('visibilitychange', () => {
   shared = copy?.state ?? sampleData();
   unsaved = [];
   watched = [];
-  if (!copy) {
+  // Not while it still holds rows of the visitor that there was no room to move
+  if (!copy && moveOwnRows()) {
     try {
       localStorage.removeItem(STORAGE_KEY); // the month before's
     } catch {
