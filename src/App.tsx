@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { BrowserRouter as Router, Routes, Route, NavLink, useLocation, useNavigationType } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { resetDemoData, saving, store } from './store/store';
@@ -60,14 +60,14 @@ const Navigation = () => {
 };
 
 const Layout = ({ children }: { children: React.ReactNode }) => {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
   const navigationType = useNavigationType();
   const saved = useSyncExternalStore(saving.subscribe, saving.works);
 
   // Start a newly opened page at the top; Back and Forward are left to the browser
   useEffect(() => {
-    if (navigationType === 'PUSH' && !window.location.hash) window.scrollTo(0, 0);
-  }, [pathname, navigationType]);
+    if (navigationType === 'PUSH' && !hash) window.scrollTo(0, 0);
+  }, [pathname, hash, navigationType]);
 
   useEffect(() => {
     document.title = NAV_ITEMS.find(({ to }) => to === pathname.replace(/(.)\/$/, '$1'))?.title ?? 'Page not found · FinTrack';
@@ -75,7 +75,13 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
 
   return (
     <div className="min-h-screen pb-[var(--dock,0px)]">
-      <a href="#main" className="skip-link">Skip to content</a>
+      <a href="#main" className="skip-link" onClick={event => {
+        // The hash also opens Holdings. Skip without changing that address or adding history.
+        event.preventDefault();
+        const main = document.getElementById('main')!;
+        main.focus({ preventScroll: true });
+        main.scrollIntoView?.({ behavior: 'instant' });
+      }}>Skip to content</a>
       <Navigation />
       {!saved && (
         <p role="status" className="bg-ink py-2.5 text-[15px] font-medium text-paper">
@@ -90,13 +96,16 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
 };
 
 function App() {
+  // Only a dashboard mounted with the app can introduce the date control.
+  const [opening, setOpening] = useState(true);
+  useEffect(() => setOpening(false), []);
   return (
     <Provider store={store}>
       <Router>
         <NoticeProvider>
           <Layout>
             <Routes>
-              <Route path="/" element={<Dashboard />} />
+              <Route path="/" element={<Dashboard opening={opening} />} />
               <Route path="/spending" element={<Spending />} />
               <Route path="/watchlist" element={<Watchlist />} />
               <Route path="*" element={<NotFound />} />

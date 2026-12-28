@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { useSelector } from 'react-redux';
+import { RootState } from '../store/store';
+import { shortDay } from '../utils/shortDay';
 import { Link } from 'react-router-dom';
 import { TimeRange } from '../types';
 import { useCovers, usePortfolioHistory } from '../hooks/usePortfolio';
@@ -8,11 +11,13 @@ import { WatchPreview } from '../components/watchlist';
 import { ExpenseList } from '../components/spending';
 import MonthCovered from '../components/covered/MonthCovered';
 
-const Portfolio = () => {
+const Portfolio = ({ through }: { through: string }) => {
   const [timeRange, setTimeRange] = useState<TimeRange>('1Y');
   const [isAddStockModalOpen, setIsAddStockModalOpen] = useState(false);
   const historicalData = usePortfolioHistory(timeRange);
-  const covers = useCovers();
+  const expenses = useSelector((state: RootState) => state.expenses.expenses);
+  const recent = expenses.filter(bill => bill.date <= through);
+  const covers = useCovers(through);
 
   return (
     <>
@@ -37,10 +42,10 @@ const Portfolio = () => {
           </section>
           <section>
             <div className="mb-3 flex items-baseline justify-between">
-              <h2 className="display text-2xl sm:text-3xl">Recent expenses</h2>
+              <h2 className="display text-2xl sm:text-3xl">Bills through {shortDay(through)}</h2>
               <Link to="/spending" className="link shrink-0 whitespace-nowrap text-sm">View all →</Link>
             </div>
-            <ExpenseList limit={2} showDelete={false} covers={covers} />
+            <ExpenseList expenses={recent} limit={2} showDelete={false} covers={covers} />
           </section>
         </div>
       </div>
@@ -50,10 +55,10 @@ const Portfolio = () => {
   );
 };
 
-const Dashboard = () => (
+const Dashboard = ({ opening }: { opening: boolean }) => (
   <>
     <h1 className="sr-only">Dashboard</h1>
-    <MonthCovered><Portfolio /></MonthCovered>
+    <MonthCovered opening={opening}>{date => <Portfolio through={date} />}</MonthCovered>
   </>
 );
 

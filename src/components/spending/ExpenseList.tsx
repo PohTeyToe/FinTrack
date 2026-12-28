@@ -44,7 +44,7 @@ const ExpenseList = ({ expenses: selectedExpenses, limit, showDelete = true, cov
   if (expenses.length === 0) {
     return (
       <p className="border-2 border-dashed border-ink px-6 py-12 text-center text-lg font-bold">
-        {allExpenses.length === 0 ? 'No expenses recorded yet' : 'No expenses in the selected month'}
+        {allExpenses.length === 0 ? 'No bills recorded yet' : 'No bills in the selected month'}
       </p>
     );
   }

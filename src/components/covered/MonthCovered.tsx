@@ -1,14 +1,12 @@
-import { useCallback, useEffect, useMemo, ReactNode, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, ReactNode, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useLocation } from 'react-router-dom';
-import { RootState, sampledUntil } from '../../store/store';
-import { Expense } from '../../types';
-import { sampleExpenses } from '../../data/sampleData';
+import { RootState } from '../../store/store';
 import { useCloses } from '../../hooks/usePortfolio';
 import { useToday } from '../../hooks/useToday';
 import { formatChange, formatCurrency, monthsBefore, parseDay, toDayString } from '../../utils/formatters';
 import { inMonth } from '../../utils/spending';
-import { canCover, monthCoverage, coveredSince, coveredPercent, MonthDay } from '../../utils/coverage';
+import { canCover, monthCoverage, coveredSince, coveredPercent, coveredShare } from '../../utils/coverage';
 import { monthName, shortDay } from '../../utils/shortDay';
 import { Modal } from '../common';
 import DayDetails from './DayDetails';
@@ -18,14 +16,6 @@ import './desk.css';
 
 const FEWEST_MONTHS = 3;
 const MOST_MONTHS = 12;
-// A month that has only just begun has no story yet, so the one before it opens first
-const ENOUGH_EXPENSES = 5;
-
-/** Whether the visitor has added or deleted an expense in a month, going by the sample's own */
-const isEdited = (expenses: Expense[], month: string) => {
-  const ids = (list: Expense[]) => inMonth(list, month).map(({ id }) => id).sort().join();
-  return ids(expenses) !== ids(sampleExpenses(parseDay(sampledUntil())));
-};
 
 const Arrow = ({ back = false }) => (
   <svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
@@ -33,19 +23,14 @@ const Arrow = ({ back = false }) => (
   </svg>
 );
 
-// Start with open bills that a forward pull can stamp, before the last close.
-// Prefer two visible open bills. Edited months still open on their latest day.
-const firstPull = (days: MonthDay[]) => {
-  const moving = days.filter((d, i) => days[i + 1]?.covered > d.covered);
-  const pair = moving.find(d => d.covered > 0 && d.arrived - d.covered === 2);
-  const next = pair ?? moving.find(d => d.covered > 0 && d.arrived > d.covered)
-    ?? moving.find(d => d.arrived > d.covered) ?? moving[moving.length - 1];
-  return next ? days.indexOf(next) : Math.floor((days.length - 1) / 2);
-};
-
 /** Drag through a month to see which expenses the holdings' gain covers */
-const MonthCovered = ({ children }: { children: ReactNode }) => {
-  const portfolio = useLocation().hash === '#holdings';
+const MonthCovered = ({ opening, children }: { opening: boolean; children: (date: string) => ReactNode }) => {
+  const { hash } = useLocation();
+  const portfolio = hash === '#holdings';
+  const holdingsLink = useRef<HTMLAnchorElement>(null);
+  const billsLink = useRef<HTMLButtonElement>(null);
+  const details = useRef<HTMLDivElement>(null);
+  const wasExpanded = useRef(false);
   const expenses = useSelector((state: RootState) => state.expenses.expenses);
   const holdings = useSelector((state: RootState) => state.portfolio.holdings);
   const today = useToday();
@@ -59,13 +44,8 @@ const MonthCovered = ({ children }: { children: ReactNode }) => {
     return all.slice(0, Math.max(FEWEST_MONTHS, oldest + 1));
   }, [today, expenses, closes]);
 
-  // Until a month is chosen this follows the data, so a reset also brings the right month back
   const [chosenMonth, setChosenMonth] = useState<string | null>(null);
-  const opening = useMemo(() => {
-    const isNew = inMonth(expenses, months[0]).length < ENOUGH_EXPENSES && !isEdited(expenses, months[0]);
-    return isNew && inMonth(expenses, months[1]).length >= ENOUGH_EXPENSES ? 1 : 0;
-  }, [expenses, months]);
-  const back = chosenMonth && months.includes(chosenMonth) ? months.indexOf(chosenMonth) : opening;
+  const back = chosenMonth && months.includes(chosenMonth) ? months.indexOf(chosenMonth) : 0;
   const month = months[back];
   const { items, days, base } = useMemo(
     () => monthCoverage(expenses, closes, month, today),
@@ -77,13 +57,33 @@ const MonthCovered = ({ children }: { children: ReactNode }) => {
   const [playing, setPlaying] = useState(false);
   const [panel, setPanel] = useState<'bills' | 'rule' | null>(null);
   const last = days.length - 1;
-  const start = useMemo(() => chosenMonth || !holdings.length || isEdited(expenses, month)
-    ? last : firstPull(days), [days, last, month, chosenMonth, holdings, expenses]);
-  const index = Math.min(chosenDay ?? start, last);
+  // null always means the latest day. The brief first visit preview never sets a date.
+  const [preview, setPreview] = useState(() =>
+    opening && !hash && last >= 3 && items.length && window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches
+      ? last - 3 : null);
+  const index = Math.min(chosenDay ?? preview ?? last, last);
   const day = days[index];
-  const open = day.arrived - day.covered;
   const selection = items.find(item => item.expense.id === picked);
   const since = selection && coveredSince(selection, days, index);
+
+  useEffect(() => {
+    if (preview === null) return;
+    const timer = setTimeout(() => setPreview(preview < last ? preview + 1 : null), 300);
+    const interrupt = (event: Event) => {
+      clearTimeout(timer);
+      // A grab continues from the day under the hand. Other actions use today's data.
+      if (event.target instanceof Element && event.target.closest('.paper-wall, .time-chart')) {
+        setChosenDay(preview);
+      }
+      setPreview(null);
+    };
+    const events = ['pointerdown', 'keydown', 'wheel', 'click'];
+    events.forEach(type => document.addEventListener(type, interrupt, true));
+    return () => {
+      clearTimeout(timer);
+      events.forEach(type => document.removeEventListener(type, interrupt, true));
+    };
+  }, [preview, last]);
 
   useEffect(() => {
     if (!playing) return;
@@ -95,14 +95,23 @@ const MonthCovered = ({ children }: { children: ReactNode }) => {
     return () => clearTimeout(timer);
   }, [playing, index, last]);
 
-  useEffect(() => {
-    if (!portfolio) return;
-    const details = document.getElementById('holdings')!;
-    details.focus({ preventScroll: true });
-    details.scrollIntoView?.();
+  const enterHoldings = () => {
+    details.current?.focus({ preventScroll: true });
+    // On mobile the new document height only becomes scrollable on the next frame.
+    const frame = requestAnimationFrame(() => {
+      details.current?.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+    });
+    return () => cancelAnimationFrame(frame);
+  };
+
+  useLayoutEffect(() => {
+    if (!portfolio && wasExpanded.current) holdingsLink.current?.focus({ preventScroll: true });
+    wasExpanded.current = portfolio;
+    if (portfolio) return enterHoldings();
   }, [portfolio]);
 
   const goToDay = (next: number) => {
+    setPreview(null);
     setPlaying(false);
     setChosenDay(next);
   };
@@ -127,8 +136,8 @@ const MonthCovered = ({ children }: { children: ReactNode }) => {
     setPlaying(false);
     setPanel('bills');
   };
-  const title = !items.length ? 'No bills' : !day.arrived ? 'No bills yet' : !open ? 'All covered'
-    : `${open} ${open === 1 ? 'bill' : 'bills'} open`;
+  const title = !items.length ? 'No bills' : !day.arrived ? 'No bills yet'
+    : `Stocks covered ${day.covered} of ${day.arrived} ${day.arrived === 1 ? 'bill' : 'bills'}`;
 
   return (
     <>
@@ -141,9 +150,12 @@ const MonthCovered = ({ children }: { children: ReactNode }) => {
               <button className="round" aria-label="Later month" onClick={() => goToMonth(back - 1)} disabled={!back}><Arrow /></button>
             </div>
             <h2>{title}</h2>
-            <Link to="#holdings" onClick={() => {
+            <Link ref={holdingsLink} to="#holdings" onClick={event => {
               setPlaying(false);
-              if (portfolio) document.getElementById('holdings')?.scrollIntoView();
+              if (portfolio) {
+                event.preventDefault();
+                enterHoldings();
+              }
             }} className="portfolio-link">
               {holdings.length ? `${holdings.length} ${holdings.length === 1 ? 'holding' : 'holdings'}` : 'Add a stock'}
               <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
@@ -152,26 +164,29 @@ const MonthCovered = ({ children }: { children: ReactNode }) => {
             </Link>
           </div>
 
-          <DayStrip key={month} days={days} index={index} onChange={goToDay} onPress={() => setPlaying(false)} marked={selection?.expense.date}>
+          <DayStrip key={month} rolling={preview !== null} days={days} index={index} onChange={goToDay} onPress={() => setPlaying(false)} marked={selection?.expense.date}>
             {day.arrived > 0 ? (
               <PaperWall items={items} days={days} index={index} picked={picked} onPick={pick} showBills={showBills} />
             ) : (
               <div className="empty-slip">
-                <p className="empty-figure">{formatChange(day.gain / 100)}</p>
-                <p>{items.length ? `First bill on ${shortDay(items[0].expense.date)}` : `No expenses in ${monthName(month)}.`}</p>
-                <Link to={`/spending?month=${month}`} className="link">Add an expense</Link>
+                {items.length > 0 && <p>First bill on {shortDay(items[0].expense.date)}</p>}
+                <Link to={`/spending?month=${month}`} className="link">Add a bill</Link>
               </div>
             )}
             <div className="reading" aria-live="polite">
               {selection ? (
-                <button onClick={() => setPicked(null)}>
+                <button onClick={() => {
+                  setPicked(null);
+                  const paper = document.querySelector<HTMLElement>('.paper[aria-pressed="true"][aria-hidden="false"]');
+                  (paper ?? billsLink.current)?.focus({ preventScroll: true });
+                }}>
                   <span className="sr-only">Clear selected bill </span>
                   <b>{selection.expense.description} {formatCurrency(selection.expense.amount)}</b> · {shortDay(selection.expense.date)} · {' '}
                   {selection.expense.date > day.date ? 'Still to come' : since ? `Covered since ${shortDay(since)}`
                     : `${coveredPercent(selection, day)}% covered`} ×
                 </button>
               ) : !holdings.length ? <span>You hold no stocks. <Link to="#holdings" className="link">Add one</Link></span>
-                : day.gain < 0 ? <Link className="link" to="#holdings">{formatCurrency((day.spent - day.gain) / 100)} to go</Link> : null}
+                : day.gain < 0 ? <Link className="link" to="#holdings">{formatCurrency((day.spent - day.gain) / 100)} to cover all bills</Link> : null}
             </div>
             <div className="graph-head">
               <button type="button" className="round" aria-label={playing ? 'Stop' : `Play ${monthName(month)}`} onClick={play} disabled={!last}>
@@ -179,8 +194,8 @@ const MonthCovered = ({ children }: { children: ReactNode }) => {
                   <path d={playing ? 'M3 2h4v12H3zm6 0h4v12H9z' : 'M4 1.5L14.5 8 4 14.5z'} />
                 </svg>
               </button>
-              <span>{day.gain < 0 ? 'Stock loss' : 'Stock gain'} <b>{formatChange(day.gain / 100)}</b></span>
-              <button className="link ml-auto" onClick={showBills}>{day.covered} of {day.arrived} covered</button>
+              <span>{day.gain < 0 ? 'Loss' : 'Gain'} <b>{formatChange(day.gain / 100)}</b></span>
+              {items.length > 0 && <button ref={billsLink} className="link ml-auto" onClick={showBills}>All bills</button>}
             </div>
           </DayStrip>
           <div className="fine-print">
@@ -190,22 +205,24 @@ const MonthCovered = ({ children }: { children: ReactNode }) => {
         </div>
       </section>
       {portfolio && (
-        <div id="holdings" tabIndex={-1} className="page space-y-8 pb-16 pt-6 outline-none">
-          <Link className="link" to="/">Back to bills</Link>
-          <DayDetails day={day} base={base} />
-          {children}
+        <div id="holdings" ref={details} tabIndex={-1} className="bg-table outline-none">
+          <div className="page space-y-6 pb-16 pt-5">
+            <Link className="link" to="/">Back to bills</Link>
+            <DayDetails day={day} base={base} latest={closes[closes.length - 1]} />
+            {children(day.date)}
+          </div>
         </div>
       )}
       <Modal isOpen={panel === 'rule'} onClose={() => setPanel(null)} title="How it works">
         <div className="space-y-3">
-          <p>Drag the date or a bill to move through {monthName(month)}. The line tracks stock gains. The steps show spending.</p>
-          <p>Gains since {base ? shortDay(base.date) : 'last month'} cover bills oldest first. Green shows how much they cover. If prices fall, stamps come off. A loss has to be made up first.</p>
+          <p>Drag the date or a bill to move through {monthName(month)}. The line tracks stock gains. Each step shows spending, green for the amount covered and yellow for the rest.</p>
+          <p>Gains since {base ? shortDay(base.date) : 'last month'} cover bills oldest first. If prices fall, stamps can come off. A loss has to be made up first.</p>
           <p>We use your current shares at made-up weekday prices. This is sample data, on paper only. Nothing is sold.</p>
         </div>
       </Modal>
-      <Modal isOpen={panel === 'bills'} title={`Bills on ${shortDay(day.date)}`} onClose={() => setPanel(null)}>
-        <p className="mb-3">Gains cover the oldest bill first.</p>
-        <ol className="divide-y divide-rule">
+      <Modal isOpen={panel === 'bills'} title={`Bills · ${shortDay(day.date)}`} onClose={() => setPanel(null)}>
+        <p className="mb-3 text-sm">{items.length} {items.length === 1 ? 'bill' : 'bills'} · Gains cover the oldest first.</p>
+        <ol className="bill-roll">
           {panel === 'bills' && [
             ...items.slice(day.covered, day.arrived),
             ...items.slice(0, day.covered),
@@ -216,10 +233,11 @@ const MonthCovered = ({ children }: { children: ReactNode }) => {
             const part = coveredPercent(item, day);
             return (
               <li key={expense.id}>
-                <button className={`flex w-full items-center justify-between gap-2 p-2 text-left hover:bg-wash ${!covered && expense.date <= day.date ? 'bg-[#fff1af]' : ''}`}
+                <button className="bill-line" data-future={expense.date > day.date}
+                  style={{ '--filled': `${coveredShare(item, day) * 100}%` } as React.CSSProperties}
                   aria-pressed={expense.id === picked} onClick={() => pick(expense.id)}>
-                  <span className="min-w-0 [overflow-wrap:anywhere]">{expense.description}
-                    <small className="block text-muted">{shortDay(expense.date)} · {expense.date > day.date ? 'Still to come'
+                  <span className="min-w-0 truncate">{expense.description}
+                    <small className="block">{shortDay(expense.date)} · {expense.date > day.date ? 'Still to come'
                       : covered ? `Covered since ${shortDay(covered)}` : part ? `${part}% covered` : 'Open'}</small>
                   </span>
                   <b>{formatCurrency(expense.amount)}</b>
@@ -228,7 +246,7 @@ const MonthCovered = ({ children }: { children: ReactNode }) => {
             );
           })}
         </ol>
-        <Link to={`/spending?month=${month}`} className="link mt-3 inline-block">Add an expense</Link>
+        <Link to={`/spending?month=${month}`} className="link mt-4 inline-block">Add a bill</Link>
       </Modal>
     </>
   );

@@ -4,37 +4,25 @@
     <meta charset="UTF-8" />
     <title>FinTrack: what your stocks covered</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Drag through a month and see which expenses your stocks' gain would cover. A portfolio, spending and watchlist demo on made-up data." />
+    <meta name="description" content="Drag through a month and see which bills your stocks' gain would cover. A portfolio, spending and watchlist demo on made-up data." />
     <meta name="theme-color" content="#b1d9ff" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="FinTrack" />
-    <meta property="og:title" content="Which expenses did your stocks cover?" />
+    <meta property="og:title" content="Which bills did your stocks cover?" />
     <meta property="og:description" content="Drag through a month and watch it change. A portfolio and spending demo on made-up data." />
     <meta property="og:url" content="https://fintrack-dashboard-dusky.vercel.app/" />
     <meta property="og:image" content="https://fintrack-dashboard-dusky.vercel.app/share.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="A month of expenses as slips of paper on a blue table, some of them stamped covered" />
+    <meta property="og:image:alt" content="A month of bills as slips of paper on a blue table, some of them stamped covered" />
     <meta name="twitter:card" content="summary_large_image" />
-    <style>
-      /* Shown until the app has loaded */
-      .boot { min-height: 100vh; background: #b1d9ff; color: #1a1446; font: 800 22px/1.2 Archivo, Arial, sans-serif; padding: 20px clamp(16px, 3vw, 40px); }
-      .boot div { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 90px; }
-      .boot i { height: 150px; border: 1.5px dashed #1a144690; }
-      .boot p { font-weight: 500; font-size: 16px; }
-    </style>
+    <style>html, body:has(#root:empty) { background: #b1d9ff; }</style>
   </head>
   <body>
-    <div id="root">
-      <div class="boot">
-        FinTrack
-        <div aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-        <p>Laying out the month…</p>
-        <noscript><p>FinTrack needs JavaScript to run.</p></noscript>
-      </div>
-    </div>
+    <div id="root"></div>
+    <noscript>FinTrack needs JavaScript to run.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -28,7 +28,7 @@ describe('ExpenseList', () => {
         <ExpenseList />
       </Provider>
     );
-    expect(screen.getByText('No expenses recorded yet')).toBeInTheDocument();
+    expect(screen.getByText('No bills recorded yet')).toBeInTheDocument();
   });
 
   it('renders expense descriptions', () => {

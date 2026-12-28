@@ -33,15 +33,17 @@ const Paper = memo(({ item, slot, share, percent, since, picked, onPick }: {
       aria-pressed={picked} onClick={() => onPick(expense.id)}
       className={`paper tone-${expense.category}${since ? ' is-covered' : ''}`}
     >
-      <span className="paper-sheet">
-        <span className="wash" style={{ transform: `scaleY(${share})` }} />
-        <span className="paper-date">{shortDay(expense.date)}</span>
-        <Engraving expense={expense} />
-        <span className="paper-name">{expense.description}</span>
-        <b className="paper-amount" style={{ '--digits': amount.length } as CSSProperties}>{amount}</b>
-        <strong className="paper-part">{share > 0 && !since ? status : <span className="sr-only">{status}</span>}</strong>
+      <span className="paper-face">
+        <span className="paper-sheet">
+          <span className="wash" style={{ transform: `scaleY(${share})` }} />
+          <span className="paper-date">{shortDay(expense.date)}</span>
+          <Engraving expense={expense} />
+          <span className="paper-name">{expense.description}</span>
+          <b className="paper-amount" style={{ '--digits': amount.length } as CSSProperties}>{amount}</b>
+          <strong className="paper-part">{share > 0 && !since ? status : <span className="sr-only">{status}</span>}</strong>
+        </span>
+        <Stamp />
       </span>
-      <Stamp />
     </button>
   );
 });
@@ -54,11 +56,11 @@ const PaperWall = ({ items, days, index, picked, onPick, showBills }: PaperWallP
   const windowed = items.length > 32;
   const start = windowed ? Math.max(0, day.covered - 4) : 0;
   return (
-    <div className="paper-wall" data-open={Math.min(2, open)} data-stack={Math.min(day.covered, 3)} role="group" aria-label="Expenses, oldest first">
+    <div className="paper-wall" data-open={Math.min(2, open)} data-stack={Math.min(day.covered, 3)} role="group" aria-label="Bills, oldest first">
       <div className="backing is-covered" aria-hidden="true" />
       {items.slice(start, windowed ? day.covered + 4 : items.length).map((item, offset) => {
         const i = start + offset;
-        const slot = Math.max(-2, Math.min(2, i - day.covered));
+        const slot = Math.max(-3, Math.min(2, i - day.covered));
         const here = i < day.arrived;
         return (
           <Paper key={item.expense.id} item={item} slot={here ? slot : 2}
@@ -67,7 +69,7 @@ const PaperWall = ({ items, days, index, picked, onPick, showBills }: PaperWallP
             picked={picked === item.expense.id} onPick={onPick} />
         );
       })}
-      {open > 2 && <button className="extra" onClick={showBills}>+{open - 2} more</button>}
+      {open > 2 && <button className="extra" onClick={showBills}>+{open - 2} open</button>}
     </div>
   );
 };

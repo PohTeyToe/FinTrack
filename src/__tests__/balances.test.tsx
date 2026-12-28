@@ -1,7 +1,9 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import App from '../App';
-import { resetDemoData } from '../store/store';
+import { holdingsCloses } from '../data/sampleData';
+import { formatChange, formatCurrency } from '../utils/formatters';
+import { resetDemoData, store } from '../store/store';
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -21,7 +23,11 @@ it('reconciles the sample cards, chart, category totals and monthly filter', () 
   const slider = screen.getByRole('slider', { name: 'Day of the month' });
   fireEvent.change(slider, { target: { value: '26' } });
   fireEvent.click(screen.getByRole('link', { name: '5 holdings' }));
-  expect(screen.getAllByText('$14,570.72')).toHaveLength(3);
+  const totals = within(screen.getByRole('region', { name: 'Portfolio totals' }));
+  expect(totals.getByText('Total Value').nextElementSibling).toHaveTextContent('$14,570.72');
+  expect(totals.getByText('Total Invested').nextElementSibling).toHaveTextContent('$11,593.10');
+  expect(screen.getAllByText('$14,570.72')).toHaveLength(1);
+  expect(screen.getAllByText('+$166.22')).toHaveLength(1);
   expect(screen.getByText('$2,977.62')).toBeVisible();
   expect(screen.getByText('+$166.22')).toBeVisible();
   expect(screen.getByText('+1.15%')).toBeVisible();
@@ -35,8 +41,10 @@ it('reconciles the sample cards, chart, category totals and monthly filter', () 
     }
   };
   expect(screen.queryByRole('list', { name: 'Spending by category in December' })).toBeNull();
-  expect(screen.getByText('$21.07')).toBeVisible();
-  expect(screen.getByText('$927.47')).toBeVisible();
+  const billTotals = within(screen.getByRole('region', { name: 'Bill coverage' }));
+  expect(billTotals.getByText('Still to cover').nextElementSibling).toHaveTextContent('$21.07');
+  expect(billTotals.getByText('Spent').nextElementSibling).toHaveTextContent('$927.47');
+  expect(billTotals.getByText('Stock change since Nov 30').nextElementSibling).toHaveTextContent('+$906.40');
   fireEvent.click(screen.getAllByText('View all →')[1]);
   checkCategories();
   expect(screen.getAllByText('$927.47')).toHaveLength(2);
@@ -48,7 +56,7 @@ it('reconciles the sample cards, chart, category totals and monthly filter', () 
   }
   fireEvent.change(filter, { target: { value: 'all' } });
   expect(screen.getByText('$2,871.08')).toBeVisible();
-  expect(screen.getByText('51 transactions')).toBeVisible();
+  expect(screen.getByText('51 bills')).toBeVisible();
 });
 
 it('refreshes the selected month and options when a tab reopens in January', () => {
@@ -57,8 +65,53 @@ it('refreshes the selected month and options when a tab reopens in January', () 
   vi.setSystemTime(new Date(2027, 0, 1, 0, 1));
   act(() => { document.dispatchEvent(new Event('visibilitychange')); });
   expect(screen.getByRole('combobox')).toHaveValue('2027-01');
-  expect(screen.getByText('1 transaction')).toBeVisible();
+  expect(screen.getByText('1 bill')).toBeVisible();
   expect(screen.getByText('This Month').nextElementSibling).toHaveTextContent('$45.00');
   expect(screen.getByText('Total Spending').nextElementSibling).toHaveTextContent('$45.00');
   expect(screen.getByText('-$45.00')).toBeVisible();
+});
+
+it('reconciles every displayed day against closing values and the individual bills in cents', () => {
+  window.history.replaceState(null, '', '/');
+  render(<App />);
+  const { portfolio, expenses } = store.getState();
+  const closes = holdingsCloses(portfolio.holdings, new Date(2026, 11, 27, 10));
+  const closeAt = (date: string) => closes.slice().reverse().find(close => close.date <= date)!.value;
+  for (const [month, last] of [['12', 27], ['11', 30], ['10', 31]] as const) {
+    if (month !== '12') fireEvent.click(screen.getByRole('button', { name: 'Earlier month' }));
+    const slider = screen.getByRole('slider', { name: 'Day of the month' });
+    const start = `2026-${month}`;
+    const before = closeAt(start);
+    for (let d = 1; d <= last; d++) {
+      fireEvent.change(slider, { target: { value: String(d - 1) } });
+      const date = `${start}-${String(d).padStart(2, '0')}`;
+      const gain = closeAt(date) - before;
+      const bills = expenses.expenses.filter(b => b.date.startsWith(start) && b.date <= date).reverse();
+      let spent = 0;
+      let covered = 0;
+      for (const bill of bills) {
+        spent += Math.round(bill.amount * 100);
+        if (spent <= gain) covered++;
+      }
+      const count = `${covered} of ${bills.length} ${bills.length === 1 ? 'bill' : 'bills'}`;
+      expect(slider.getAttribute('aria-valuetext'), date).toContain(
+        `stocks ${formatChange(gain / 100)}, spent ${formatCurrency(spent / 100)}, ${count} covered`);
+      expect(document.querySelector('.desk-head h2'), date).toHaveTextContent(`Stocks covered ${count}`);
+      expect(document.querySelector('.paper[data-slot="0"] .paper-name')?.textContent, date).toBe(bills[covered]?.description);
+    }
+  }
+});
+
+it('shows bills only through the snapshot date and recomputes their coverage', () => {
+  window.history.replaceState(null, '', '/#holdings');
+  render(<App />);
+  const slider = screen.getByRole('slider', { name: 'Day of the month' });
+  fireEvent.change(slider, { target: { value: '0' } });
+  const holdings = within(document.getElementById('holdings')!);
+  expect(holdings.getByText('Dec 1 snapshot')).toBeVisible();
+  expect(holdings.queryByText('98% covered')).toBeNull();
+  expect(holdings.queryByText('Dec 23, 2026')).toBeNull();
+  fireEvent.change(slider, { target: { value: '22' } });
+  expect(holdings.getByText('49% covered')).toBeVisible();
+  expect(holdings.queryByText('98% covered')).toBeNull();
 });

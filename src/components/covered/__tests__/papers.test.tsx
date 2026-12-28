@@ -46,7 +46,7 @@ it('tracks a pull from the paper or grip without jumping, and lets the browser c
     const [index, setIndex] = useState(5);
     return (
       <DayStrip days={days} index={index} onChange={setIndex}>
-        <div className="paper-wall"><button type="button">Receipt</button></div>
+        <div className="paper-wall"><button className="paper" type="button"><span className="paper-face">Receipt</span></button></div>
       </DayStrip>
     );
   };
@@ -59,9 +59,16 @@ it('tracks a pull from the paper or grip without jumping, and lets the browser c
   const send = (target: Element, type: string, x: number, y = 40, id = 1) =>
     fireEvent(target, new PointerEvent(type, { clientX: x, clientY: y, pointerId: id, pointerType: 'touch', isPrimary: id === 1, bubbles: true }));
 
+  const sheet = receipt.querySelector<HTMLElement>('.paper-face')!;
   send(receipt, 'pointerdown', 118);
+  send(receipt, 'pointermove', 122);
+  expect(sheet).toHaveAttribute('data-held');
+  expect(sheet.style.transform).toMatch(/translate3d\(3\..*rotate\(0\./);
+  expect(slider).toHaveValue('5');
   send(receipt, 'pointermove', 119, 100);
   send(receipt, 'pointercancel', 119);
+  expect(sheet).not.toHaveAttribute('data-held');
+  expect(sheet.style.transform).toBe('');
   expect(slider).toHaveValue('5');
   send(receipt, 'pointerdown', 118);
   send(receipt, 'pointermove', 178);

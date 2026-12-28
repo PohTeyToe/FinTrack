@@ -81,7 +81,7 @@ const Spending = () => {
               ))}
               <option value="all">All months</option>
             </select>
-            <Button size="lg" data-add className="grow lg:grow-0" onClick={() => setIsAddExpenseOpen(true)}>Add Expense</Button>
+            <Button size="lg" data-add className="grow lg:grow-0" onClick={() => setIsAddExpenseOpen(true)}>Add bill</Button>
           </div>
         </div>
       </div>
@@ -96,7 +96,7 @@ const Spending = () => {
               <div>
                 <p>{selectedMonth === 'all' ? 'Nothing to sort yet.' : 'Nothing was spent this month.'}</p>
                 <button onClick={() => setIsAddExpenseOpen(true)} className="link mt-2">
-                  Add your first expense →
+                  Add your first bill →
                 </button>
               </div>
             )}
@@ -111,10 +111,7 @@ const Spending = () => {
 
         <section>
           <div className="mb-4 flex items-baseline justify-between">
-            <h2 className="display text-3xl">Expenses</h2>
-            <span className="font-semibold text-muted">
-              {filteredExpenses.length} {filteredExpenses.length === 1 ? 'transaction' : 'transactions'}
-            </span>
+            <h2 className="display text-3xl">{filteredExpenses.length} {filteredExpenses.length === 1 ? 'bill' : 'bills'}</h2>
           </div>
           <ExpenseList expenses={filteredExpenses} covers={covers} />
         </section>
@@ -123,7 +120,7 @@ const Spending = () => {
       <Modal
         isOpen={isAddExpenseOpen}
         onClose={() => setIsAddExpenseOpen(false)}
-        title="Add New Expense"
+        title="Add a bill"
       >
         <ExpenseForm initialDate={initialDate} onSuccess={handleExpenseAdded} />
       </Modal>

@@ -4,18 +4,18 @@ Explore a sample portfolio and three months of spending in React. A separate Dja
 
 [Open the live demo](https://fintrack-dashboard-dusky.vercel.app)
 
-The live demo uses made-up prices, holdings and expenses. It runs entirely in your browser. No sign-in or market feed is needed.
+The live demo uses made-up prices, holdings and bills. It runs entirely in your browser. No sign-in or market feed is needed.
 
-**Try it.** Drag the date or a bill sideways. Yellow shows what's still open. Green rises as your stocks gain, filling the oldest bill first. A full bill gets stamped. If prices fall, stamps come off again. It's all on paper. Nothing is sold.
+**Try it.** The date rolls forward to today. Grab it or pull a bill sideways to explore the month. Yellow shows what's still open. Green rises as your stocks gain, filling the oldest bill first. A full bill gets stamped. If prices fall, stamps can come off again. It's all on paper. Nothing is sold.
 
-Tap the covered count to find a bill and follow it through the month. Open **holdings** for that day's numbers and your latest portfolio. You can also use the arrow keys on the date or press Play.
+Tap **All bills** to find a bill and follow it through the month. Open **holdings** for that day's numbers and your latest portfolio. You can also use the arrow keys on the date or press Play.
 
-![Two open bills beside a stack of covered receipts. Home supplies is partly covered.](./screenshots/dashboard.png)
+![Two open bills beside a stack of covered receipts. Groceries are partly covered.](./screenshots/dashboard.png)
 
 <details>
 <summary>Spending, watchlist and phone</summary>
 
-![Spending by category beside the list of expenses](./screenshots/spending.png)
+![Spending by category beside the list of bills](./screenshots/spending.png)
 ![The watchlist in order of each stock's move](./screenshots/watchlist.png)
 <img src="./screenshots/phone.png" alt="The dashboard on a phone" width="320" />
 
@@ -26,7 +26,7 @@ Tap the covered count to find a bill and follow it through the month. Open **hol
 - **Bill coverage** uses the shares you hold now. It compares their value each day to the last close before the month began. Gains must make up any loss before they can cover a bill.
 - **Portfolio:** total value, gain, day change, and a chart of current shares at historical sample prices over a week, month, three months or 52 weeks
 - **Holdings:** add stocks from a built-in list of 12 at sample prices, remove them, and see the gain on each
-- **Spending:** add and delete expenses, see when each one was covered, a month's total by category, and a comparison with the month before
+- **Spending:** add and delete bills, see when each one was covered, a month's total by category, and a comparison with the month before
 - **Watchlist:** add and remove stocks, see them in order of the day's move or of the move since any close in the past month, and add a watched stock to the portfolio
 - **Your changes** stay in local storage for the current month when the browser allows it, and the page says so when it does not. Undo the latest change within 10 seconds or use Reset demo data to start fresh.
 
@@ -270,7 +270,7 @@ cd backend && pytest
 - Values are in USD. The demo rounds every sample price, purchase and position to cents, with half cents rounded up. Day change compares the latest two position values. Percentage gains use cost as the denominator, while day changes use the previous value.
 - The starting positions cost $11,593.10 and are worth $14,570.72, a gain of $2,977.62 (25.68%). Choose 1Y on the portfolio chart to see the same change. The gain uses your cost, while the chart reprices your current shares over the entire period.
 - Spending follows local calendar dates. The demo starts with two full months and the current month through today. This month's percentage compares the same days of the previous month. Its full total is also shown. Screenshots reflect the day they were captured.
-- [Dashboard checks](./src/__tests__/balances.test.tsx) pin a sample date. [API checks](./backend/analytics/tests/test_reconciliation.py) use the separate November 2025 spending fixture and reconcile the CSVs with the API. The two samples have different holdings.
+- [Dashboard checks](./src/__tests__/balances.test.tsx) reconcile each day of three sample months against the closing prices and individual bills. [API checks](./backend/analytics/tests/test_reconciliation.py) use the separate November 2025 spending fixture and reconcile the CSVs with the API. The two samples have different holdings.
 
 ## Known Issues
 

@@ -27,8 +27,10 @@ afterEach(() => {
 
 it('answers a drag with what was covered by that day', () => {
   at(dec27);
-  expect(headline()).toHaveTextContent('2 bills open');
-  expect(slider()).toHaveAttribute('aria-valuetext', 'Dec 21: stocks +$727.68, spent $775.97, 11 of 13 expenses covered');
+  expect(headline()).toHaveTextContent('Stocks covered 14 of 16 bills');
+  goTo(21);
+  expect(headline()).toHaveTextContent('Stocks covered 11 of 13 bills');
+  expect(slider()).toHaveAttribute('aria-valuetext', 'Dec 21: stocks +$727.68, spent $775.97, 11 of 13 bills covered');
   const supplies = screen.getByRole('button', { name: /Home supplies.*62% covered/ });
   expect(supplies.querySelector('.wash')).toHaveStyle({ transform: `scaleY(${3891 / 6180})` });
   expect(screen.getByRole('button', { name: /Ride share.*not covered/ })).toBeInTheDocument();
@@ -36,27 +38,31 @@ it('answers a drag with what was covered by that day', () => {
   expect(supplies).toHaveClass('is-covered');
   expect(supplies).toHaveAccessibleName(/covered since Dec 22/);
   goTo(23);
-  expect(headline()).toHaveTextContent('1 bill open');
+  expect(headline()).toHaveTextContent('Stocks covered 14 of 15 bills');
   goTo(24);
   expect(supplies).not.toHaveClass('is-covered');
   expect(supplies).toHaveAccessibleName(/83% covered/);
   goTo(27);
-  expect(slider()).toHaveAttribute('aria-valuetext', 'Dec 27: stocks +$906.40, spent $927.47, 14 of 16 expenses covered');
+  expect(slider()).toHaveAttribute('aria-valuetext', 'Dec 27: stocks +$906.40, spent $927.47, 14 of 16 bills covered');
   expect(screen.getByRole('button', { name: /Grocery shopping.*98% covered/ })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /Lunch takeout.*not covered/ })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'All bills' }));
+  const bill = within(screen.getByRole('dialog')).getByRole('button', { name: /Grocery shopping.*98% covered/ });
+  expect(parseFloat(bill.style.getPropertyValue('--filled'))).toBeCloseTo(8936 / 9083 * 100);
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
   goTo(10);
-  expect(headline()).toHaveTextContent('All covered');
-  expect(slider()).toHaveAttribute('aria-valuetext', expect.stringContaining('7 of 7 expenses covered'));
+  expect(headline()).toHaveTextContent('Stocks covered 7 of 7 bills');
+  expect(slider()).toHaveAttribute('aria-valuetext', expect.stringContaining('7 of 7 bills covered'));
   goTo(14);
-  expect(headline()).toHaveTextContent('8 bills open');
-  expect(slider()).toHaveAttribute('aria-valuetext', expect.stringContaining('2 of 10 expenses covered'));
-  fireEvent.click(screen.getByRole('button', { name: '+6 more' }));
+  expect(headline()).toHaveTextContent('Stocks covered 2 of 10 bills');
+  expect(slider()).toHaveAttribute('aria-valuetext', expect.stringContaining('2 of 10 bills covered'));
+  fireEvent.click(screen.getByRole('button', { name: '+6 open' }));
   const list = within(screen.getByRole('dialog'));
   expect(list.getByRole('button', { name: /Electric bill.*Open/ })).toBeInTheDocument();
   fireEvent.click(list.getByRole('button', { name: /Home supplies.*Still to come/ }));
   expect(screen.getByRole('button', { name: /Clear selected bill/ })).toHaveTextContent('Still to come');
   goTo(1);
-  expect(slider()).toHaveAttribute('aria-valuetext', expect.stringContaining('1 of 1 expense covered'));
+  expect(slider()).toHaveAttribute('aria-valuetext', expect.stringContaining('1 of 1 bill covered'));
 });
 
 it('says it is a gain on paper, and never that anything was paid', () => {
@@ -70,7 +76,8 @@ it('shows what the portfolio was worth that day and what moved it', () => {
   goTo(27);
   details();
   expect(screen.getByText('NVDA +$128.50')).toBeVisible();
-  expect(screen.getByText(/\+\$166\.22 \(\+1\.15%\)/)).toHaveTextContent('on Dec 25');
+  expect(screen.getByText('Latest prices · Dec 25')).toBeVisible();
+  expect(screen.getByText('+$166.22')).toBeVisible();
   goTo(14);
   expect(screen.getByText(/^-\$1\d\d\.\d\d \(-1\.\d\d%\)/)).toHaveTextContent('on Dec 14');
   expect(screen.getByText(/^[A-Z]+ -\$\d+\.\d\d$/)).toBeVisible();
@@ -87,8 +94,9 @@ it('keeps the day when opening and closing the original holdings address', () =>
   expect(screen.getByText('$45.87')).toBeVisible();
   fireEvent.click(screen.getByRole('link', { name: 'Back to bills' }));
   expect(window.location.hash).toBe('');
+  expect(screen.getByRole('link', { name: '5 holdings' })).toHaveFocus();
   expect(screen.queryByText('Total Value')).not.toBeInTheDocument();
-  expect(slider()).toHaveAttribute('aria-valuetext', 'Dec 23: stocks +$862.00, spent $907.87, 14 of 15 expenses covered');
+  expect(slider()).toHaveAttribute('aria-valuetext', 'Dec 23: stocks +$862.00, spent $907.87, 14 of 15 bills covered');
 });
 
 it('puts a loss in front of the expenses and says how far short the month is', () => {
@@ -97,10 +105,10 @@ it('puts a loss in front of the expenses and says how far short the month is', (
   fireEvent.click(earlier);
   fireEvent.click(earlier);
   expect(earlier).toBeDisabled();
-  expect(slider()).toHaveAttribute('aria-valuetext', 'Oct 31: stocks -$126.48, spent $970.47, 0 of 18 expenses covered');
+  expect(slider()).toHaveAttribute('aria-valuetext', 'Oct 31: stocks -$126.48, spent $970.47, 0 of 18 bills covered');
   details();
   expect(screen.getByText(/Your stocks are down/)).toHaveTextContent(/\$\d+\.\d\d since Sep 30/);
-  expect(screen.getByText(/^\$1,\d+\.\d\d to go$/)).toBeInTheDocument();
+  expect(screen.getByText(/^\$1,\d+\.\d\d to cover all bills$/)).toBeInTheDocument();
 });
 
 it('itemizes a deep loss by stock, and the items add up to it', () => {
@@ -123,7 +131,7 @@ it('covers nothing without holdings, and says what to do', () => {
   for (const symbol of ['AAPL', 'GOOGL', 'MSFT', 'TSLA', 'NVDA']) {
     fireEvent.click(screen.getByRole('button', { name: `Remove ${symbol}` }));
   }
-  expect(headline()).toHaveTextContent('16 bills open');
+  expect(headline()).toHaveTextContent('Stocks covered 0 of 16 bills');
   expect(screen.getByText(/You hold no stocks/)).toBeInTheDocument();
 });
 
@@ -131,7 +139,9 @@ it('has something to say about a month without expenses', () => {
   at(dec27);
   act(() => { store.dispatch(setExpenses([])); });
   expect(headline()).toHaveTextContent('No bills');
-  expect(screen.getByRole('link', { name: 'Add an expense' })).toHaveAttribute('href', '/spending?month=2026-12');
+  expect(screen.queryByText(/0 of 0/)).toBeNull();
+  expect(slider().getAttribute('aria-valuetext')).not.toContain('0 of 0');
+  expect(screen.getByRole('link', { name: 'Add a bill' })).toHaveAttribute('href', '/spending?month=2026-12');
 });
 
 it('reaches back to an older month once it has an expense', () => {
@@ -140,21 +150,98 @@ it('reaches back to an older month once it has an expense', () => {
   const earlier = screen.getByRole('button', { name: 'Earlier month' });
   for (let i = 0; i < 5; i++) fireEvent.click(earlier);
   expect(earlier).toBeDisabled();
-  expect(slider()).toHaveAttribute('aria-valuetext', expect.stringMatching(/^Jul 31: .* of 1 expense covered/));
+  expect(slider()).toHaveAttribute('aria-valuetext', expect.stringMatching(/^Jul 31: .* of 1 bill covered/));
 });
 
-it('opens on the month before while a new one has hardly begun, and comes back with the data', () => {
-  at(new Date(2027, 0, 2, 10));
-  expect(slider()).toHaveAttribute('aria-valuetext', expect.stringMatching(/^Dec /));
+it.each([
+  [2026, 11, 27], [2026, 11, 28], [2026, 11, 30], [2027, 0, 1], [2027, 0, 2], [2027, 0, 20],
+])('opens on the latest calendar day (%i, month index %i, day %i)', (year, month, day) => {
+  at(new Date(year, month, day, 10));
+  const date = month ? 'Dec' : 'Jan';
+  expect(slider()).toHaveValue(String(day - 1));
+  expect(slider().getAttribute('aria-valuetext')).toMatch(new RegExp(`^${date} ${day}:`));
+});
+
+it('finishes the introduction on today and skips it on return from Spending', () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  at(dec27);
+  expect(slider()).toHaveValue('23');
+  act(() => vi.advanceTimersByTime(300));
+  expect(slider()).toHaveValue('24');
+  act(() => vi.advanceTimersByTime(300));
+  act(() => vi.advanceTimersByTime(300));
+  expect(slider()).toHaveValue('26');
+  fireEvent.click(screen.getByRole('link', { name: 'Spending' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Dashboard' }));
+  expect(slider()).toHaveValue('26');
+});
+
+it('hands the date to the first touch and leaves it there', () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  at(dec27);
+  const day = slider().getAttribute('aria-valuetext');
+  fireEvent.pointerDown(document.querySelector('.grip')!, { pointerType: 'touch', pointerId: 3 });
+  act(() => vi.advanceTimersByTime(2000));
+  expect(slider()).toHaveAttribute('aria-valuetext', day);
+});
+
+it('keeps the day when a stock is removed before the date is touched', () => {
+  at(dec27);
+  details();
+  fireEvent.click(screen.getByRole('button', { name: 'Remove AAPL' }));
+  expect(slider()).toHaveValue('26');
+  expect(screen.getByText('Dec 27 snapshot')).toBeVisible();
+  expect(slider().getAttribute('aria-valuetext')).not.toContain('+$906.40');
+});
+
+it('enters Holdings on the first phone tap and skips to content without closing it', () => {
+  vi.stubGlobal('innerWidth', 390);
+  vi.stubGlobal('innerHeight', 844);
+  let paint: FrameRequestCallback | undefined;
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { paint = callback; return 1; });
+  const scroll = vi.fn();
+  const original = HTMLElement.prototype.scrollIntoView;
+  HTMLElement.prototype.scrollIntoView = scroll;
+  try {
+    at(dec27);
+    const link = screen.getByRole('link', { name: '5 holdings' });
+    fireEvent.pointerDown(link, { pointerType: 'touch' });
+    fireEvent.pointerUp(link, { pointerType: 'touch' });
+    fireEvent.click(link);
+    const holdings = document.getElementById('holdings');
+    expect(holdings).toHaveFocus();
+    expect(scroll).not.toHaveBeenCalled();
+    paint?.(16);
+    expect(scroll.mock.contexts).toContain(holdings);
+    expect(scroll).toHaveBeenCalledWith({ behavior: 'instant', block: 'start' });
+    fireEvent.click(screen.getByRole('link', { name: 'Skip to content' }));
+    expect(screen.getByRole('main')).toHaveFocus();
+    expect(window.location.hash).toBe('#holdings');
+    expect(holdings).toBeInTheDocument();
+  } finally {
+    HTMLElement.prototype.scrollIntoView = original;
+  }
+});
+
+it('returns focus to a chosen bill when its readout is cleared', () => {
+  at(dec27);
+  const grocery = screen.getByRole('button', { name: /Grocery shopping.*98% covered/ });
+  fireEvent.click(grocery);
+  const clear = screen.getByRole('button', { name: /Clear selected bill/ });
+  clear.focus();
+  fireEvent.click(clear);
+  expect(grocery).toHaveFocus();
 });
 
 it('stays on this month once the visitor has added or deleted something in it', () => {
   at(new Date(2027, 0, 2, 10));
-  expect(slider()).toHaveAttribute('aria-valuetext', expect.stringMatching(/^Dec /));
+  expect(slider()).toHaveAttribute('aria-valuetext', expect.stringMatching(/^Jan 2:/));
   act(() => { store.dispatch(addExpense({ amount: 5, category: 'food', description: 'Mine', date: '2027-01-02' })); });
   expect(slider()).toHaveAttribute('aria-valuetext', expect.stringMatching(/^Jan 2:/));
   act(resetDemoData);
-  expect(slider()).toHaveAttribute('aria-valuetext', expect.stringMatching(/^Dec /));
+  expect(slider()).toHaveAttribute('aria-valuetext', expect.stringMatching(/^Jan 2:/));
   act(() => { store.dispatch(removeExpense(store.getState().expenses.expenses[0].id)); });
   expect(slider()).toHaveAttribute('aria-valuetext', expect.stringMatching(/^Jan 2:/));
 });
@@ -166,7 +253,7 @@ it('opens the empty month it was asked from on the spending page', () => {
   fireEvent.click(earlier);
   fireEvent.click(earlier);
   expect(headline()).toHaveTextContent('No bills');
-  fireEvent.click(screen.getByRole('link', { name: 'Add an expense' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Add a bill' }));
   expect(screen.getByRole('combobox')).toHaveValue('2026-10');
 });
 
