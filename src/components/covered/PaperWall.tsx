@@ -5,10 +5,20 @@ import { shortDay } from '../../utils/shortDay';
 import { Engraving } from './Engraving';
 
 interface PaperWallProps {
+  count: React.RefObject<HTMLSpanElement>;
   items: MonthItem[];
   days: MonthDay[];
   index: number;
 }
+
+// The full description is still read aloud and shown in Spending.
+const shortNames = new Map(Object.entries({
+  'Phone bill': 'Phone', 'Grocery shopping': 'Groceries', 'Monthly transit pass': 'Transit',
+  'Streaming subscription': 'Streaming', 'Restaurant dinner': 'Dinner', 'Internet bill': 'Internet',
+  'Video game': 'Game', 'Electric bill': 'Power', 'Coffee shop': 'Coffee', 'Home supplies': 'Supplies',
+  'Water bill': 'Water', 'Lunch takeout': 'Lunch', 'Concert tickets': 'Concert', 'Movie tickets': 'Movies',
+  'Personal care': 'Care',
+}));
 
 // Choose the largest slips that fit the whole month. Changing the day never changes the grid.
 function fitPapers(wall: HTMLElement, count: number) {
@@ -27,14 +37,15 @@ function fitPapers(wall: HTMLElement, count: number) {
   }
   const rows = Math.ceil(count / columns);
   const best = Math.min(width / columns, height / rows);
+  wall.style.setProperty('--rows', String(rows));
   wall.style.setProperty('--columns', String(columns));
-  wall.style.setProperty('--width', Math.min(width / columns, best * 1.12, 300) + 'px');
+  wall.style.setProperty('--width', Math.min(width / columns, best * 1.32, 300) + 'px');
   wall.style.setProperty('--height', Math.min(height / rows, best * 1.52, 380) + 'px');
 }
 
 // The level counts full bills plus the fraction of the next one. On each frame,
 // update only the papers crossed since the previous frame.
-function useLevel(wall: React.RefObject<HTMLDivElement>, items: MonthItem[], day: MonthDay) {
+function useLevel(wall: React.RefObject<HTMLDivElement>, items: MonthItem[], day: MonthDay, count: PaperWallProps['count']) {
   const target = day.covered + (day.covered < day.arrived ? coveredShare(items[day.covered], day) : 0);
   const current = useRef({ items, level: target });
 
@@ -52,7 +63,11 @@ function useLevel(wall: React.RefObject<HTMLDivElement>, items: MonthItem[], day
         const share = Math.max(0, Math.min(1, level - i));
         washes[i].style.transform = `scaleY(${share})`;
         washes[i].toggleAttribute('data-full', share === 1);
+        washes[i].toggleAttribute('data-almost', level === target && share >= .85 && share < 1);
       }
+      // Paint the number in the same frame as the ticks, even on a reversal.
+      const full = String(Math.floor(level));
+      if (count.current && count.current.textContent !== full) count.current.textContent = full;
       current.current.level = level;
     }
 
@@ -69,10 +84,10 @@ function useLevel(wall: React.RefObject<HTMLDivElement>, items: MonthItem[], day
     }
     let frame = requestAnimationFrame(advance);
     return () => cancelAnimationFrame(frame);
-  }, [items, target, day.arrived, wall]);
+  }, [items, target, day.arrived, wall, count]);
 }
 
-const PaperWall = ({ items, days, index }: PaperWallProps) => {
+const PaperWall = ({ items, days, index, count }: PaperWallProps) => {
   const wall = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const node = wall.current!;
@@ -85,29 +100,25 @@ const PaperWall = ({ items, days, index }: PaperWallProps) => {
   }, [items.length]);
 
   const day = days[index];
-  useLevel(wall, items, day);
+  useLevel(wall, items, day, count);
 
   return (
     <div className="paper-wall" ref={wall} role="group" aria-label="Bills, oldest first">
-      {items.map((item, i) => {
+      {items.slice(0, day.arrived).map(item => {
         const { expense } = item;
         const amount = formatCurrency(expense.amount);
         const since = coveredSince(item, days, index);
         const percent = coveredPercent(item, day);
         const status = since ? `covered since ${shortDay(since)}` : percent ? `${percent}% covered` : 'not covered';
-        const upcoming = i >= day.arrived;
         return (
-          <div key={expense.id} className={`paper tone-${expense.category}`} data-future={upcoming || undefined}
-            role="img" aria-hidden={upcoming || undefined}
-            aria-label={upcoming ? undefined : `${shortDay(expense.date)} ${expense.description} ${amount}, ${status}`}
+          <div key={expense.id} className="paper" role="img"
+            aria-label={`${shortDay(expense.date)} ${expense.description} ${amount}, ${status}`}
             style={{ '--digits': amount.length } as CSSProperties}>
             <div className="paper-sheet">
-              {!upcoming && <>
-                <div className="wash" />
-                <Engraving expense={expense} />
-                <span className="paper-name">{expense.description}</span>
-                <b className="paper-amount">{amount}</b>
-              </>}
+              <div className="wash" />
+              <Engraving expense={expense} />
+              <span className="paper-name">{shortNames.get(expense.description) ?? expense.description}</span>
+              <b className="paper-amount">{amount}</b>
             </div>
           </div>
         );

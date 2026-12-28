@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { SampleStock, searchStocks } from '../../data/sampleData';
+import { quoteOf, SampleStock, searchStocks } from '../../data/sampleData';
 import { formatCurrency, formatPercent } from '../../utils/formatters';
 import { useTradingDay } from '../../hooks/useTradingDay';
 import Input from './Input';
@@ -17,7 +17,7 @@ const StockPicker = ({ selected, onSelect, unavailable }: StockPickerProps) => {
   const { isToday } = useTradingDay();
 
   if (selected) {
-    const changePercent = (selected.change / (selected.price - selected.change)) * 100;
+    const changePercent = quoteOf(selected).dailyChangePercent;
     return (
       <div>
         <div className="flex items-start justify-between gap-3">

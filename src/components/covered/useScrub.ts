@@ -19,7 +19,7 @@ export function useScrub(index: number, last: number, change: (day: number) => v
   const pull = useRef<Pull | null>(null);
 
   function release() {
-    cursor.current?.style.removeProperty('transform');
+    cursor.current?.style.removeProperty('--finger');
     pull.current = null;
   }
 
@@ -30,7 +30,7 @@ export function useScrub(index: number, last: number, change: (day: number) => v
 
   function move(e: PointerEvent, p: Pull) {
     const position = Math.max(0, Math.min(last, (e.clientX - p.left) / p.step));
-    cursor.current!.style.transform = `translate3d(${position * p.step}px,0,0)`;
+    cursor.current!.style.setProperty('--finger', `${position * p.step}px`);
     const day = Math.round(position);
     if (day === p.day) return;
     p.day = day;

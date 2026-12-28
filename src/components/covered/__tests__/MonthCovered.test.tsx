@@ -33,31 +33,31 @@ it('keeps each bill in its place through gains, losses and dates before its arri
   const original = Array.from(wall.children);
   expect(original).toHaveLength(16);
   expect(headline()).toHaveTextContent('Stocks covered 14 of 16 bills');
-  expect(original[14]).toHaveAccessibleName(/Grocery shopping.*98% covered/);
+  expect(original[14]).toHaveAccessibleName(/Grocery shopping.*42% covered/);
   expect(original[15]).toHaveAccessibleName(/Lunch takeout.*not covered/);
+  expect(original[1]).toHaveTextContent('Groceries');
+  expect(original[2]).toHaveTextContent('Transit');
+  expect(original[3]).toHaveTextContent('Streaming');
 
   goTo(21);
-  expect(headline()).toHaveTextContent('Stocks covered 11 of 13 bills');
-  expect(original[11]).toHaveAccessibleName(/Home supplies.*62% covered/);
-  expect(wall.querySelectorAll('[data-full]')).toHaveLength(11);
-  expect(original[15]).toHaveAttribute('data-future');
-  expect(original[15]).toHaveAttribute('aria-hidden', 'true');
-  expect(original[15]).not.toHaveTextContent('Lunch takeout');
+  expect(headline()).toHaveTextContent('Stocks covered 10 of 13 bills');
+  expect(original[10]).toHaveAccessibleName(/Grocery shopping.*57% covered/);
+  expect(wall.querySelectorAll('[data-full]')).toHaveLength(10);
+  expect(wall.children).toHaveLength(13);
   expect(within(wall).getAllByRole('img')).toHaveLength(13);
   goTo(22);
-  expect(original[11]).toHaveAccessibleName(/Home supplies.*covered since Dec 22/);
+  expect(original[10]).toHaveAccessibleName(/Grocery shopping.*covered since Dec 22/);
   goTo(23);
-  expect(headline()).toHaveTextContent('Stocks covered 14 of 15 bills');
-  goTo(24);
-  expect(original[11]).toHaveAccessibleName(/Home supplies.*83% covered/);
-  goTo(10);
-  expect(headline()).toHaveTextContent('Stocks covered 7 of 7 bills');
-  expect(wall.querySelectorAll('[data-full]')).toHaveLength(7);
+  expect(headline()).toHaveTextContent('Stocks covered 12 of 15 bills');
+  goTo(18);
+  expect(headline()).toHaveTextContent('Stocks covered 9 of 12 bills');
+  goTo(16);
+  expect(headline()).toHaveTextContent('Stocks covered 11 of 11 bills');
   goTo(1);
-  expect(within(wall).getAllByRole('img')).toHaveLength(1);
+  expect(wall.children).toHaveLength(1);
   goTo(27);
-  original.forEach((paper, i) => expect(wall.children[i]).toBe(paper));
-  expect(original[15]).toHaveAccessibleName(/Lunch takeout/);
+  expect(wall.children[0]).toBe(original[0]);
+  expect(wall.children[15]).toHaveAccessibleName(/Lunch takeout/);
 });
 
 it('shows the weekday even when weekend prices stay flat', () => {
@@ -65,10 +65,10 @@ it('shows the weekday even when weekend prices stay flat', () => {
   expect(screen.getByText('Sun Dec 27')).toBeVisible();
   goTo(26);
   expect(screen.getByText('Sat Dec 26')).toBeVisible();
-  expect(slider()).toHaveAttribute('aria-valuetext', expect.stringContaining('Sat Dec 26: stocks +$906.40'));
+  expect(slider()).toHaveAttribute('aria-valuetext', expect.stringContaining('Sat Dec 26: stocks +$856.09'));
   goTo(25);
   expect(screen.getByText('Fri Dec 25')).toBeVisible();
-  expect(screen.getByText('+$906.40')).toBeVisible();
+  expect(screen.getByText('+$856.09')).toBeVisible();
 });
 
 it('says it is a gain on paper, and never that anything was paid', () => {
@@ -81,11 +81,11 @@ it('shows what the portfolio was worth that day and what moved it', () => {
   at(dec27);
   goTo(27);
   details();
-  expect(screen.getByText('NVDA +$128.50')).toBeVisible();
+  expect(screen.getByText('MSFT +$46.32')).toBeVisible();
   expect(screen.getByText('Latest prices · Dec 25')).toBeVisible();
-  expect(screen.getByText('+$166.22')).toBeVisible();
-  goTo(14);
-  expect(screen.getByText(/^-\$1\d\d\.\d\d \(-1\.\d\d%\)/)).toHaveTextContent('on Dec 14');
+  expect(screen.getByText('+$58.63')).toBeVisible();
+  goTo(17);
+  expect(screen.getByText(/^-\$65\.88 \(-0\.\d\d%\)/)).toHaveTextContent('on Dec 17');
   expect(screen.getByText(/^[A-Z]+ -\$\d+\.\d\d$/)).toBeVisible();
   expect(screen.getByRole('link', { name: /Holdings/ })).toHaveAttribute('href', '/#holdings');
 });
@@ -97,27 +97,28 @@ it('keeps the day when opening and closing the original holdings address', () =>
   details();
   expect(window.location.hash).toBe('#holdings');
   expect(screen.getByText('Dec 23 snapshot')).toBeVisible();
-  expect(screen.getByText('$45.87')).toBeVisible();
+  expect(screen.getByText('$145.69')).toBeVisible();
   fireEvent.click(screen.getByRole('link', { name: 'Back to bills' }));
   expect(window.location.hash).toBe('');
   expect(screen.getByRole('link', { name: 'Holdings' })).toHaveFocus();
   expect(screen.queryByText('Total Value')).not.toBeInTheDocument();
-  expect(slider()).toHaveAttribute('aria-valuetext', 'Wed Dec 23: stocks +$862.00, spent $907.87, 14 of 15 bills covered');
+  expect(slider()).toHaveAttribute('aria-valuetext', 'Wed Dec 23: stocks +$762.18, spent $907.87, 12 of 15 bills covered');
 });
 
 it('puts a loss in front of the expenses and says how far short the month is', () => {
   at(dec27);
   goToMonth('2026-10');
-  expect(slider()).toHaveAttribute('aria-valuetext', 'Sat Oct 31: stocks -$126.48, spent $970.47, 0 of 18 bills covered');
+  goTo(22);
+  expect(slider()).toHaveAttribute('aria-valuetext', 'Thu Oct 22: stocks -$65.54, spent $849.01, 0 of 15 bills covered');
   details();
   expect(screen.getByText(/Your stocks are down/)).toHaveTextContent(/\$\d+\.\d\d since Sep 30/);
-  expect(screen.getByText('Still to cover').nextElementSibling).toHaveTextContent('$1,096.95');
+  expect(screen.getByText('Still to cover').nextElementSibling).toHaveTextContent('$914.55');
 });
 
 it('itemizes a deep loss by stock, and the items add up to it', () => {
   at(dec27);
   goToMonth('2026-10');
-  goTo(20);
+  goTo(21);
   details();
   const cents = (text: string) => Math.round(Number(text.replace(/[^\d.-]/g, '')) * 100);
   const items = within(screen.getByRole('list', { name: 'Change by stock' })).getAllByRole('listitem');
@@ -167,7 +168,7 @@ it('keeps the day when a stock is removed before the date is touched', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Remove AAPL' }));
   expect(slider()).toHaveValue('26');
   expect(screen.getByText('Dec 27 snapshot')).toBeVisible();
-  expect(slider().getAttribute('aria-valuetext')).not.toContain('+$906.40');
+  expect(slider().getAttribute('aria-valuetext')).not.toContain('+$856.09');
 });
 
 it('enters Holdings on the first phone tap and skips to content without closing it', () => {
@@ -245,17 +246,14 @@ it('keeps the chosen date across a visit to Spending', () => {
   expect(slider()).toHaveAttribute('aria-valuetext', snapshot);
 });
 
-it('keeps outlines before the first bill and leaves the wall empty only for a month without bills', () => {
+it('leaves space before the first bill and distinguishes a month without bills', () => {
   at(dec27);
   act(() => { store.dispatch(setExpenses([{ id: 'x', amount: 6, category: 'food', description: 'Lunch', date: '2026-12-07' }])); });
   goTo(1);
   expect(headline()).toHaveTextContent('No bills yet');
-  const outline = document.querySelector('.paper')!;
-  expect(outline).toHaveAttribute('data-future');
-  expect(outline).not.toHaveTextContent('Lunch');
-  expect(document.querySelector('.wash')).toBeNull();
+  expect(document.querySelector('.paper-wall')).toBeEmptyDOMElement();
   goTo(7);
-  expect(outline).toHaveAccessibleName(/Lunch/);
+  expect(document.querySelector('.paper')).toHaveAccessibleName(/Lunch/);
   goToMonth('2026-11');
   expect(headline()).toHaveTextContent('No bills');
   expect(document.querySelector('.paper')).toBeNull();
@@ -270,25 +268,32 @@ it('fills three bills in order and reverses from the visible level without a jum
   vi.stubGlobal('requestAnimationFrame', schedule);
   const cancel = vi.fn();
   vi.stubGlobal('cancelAnimationFrame', cancel);
-  const ticks = () => document.querySelectorAll('.wash[data-full]').length;
+  const ticks = () => {
+    const count = document.querySelectorAll('.wash[data-full]').length;
+    expect(headline()).toHaveTextContent(`Stocks covered ${count} of`);
+    return count;
+  };
   const fills = () => Array.from(document.querySelectorAll<HTMLElement>('.wash'), el => el.style.transform);
   try {
     at(dec27);
     expect(schedule).not.toHaveBeenCalled();
-    goTo(24);
+    goTo(22);
     advance!(300);
     expect(ticks()).toBe(11);
     now.mockReturnValue(300);
     goTo(25);
+    expect(ticks()).toBe(11);
+    advance!(340);
+    expect(document.querySelector('[data-almost]')).toBeNull();
     advance!(400);
     expect(ticks()).toBe(12);
     advance!(500);
     expect(ticks()).toBe(13);
     const midway = fills();
     now.mockReturnValue(500);
-    goTo(24);
+    goTo(22);
     expect(cancel).toHaveBeenCalled();
-    expect(fills()).toEqual(midway);
+    expect(fills()).toEqual(midway.slice(0, 14)); // the fifteenth bill has yet to arrive
     advance!(800);
     expect(ticks()).toBe(11);
     now.mockReturnValue(800);

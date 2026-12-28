@@ -145,13 +145,38 @@ const dinner = (
     <path d="M70 68l20-3m-11 10 17-4m-6-11 12-7m-7-3 5-6"/>
   </>
 );
+const book = (
+  <g transform="rotate(-6 80 53)">
+    <path d="M14 20h132v67q-33-8-66 6-32-14-66-6z" fill={ink}/>
+    <path d="M20 12q24-7 60 9 28-14 60-9v67q-35-4-60 9-26-13-60-9zM80 21v67"/>
+    <path d="M31 28q21-2 36 5M31 41q20-2 36 5M31 54q20-2 28 2M93 33q15-7 36-5M93 46q14-6 36-5M93 59q13-6 26-5"/>
+  </g>
+);
 const motifs: Record<string, JSX.Element> = {
-  'Ride share': cab, 'Home supplies': cleaning, 'Grocery shopping': groceries,
+  'Books': book, 'Ride share': cab, 'Home supplies': cleaning, 'Grocery shopping': groceries,
   'Phone bill': phone, 'Electric bill': bolt, 'Water bill': tap, 'Coffee shop': cup,
   'Video game': game, 'Monthly transit pass': bus, 'Internet bill': router,
   'Streaming subscription': television, 'Restaurant dinner': dinner,
 };
-const category = { bills: bolt, transport: cab, food: sandwich, entertainment: game, other: groceries };
+const ticket = (
+  <g transform="rotate(-12 80 53)">
+    <path fill={ink} d="M15 28h126v18q-16 13 0 26v17H15V72q16-13 0-26z"/>
+    <path d="M19 21h126v18q-16 13 0 26v17H19V65q16-13 0-26z"/>
+    <path d="M109 23v57" strokeDasharray="5 6"/>
+    <path d="M66 31l6 14 16 1-12 10 4 15-14-8-14 8 4-15-12-10 16-1z" fill={ink}/>
+    <path d="M119 33v37m7-37v37" strokeWidth="2"/>
+  </g>
+);
+const tag = (
+  <>
+    <path d="M26 60l60-42 37 7 6 38-60 40z" fill={ink}/>
+    <path d="M23 52l60-42 37 7 6 38-60 41z"/>
+    <path d="M44 54l37-26m-27 36 27-19m-19 28 36-26"/>
+    <circle cx="105" cy="32" r="6"/>
+    <path d="M105 32q29-43 43-20 12 23-24 24" fill="none"/>
+  </>
+);
+const category = { bills: bolt, transport: cab, food: sandwich, entertainment: ticket, other: tag };
 
 export const Engraving = memo(({ expense }: { expense: Expense }) => (
   <svg viewBox="0 0 160 106" aria-hidden="true" className="engraving" stroke={ink} strokeLinejoin="round"

@@ -1,3 +1,4 @@
+import { useLatestQuotes } from '../../hooks/usePortfolio';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../store/store';
 import { useTradingDay } from '../../hooks/useTradingDay';
@@ -8,7 +9,7 @@ const SHOWN = 4;
 
 /** The first few watched stocks, for the dashboard */
 const WatchPreview = () => {
-  const items = useSelector((state: RootState) => state.watchlist.items);
+  const items = useLatestQuotes(useSelector((state: RootState) => state.watchlist.items));
   const { date, isToday } = useTradingDay();
   if (!items.length) {
     return <p className="border-2 border-dashed border-ink px-6 py-10 text-center text-lg font-bold">No stocks in watchlist</p>;

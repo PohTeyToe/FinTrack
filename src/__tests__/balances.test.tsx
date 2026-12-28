@@ -27,10 +27,10 @@ it('reconciles the sample cards, chart, category totals and monthly filter', () 
   expect(totals.getByText('Total Value').nextElementSibling).toHaveTextContent('$14,570.72');
   expect(totals.getByText('Total Invested').nextElementSibling).toHaveTextContent('$11,593.10');
   expect(screen.getAllByText('$14,570.72')).toHaveLength(1);
-  expect(screen.getAllByText('+$166.22')).toHaveLength(1);
+  expect(screen.getAllByText('+$58.63')).toHaveLength(1);
   expect(screen.getByText('$2,977.62')).toBeVisible();
-  expect(screen.getByText('+$166.22')).toBeVisible();
-  expect(screen.getByText('+1.15%')).toBeVisible();
+  expect(screen.getByText('+$58.63')).toBeVisible();
+  expect(screen.getByText('+0.40%')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: '1Y' }));
   expect(screen.getByText(/past year/)).toHaveTextContent('+25.68%');
   expect(screen.getByText(/past sample prices/)).toHaveTextContent('$11,593.10');
@@ -42,9 +42,9 @@ it('reconciles the sample cards, chart, category totals and monthly filter', () 
   };
   expect(screen.queryByRole('list', { name: 'Spending by category in December' })).toBeNull();
   const billTotals = within(screen.getByRole('region', { name: 'Bill coverage' }));
-  expect(billTotals.getByText('Still to cover').nextElementSibling).toHaveTextContent('$21.07');
+  expect(billTotals.getByText('Still to cover').nextElementSibling).toHaveTextContent('$71.38');
   expect(billTotals.getByText('Spent').nextElementSibling).toHaveTextContent('$927.47');
-  expect(billTotals.getByText('Stock change since Nov 30').nextElementSibling).toHaveTextContent('+$906.40');
+  expect(billTotals.getByText('Stock change since Nov 30').nextElementSibling).toHaveTextContent('+$856.09');
   fireEvent.click(screen.getAllByText('View all →')[1]);
   checkCategories();
   expect(screen.getAllByText('$927.47')).toHaveLength(2);
@@ -83,8 +83,6 @@ it('reconciles every displayed day against closing values and the individual bil
     const start = `2026-${month}`;
     const before = closeAt(start);
     const wall = screen.getByRole('group', { name: 'Bills, oldest first' });
-    const monthBills = expenses.expenses.filter(b => b.date.startsWith(start)).reverse();
-    expect(wall.children).toHaveLength(monthBills.length);
     for (let d = 1; d <= last; d++) {
       fireEvent.change(slider, { target: { value: String(d - 1) } });
       const date = `${start}-${String(d).padStart(2, '0')}`;
@@ -114,9 +112,11 @@ it('reconciles every displayed day against closing values and the individual bil
         expect(share, date).toBeCloseTo(i < covered ? 1 : i === covered ? fraction : 0, 10);
         expect(fill.hasAttribute('data-full'), date).toBe(i < covered);
       });
-      expect(wall.querySelectorAll('[data-future]'), date).toHaveLength(monthBills.length - bills.length);
-      expect(Array.from(wall.querySelectorAll('.paper-name'), el => el.textContent), date)
-        .toEqual(bills.map(b => b.description));
+      expect(wall.children, date).toHaveLength(bills.length);
+      bills.forEach((bill, i) => {
+        expect(wall.children[i].getAttribute('aria-label'), date).toContain(bill.description);
+        expect(wall.children[i].querySelector('.paper-name')?.textContent, date).toBeTruthy();
+      });
     }
   }
 });
@@ -128,9 +128,9 @@ it('shows bills only through the snapshot date and recomputes their coverage', (
   fireEvent.change(slider, { target: { value: '0' } });
   const holdings = within(document.getElementById('holdings')!);
   expect(holdings.getByText('Dec 1 snapshot')).toBeVisible();
-  expect(holdings.queryByText('98% covered')).toBeNull();
+  expect(holdings.queryByText('42% covered')).toBeNull();
   expect(holdings.queryByText('Dec 23, 2026')).toBeNull();
-  fireEvent.change(slider, { target: { value: '22' } });
-  expect(holdings.getByText('49% covered')).toBeVisible();
-  expect(holdings.queryByText('98% covered')).toBeNull();
+  fireEvent.change(slider, { target: { value: '23' } });
+  expect(holdings.getByText('52% covered')).toBeVisible();
+  expect(holdings.queryByText('42% covered')).toBeNull();
 });

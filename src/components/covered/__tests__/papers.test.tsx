@@ -16,7 +16,7 @@ it('does not invite a drag when the month only has one day', () => {
 
 it('counts a part in whole cents and describes it on a picture', () => {
   const expense = { id: 'a', amount: 1, category: 'food' as const, description: 'Gum', date: '2026-12-01' };
-  render(<PaperWall items={[{ expense, cents: 100, before: 0 }]} days={[day('2026-12-01', 29, 100)]} index={0} />);
+  render(<PaperWall count={{ current: null }} items={[{ expense, cents: 100, before: 0 }]} days={[day('2026-12-01', 29, 100)]} index={0} />);
   expect(screen.getByRole('img', { name: /Gum/ })).toHaveAccessibleName(/29% covered/);
   expect(document.querySelector('.wash')).toHaveStyle({ transform: 'scaleY(0.29)' });
 });
@@ -71,4 +71,19 @@ it('keeps keyboard focus and ends a pull when a released mouse returns to the wi
   fireEvent(track, new PointerEvent('pointermove', { ...mouse, clientX: 50, buttons: 0 }));
   fireEvent(track, new PointerEvent('pointermove', { ...mouse, clientX: 350 }));
   expect(change).not.toHaveBeenCalled();
+});
+
+it('keeps an open corner on a nearly full bill until the last cent arrives', () => {
+  const expense = { id: 'p', amount: 100, category: 'other' as const, description: 'Rent', date: '2026-12-01' };
+  const items = [{ expense, cents: 10000, before: 0 }];
+  const days = [day(expense.date, 9999, 10000), { ...day('2026-12-02', 10000, 10000), covered: 1 }];
+  const props = { items, days, count: { current: null } };
+  const { rerender } = render(<PaperWall {...props} index={0} />);
+  const fill = document.querySelector('.wash')!;
+  expect(fill).toHaveStyle({ transform: 'scaleY(0.9999)' });
+  expect(fill).toHaveAttribute('data-almost');
+  expect(fill).not.toHaveAttribute('data-full');
+  rerender(<PaperWall {...props} index={1} />);
+  expect(fill).not.toHaveAttribute('data-almost');
+  expect(fill).toHaveAttribute('data-full');
 });

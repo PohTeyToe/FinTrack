@@ -1,17 +1,26 @@
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { RootState } from '../store/store';
-import { PortfolioSummary, ChartDataPoint, TimeRange, Holding } from '../types';
-import { holdingsCloses, holdingsHistory, holdingTotals } from '../data/sampleData';
+import { PortfolioSummary, ChartDataPoint, TimeRange, Holding, WatchlistItem } from '../types';
+import { holdingsCloses, holdingsHistory, holdingTotals, refreshQuote } from '../data/sampleData';
 import { coverEach } from '../utils/coverage';
 import { parseDay } from '../utils/formatters';
 import { useToday } from './useToday';
+
+/** Keep old saves and tabs left open overnight in step with the sample history. */
+export function useLatestQuotes<T extends WatchlistItem>(rows: T[]) {
+  const today = useToday();
+  return useMemo(() => {
+    const date = parseDay(today);
+    return rows.map(row => refreshQuote(row, date));
+  }, [rows, today]);
+}
 
 /**
  * Hook for computing portfolio summary statistics
  */
 export function usePortfolioSummary(): PortfolioSummary {
-  const holdings = useSelector((state: RootState) => state.portfolio.holdings);
+  const holdings = useLatestQuotes(useSelector((state: RootState) => state.portfolio.holdings));
 
   return useMemo(() => {
     if (holdings.length === 0) {
@@ -83,7 +92,7 @@ export function useCovers(through?: string) {
  * Hook for getting top gainers and losers
  */
 export function usePortfolioMovers() {
-  const holdings = useSelector((state: RootState) => state.portfolio.holdings);
+  const holdings = useLatestQuotes(useSelector((state: RootState) => state.portfolio.holdings));
 
   return useMemo(() => {
     const sorted = [...holdings].sort(

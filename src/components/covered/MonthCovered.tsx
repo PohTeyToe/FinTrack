@@ -25,6 +25,7 @@ export interface DashboardProps {
 const MonthCovered = ({ calendar, children }: DashboardProps & { children: (date: string) => ReactNode }) => {
   const { hash, key } = useLocation();
   const portfolio = hash === '#holdings';
+  const count = useRef<HTMLSpanElement>(null);
   const details = useRef<HTMLDivElement>(null);
   const wasExpanded = useRef(false);
   const expenses = useSelector((state: RootState) => state.expenses.expenses);
@@ -68,7 +69,7 @@ const MonthCovered = ({ calendar, children }: DashboardProps & { children: (date
   }, [portfolio, key]);
 
   const title = !items.length ? 'No bills' : !day.arrived ? 'No bills yet'
-    : `Stocks covered ${day.covered} of ${day.arrived} ${day.arrived === 1 ? 'bill' : 'bills'}`;
+    : <>Stocks covered <span ref={count}>{day.covered}</span> of {day.arrived} {day.arrived === 1 ? 'bill' : 'bills'}</>;
 
   return (
     <>
@@ -89,7 +90,7 @@ const MonthCovered = ({ calendar, children }: DashboardProps & { children: (date
             {!holdings.length && <p>You hold no stocks. <Link to="#holdings" className="link">Add one</Link></p>}
           </div>
           {items.length ? (
-            <PaperWall key={`bills-${month}`} items={items} days={days} index={index} />
+            <PaperWall key={`bills-${month}`} count={count} items={items} days={days} index={index} />
           ) : (
             <Link to={`/spending?month=${month}`} className="link place-self-center">Add a bill</Link>
           )}

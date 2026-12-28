@@ -30,11 +30,32 @@ it('names the holding behind most of each day, on closes that match the chart', 
   const holdings = sampleHoldings();
   const closes = holdingsCloses(holdings, today);
   expect(closes.map(({ date, value }) => ({ date, value: value / 100 }))).toEqual(holdingsHistory(holdings, today));
-  expect(closes[closes.length - 1]).toMatchObject({ date: '2026-12-25', change: 16622, mover: { symbol: 'NVDA', change: 12850 } });
+  expect(closes[closes.length - 1]).toMatchObject({ date: '2026-12-25', change: 5863, mover: { symbol: 'MSFT', change: 4632 } });
 
   closes.slice(1).forEach(({ value, change, mover }, i) => {
     expect(value - closes[i].value).toBe(change);
     if (mover) expect(Math.sign(mover.change)).toBe(Math.sign(change));
   });
   expect(holdingsCloses([], today).every(({ value, mover }) => value === 0 && mover === null)).toBe(true);
+});
+
+it('uses the same cents for a watched stock, a holding, the chart and every snapshot', () => {
+  for (const today of [new Date(2026, 11, 17), new Date(2026, 11, 27), new Date(2027, 0, 2)]) {
+    const holdings = SAMPLE_STOCKS.map(stock => {
+      const prices = priceHistory(stock.symbol, today);
+      const quote = quoteOf(stock, today);
+      expect(quote.currentPrice).toBe(prices.at(-1));
+      expect(quote.dailyChange).toBeCloseTo(prices.at(-1)! - prices.at(-2)!, 8);
+      return { id: stock.symbol, ...quote, avgCost: stock.yearAgo, shares: 1.345 };
+    });
+    const closes = holdingsCloses(holdings, today);
+    const chart = holdingsHistory(holdings, today);
+    closes.forEach((close, i) => {
+      const worth = holdings.map(h => Math.round(1345 * Math.round(priceHistory(h.symbol, today)[i] * 100) / 1000));
+      expect(Object.values(close.worth)).toEqual(worth);
+      expect(chart[i].value).toBe(worth.reduce((sum, cents) => sum + cents, 0) / 100);
+    });
+    const daily = holdings.reduce((cents, h) => cents + Math.round(holdingTotals(h).dayChange * 100), 0);
+    expect(closes.at(-1)!.change).toBe(daily);
+  }
 });
