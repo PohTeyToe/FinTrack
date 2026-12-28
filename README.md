@@ -70,7 +70,7 @@ Run the API locally from `backend/`. The dashboard does not call it.
 
 ### Dashboard
 
-Use Node.js 24.15 or newer in the 24.x series, as in CI and Docker.
+CI and Docker use Node.js 24.
 
 ```bash
 git clone https://github.com/PohTeyToe/FinTrack.git
