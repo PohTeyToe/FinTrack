@@ -331,6 +331,21 @@ it('reads out only the last word after a row of steps', () => {
   expect(heard).toHaveTextContent('$132.19 is still open.');
 });
 
+it('says nothing about the example any more once your own page is open', () => {
+  vi.useFakeTimers();
+  at(dec27);
+  const heard = page().querySelector('[aria-live]')!;
+  act(() => { vi.advanceTimersByTime(1000); });
+  expect(heard).toHaveTextContent('$71.38 is still open.');
+  goTo(16); // and this one is still to be read out
+  fireEvent.click(document.querySelectorAll('.tower-add')[1]);
+  type('What for', 'Rent'); type('Amount in $', '900');
+  click('Start my page with it');
+  expect(heard).toBeEmptyDOMElement();
+  act(() => { vi.advanceTimersByTime(700); });
+  expect(heard).toHaveTextContent('Your December. Now add a stock that pays for it.');
+});
+
 it('has Holdings below the towers from the first moment of a direct visit', () => {
   const tall: boolean[] = [];
   const original = HTMLElement.prototype.focus;

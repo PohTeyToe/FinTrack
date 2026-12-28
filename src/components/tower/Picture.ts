@@ -5,12 +5,16 @@ import { fade, paintOf } from './colours';
 import { clamp, ROWS, Thing, Towers, usd } from './Towers';
 
 const SKY = '#b1d9ff', FONT = 'Archivo, sans-serif';
-interface Print { body: HTMLCanvasElement; ink: HTMLCanvasElement; w: number; h: number; up: number }
+interface Print { body: HTMLCanvasElement; ink: HTMLCanvasElement; w: number; h: number; up: number; dpr: number; /** Its size in the canvas, which can be larger */ pw: number; ph: number }
 
 /** How it looks. The pile has a layer of its own, so that it never has to be copied */
 export abstract class Picture extends Towers {
-  protected g: CanvasRenderingContext2D | null;
-  protected pg: CanvasRenderingContext2D | null;
+  protected canvas!: HTMLCanvasElement;
+  protected pile!: HTMLCanvasElement;
+  protected g: CanvasRenderingContext2D | null = null;
+  protected pg: CanvasRenderingContext2D | null = null;
+  /** Whether the canvases are kept in main memory instead of on the graphics chip */
+  protected memory = false;
   /** By drawing, then by bill. The last one stands in for a bill that has none of its own yet */
   protected prints = new Map<Look, { last: Print; byBill: Map<string, Print> }>();
   protected widths = new Map<string, number>();
@@ -18,14 +22,19 @@ export abstract class Picture extends Towers {
   protected table = new Map<string, { stock: number; cents: number }[]>();
   protected budget = 0;
 
-  constructor(protected canvas: HTMLCanvasElement, protected pile: HTMLCanvasElement) {
-    super();
-    // A page without a canvas (a test, an old browser) still has the same figures around it
-    const context = (c: HTMLCanvasElement, options?: CanvasRenderingContext2DSettings) => {
-      try { return c.getContext('2d', options); } catch { return null; }
+  constructor(protected view: HTMLElement) { super(); this.mount(false); }
+  /** A new pair of canvases. How they are kept can only be chosen once */
+  protected mount(memory: boolean) {
+    this.memory = memory;
+    const make = (name: string, options: CanvasRenderingContext2DSettings) => {
+      const canvas = document.createElement('canvas'); canvas.className = name;
+      // A page without a canvas (a test, an old browser) still has the same figures around it
+      try { return { canvas, context: canvas.getContext('2d', { ...options, willReadFrequently: memory }) }; } catch { return { canvas, context: null }; }
     };
-    this.g = context(canvas, { alpha: false });
-    this.pg = context(pile);
+    const stage = make('tower-stage', { alpha: false }), pile = make('tower-pile', {});
+    this.canvas = stage.canvas; this.g = stage.context; this.pile = pile.canvas; this.pg = pile.context;
+    this.view.replaceChildren(this.canvas, this.pile);
+    this.prints.clear(); // fetching them from where they were kept takes longer than drawing them again
   }
 
   // Setting a font is slow, even the same one
@@ -73,14 +82,16 @@ export abstract class Picture extends Towers {
       const snap = (y: number, to: number) => (still && Math.abs(y - to) < rung * 1.01 ? to : y);
       const a = snap(Math.min(r * rung, R), q.y), z = snap(e * rung > R && (e - 1) * rung < R ? R : e * rung, q.y + q.h);
       c.fillStyle = this.colour(o); c.beginPath();
+      // Points on a straight line change nothing but the time it takes
+      const bend = (at: Float32Array, k: number) => k === r || k === e - 1 || at[k] !== at[k - 1] || at[k] !== at[k + 1];
       if (gapOnly) {
-        for (let k = r; k < e; k++) c.lineTo(x0 + tail[k] * gap - dx, this.Y((k + 0.5) * rung));
+        for (let k = r; k < e; k++) if (bend(tail, k)) c.lineTo(x0 + tail[k] * gap - dx, this.Y((k + 0.5) * rung));
         c.lineTo(x0 + tail[e - 1] * gap - dx, this.Y(z)); c.lineTo(Math.min(half, x0 + front[e - 1] * way) - dx, this.Y(z));
-        for (let k = e - 1; k >= r; k--) c.lineTo(Math.min(half, x0 + front[k] * way) - dx, this.Y((k + 0.5) * rung));
+        for (let k = e - 1; k >= r; k--) if (bend(front, k)) c.lineTo(Math.min(half, x0 + front[k] * way) - dx, this.Y((k + 0.5) * rung));
         c.lineTo(Math.min(half, x0 + front[r] * way) - dx, this.Y(a)); c.lineTo(x0 + tail[r] * gap - dx, this.Y(a));
       } else {
         c.moveTo(pileX - 30 - dx, this.Y(a) + 0.6); c.lineTo(pileX - 30 - dx, this.Y(z)); c.lineTo(x0 + front[e - 1] * way * 1.08 - dx, this.Y(z));
-        for (let k = e - 1; k >= r; k--) c.lineTo(x0 + front[k] * way * 1.08 - dx, this.Y((k + 0.5) * rung));
+        for (let k = e - 1; k >= r; k--) if (bend(front, k)) c.lineTo(x0 + front[k] * way * 1.08 - dx, this.Y((k + 0.5) * rung));
         c.lineTo(x0 + front[r] * way * 1.08 - dx, this.Y(a) + 0.6);
       }
       c.closePath(); c.fill(); r = e;
@@ -95,21 +106,31 @@ export abstract class Picture extends Towers {
     if (old && Math.abs(old.h / h - 1) < (Math.abs(this.vscale) < 0.004 ? 0.004 : 0.09)) return old;
     this.budget--;
     const up = above(t.look), line = clamp(h * 0.07, 1.1, this.phone ? 2 : 2.8);
-    const make = (body: boolean, c = document.createElement('canvas')) => {
-      c.width = Math.ceil((w + 6) * this.dpr); c.height = Math.ceil((h + up + 6) * this.dpr);
-      const k = c.getContext('2d')!; k.scale(this.dpr, this.dpr); k.translate(3, up + 3); (h < 7 && !up ? flat : t.look.draw)(new Pen(k, body, line), w, h); return c;
+    const pw = Math.ceil((w + 6) * this.dpr), ph = Math.ceil((h + up + 6) * this.dpr);
+    const make = (body: boolean, had?: HTMLCanvasElement) => {
+      const c = had ?? document.createElement('canvas');
+      const k = c.getContext('2d', { willReadFrequently: this.memory })!;
+      // A canvas that is large enough is used again. New ones in every picture make the browser stop to clean up
+      if (c !== had || c.width < pw || c.height < ph) { c.width = pw; c.height = ph; } else { k.setTransform(1, 0, 0, 1, 0, 0); k.clearRect(0, 0, c.width, c.height); }
+      k.setTransform(this.dpr, 0, 0, this.dpr, 3 * this.dpr, (up + 3) * this.dpr); (h < 7 && !up ? flat : t.look.draw)(new Pen(k, body, line), w, h); return c;
     };
-    const print = { body: make(true, old?.body), ink: make(false, old?.ink), w, h, up };
+    const print = { body: make(true, old?.body), ink: make(false, old?.ink), w, h, up, dpr: this.dpr, pw, ph };
     if (known) { known.byBill.set(t.id, print); known.last = print; } else this.prints.set(t.look, { last: print, byBill: new Map([[t.id, print]]) });
     return print;
   }
   protected drawThing(c: CanvasRenderingContext2D, t: Thing, dx: number, body: boolean) {
     const h = Math.max(1, (this.centsOf(t) / 100) * this.scale), w = this.widthOf(t), base = this.Y(t.y);
     if (base < -80) return;
-    const p = this.printOf(t), a = Math.cos(t.turn) * this.dpr, b = Math.sin(t.turn) * this.dpr;
+    const p = this.printOf(t);
+    // Where the processor paints, a drawing that stands upright is copied to whole pixels instead of worked out anew
+    if (this.memory && p.dpr === this.dpr && Math.abs(t.turn) < 0.002 && Math.abs(t.squash) < 0.004 && Math.abs(h / p.h - 1) < 0.01) {
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.drawImage(body ? p.body : p.ink, 0, 0, p.pw, p.ph, Math.round((this.pileX + this.pileW / 2 + t.x - dx - p.w / 2 - 3) * p.dpr), Math.round((base - p.h - p.up - 3) * p.dpr), p.pw, p.ph); return;
+    }
+    const a = Math.cos(t.turn) * this.dpr, b = Math.sin(t.turn) * this.dpr;
     const sx = ((1 + t.squash * 0.35) * w) / p.w, sy = ((1 - t.squash) * h) / p.h;
     c.setTransform(a * sx, b * sx, -b * sy, a * sy, (this.pileX + this.pileW / 2 + t.x - dx) * this.dpr, base * this.dpr);
-    c.drawImage(body ? p.body : p.ink, -p.w / 2 - 3, -p.h - p.up - 3, p.body.width / this.dpr, p.body.height / this.dpr);
+    c.drawImage(body ? p.body : p.ink, 0, 0, p.pw, p.ph, -p.w / 2 - 3, -p.h - p.up - 3, p.pw / p.dpr, p.ph / p.dpr);
   }
   /** How far a bill has stepped back while something else is looked at */
   protected back(t: Thing) {

@@ -55,8 +55,8 @@ const Tower = ({ calendar, still, onDate }: TowerProps) => {
   const holdings = useSelector((state: RootState) => state.portfolio.holdings);
   const today = useToday();
   const stage = useRef<HTMLElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const pile = useRef<HTMLCanvasElement>(null);
+  /** The scene puts its canvases in here */
+  const view = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
   const say = useRef<HTMLParagraphElement>(null);
   const live = useRef<HTMLParagraphElement>(null);
@@ -109,7 +109,7 @@ const Tower = ({ calendar, still, onDate }: TowerProps) => {
     } else if (how === 'film' && live.current && !heard.current.has(text)) {
       heard.current.add(text); live.current.textContent = text;
     }
-    if (how === 'count' || how === 'hand' || !next.animate) { box.replaceChildren(next); return; }
+    if (how === 'count' || how === 'hand' || !next.animate || scene.current?.weak) { box.replaceChildren(next); return; }
     box.append(next);
     old.forEach((gone, i) => {
       if (i < old.length - 1) { gone.remove(); return; }
@@ -122,14 +122,14 @@ const Tower = ({ calendar, still, onDate }: TowerProps) => {
 
   // The scene lives as long as the page, whatever changes in the book
   useLayoutEffect(() => {
-    const s = new Scene(canvas.current!, pile.current!);
+    const s = new Scene(view.current!);
     scene.current = s;
     s.onSay = speak;
     s.onChange = (film) => { if (film) startTransition(follow); else follow(); };
     s.onOpen = setOpen;
     const measure = () => {
-      if (!canvas.current) return;
-      const { clientWidth, clientHeight } = canvas.current;
+      if (!view.current) return;
+      const { clientWidth, clientHeight } = view.current;
       s.layout(clientWidth, clientHeight, Math.min(devicePixelRatio || 1, 2), clientWidth < 820 ? inset.current : 0, inset.current ? 0 : head.current!.offsetHeight);
     };
     measured.current = measure;
@@ -139,17 +139,17 @@ const Tower = ({ calendar, still, onDate }: TowerProps) => {
     s.start(!motion()?.matches, s.marks[book.own ? 'own' : 'example']);
     follow();
     const observer = new ResizeObserver(measure);
-    observer.observe(canvas.current!);
+    observer.observe(view.current!);
     document.fonts?.ready.then(measure);
     const media = motion();
     const change = () => { setMoves(media!.matches); s.settings({ calm: !media!.matches }); };
     media?.addEventListener?.('change', change);
     // Swiping over the empty sky scrolls the page, but not over something you can take hold of
     const touch = (event: TouchEvent) => {
-      const { clientX, clientY } = event.touches[0], box = canvas.current!.getBoundingClientRect();
+      const { clientX, clientY } = event.touches[0], box = view.current!.getBoundingClientRect();
       if (event.touches.length === 1 && s.find(clientX - box.left, clientY - box.top)) event.preventDefault();
     };
-    const surface = canvas.current!;
+    const surface = view.current!;
     surface.addEventListener('touchstart', touch, { passive: false });
     if (import.meta.env.VITE_TOWER_ON_WINDOW) Object.assign(window, { tower: s }); // for recording and measuring
     return () => {
@@ -165,16 +165,20 @@ const Tower = ({ calendar, still, onDate }: TowerProps) => {
   const shows = useRef<string>();
   useLayoutEffect(() => {
     if (first.current) { first.current = false; return; }
-    if (wasExample.current !== example) { stepAside(canvas.current!, pile.current!); wasExample.current = example; }
+    if (wasExample.current !== example) {
+      stepAside(...(view.current!.children as unknown as [HTMLCanvasElement, HTMLCanvasElement])); wasExample.current = example;
+      // What was said about the other page is over, also for whoever hears it
+      clearTimeout(speaking.current); live.current!.textContent = '';
+    }
     scene.current!.setBook(book, shows.current); shows.current = undefined; follow();
   }, [book, example]);
   useEffect(() => {
-    const view = typeof IntersectionObserver === 'undefined' ? null
+    const watch = typeof IntersectionObserver === 'undefined' ? null
       : new IntersectionObserver(([entry]) => scene.current?.settings({ away: still || entry.intersectionRatio < 0.3 }), { threshold: [0, 0.3, 0.6] });
-    view?.observe(stage.current!);
+    watch?.observe(stage.current!);
     if (still) scene.current!.rest();
     scene.current!.settings({ away: still });
-    return () => view?.disconnect();
+    return () => watch?.disconnect();
   }, [still]);
 
   const cover = useCallback((height: number) => { inset.current = height; measured.current(); }, []);
@@ -213,7 +217,7 @@ const Tower = ({ calendar, still, onDate }: TowerProps) => {
   const full = bills.filter((b) => b.paid === b.cents).length;
   const weekday = new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short' });
   const point = (event: React.PointerEvent) => {
-    const box = canvas.current!.getBoundingClientRect();
+    const box = view.current!.getBoundingClientRect();
     return [event.clientX - box.left, event.clientY - box.top] as const;
   };
   const letGo = (event: React.PointerEvent) => scene.current!.drop(event.pointerId, event.type !== 'pointerup');
@@ -224,8 +228,8 @@ const Tower = ({ calendar, still, onDate }: TowerProps) => {
 
   return (
     <section ref={stage} className="tower" data-open={open ? true : undefined} aria-label="What your stocks paid for">
-      <canvas
-        ref={canvas} className="tower-stage" aria-hidden="true"
+      <div
+        ref={view} className="tower-view" aria-hidden="true"
         onPointerDown={(event) => {
           if (event.button) return;
           if (!scene.current!.grab(event.pointerId, ...point(event))) return;
@@ -240,7 +244,6 @@ const Tower = ({ calendar, still, onDate }: TowerProps) => {
         onPointerUp={letGo} onPointerCancel={letGo} onLostPointerCapture={letGo}
         onPointerLeave={() => scene.current!.point(-1, -1)}
       />
-      <canvas ref={pile} className="tower-pile" aria-hidden="true" />
 
       <div ref={head} className="tower-head">
         <h1>As high as your stocks climb, your bills are paid.</h1>
