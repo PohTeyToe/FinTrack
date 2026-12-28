@@ -8,11 +8,11 @@ The live demo uses made-up prices, holdings and expenses. It runs entirely in yo
 
 **As high as your stocks climb, your bills are paid.** On the left stands what each stock gained this month, on the right lie the month's bills. A dollar is equally tall on both sides, so the part of a bill beside a stock is the part that stock paid. Bills above the top are loose and white, and a white piece on the stack shows how much is still open.
 
-It plays by itself. Every round of about ten seconds shows something else: the month as it was, the month without the stock that paid the most, a month that came up short, the day a stock fell and who stepped in, the one bill without which it would have fitted, or what cost the most. All of it is worked out from the figures on screen.
+It plays by itself. Every round of about ten seconds shows something else: the month as it was, the month without the stock that paid the most, a month that came up short, the day a stock fell and who stepped in, or the one bill without which it would have fitted. All of it is worked out from the figures on screen.
 
 Take over at any moment. Pull a stock out sideways, stretch it upwards for more shares, lift a bill out, or pull the date. After a few quiet seconds everything goes back and the next round starts. Tap a bill to see who paid it, day by day, and to change its amount. Tap a stock for its month, its shares and what it paid for. With reduced motion, the picture shows the result and stands still.
 
-**Make it yours.** Add a bill or a stock and it starts a page of your own. The example steps aside and stays one press away. Your page is kept in your browser until you empty it. No shares are sold and no bills are paid.
+**Make it yours.** Add a bill or a stock and it starts a page of your own. The example steps aside and stays one press away. While nobody pays your bills, stocks offer themselves with just enough shares. A small page has rounds of its own: the day a bill was paid, how many shares it takes, a stock's best day and what the same shares did the month before. Your page is kept in your browser until you empty it. No shares are sold and no bills are paid.
 
 ![Five stocks stacked beside sixteen bills of the same height. Each bill has the colour of the stock that paid for it.](./screenshots/dashboard.png)
 
