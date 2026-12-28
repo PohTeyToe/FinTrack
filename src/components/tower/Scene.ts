@@ -349,8 +349,8 @@ export class Scene extends Picture {
         const open = this.month.bills.filter((b) => b.day < d && !full.has(b.id)), now = this.covered();
         const paid = open.find((b) => now.has(b.id));
         full = now;
-        if (paid) { yield 0.6; this.say([`Paid on ${shortDay(`${this.month.month}-${String(d).padStart(2, '0')}`)}: ${paid.what}.`]); yield 1.1; this.counted = ''; }
-        else yield t;
+        if (paid) { yield 0.6; this.say([`Paid on ${shortDay(`${this.month.month}-${String(d).padStart(2, '0')}`)}: ${paid.what}.`]); yield 1.1; this.counted = ''; stood = Infinity; }
+        else { yield t; stood += t; }
       } else { yield t; stood += t; }
       // The days go on, but the counting waits until that sentence has been read
       this.counting = stood >= 1.5;

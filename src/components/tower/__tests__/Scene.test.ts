@@ -85,6 +85,11 @@ it('lets every sentence of the film stand long enough to be read', () => {
     expect(spoken[i + 1].at - s.at, `"${s.text}" before "${spoken[i + 1].text}"`).toBeGreaterThanOrEqual(words * 0.2);
   });
   expect(count).toBeGreaterThan(10);
+  // Afterwards it counts again, also where there are only a few bills
+  const [december] = book.months;
+  start({ ...book, months: [{ ...december, bills: december.bills.slice(0, 3) }] });
+  pass(8);
+  expect(said.some((s) => /^December: \d of \d bills? paid\.$/.test(s.text))).toBe(true);
 });
 
 it('never leaves a sentence standing that is no longer true', () => {
