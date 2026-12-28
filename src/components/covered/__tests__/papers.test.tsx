@@ -11,7 +11,7 @@ it('does not invite a drag when the month only has one day', () => {
   render(<DayStrip days={[day('2027-01-01', 0, 4500)]} index={0} onChange={vi.fn()} hint />);
   expect(screen.getByRole('slider')).toBeDisabled();
   expect(screen.getByText('Fri Jan 1')).toBeVisible();
-  expect(screen.queryByText('Draggable')).toBeNull();
+  expect(screen.queryByText('Drag to any day')).toBeNull();
 });
 
 it('counts a part in whole cents and describes it on a picture', () => {
@@ -73,7 +73,7 @@ it('keeps keyboard focus and ends a pull when a released mouse returns to the wi
   expect(change).not.toHaveBeenCalled();
 });
 
-it('keeps an open corner on a nearly full bill until the last cent arrives', () => {
+it('keeps an open corner on a nearly full expense until the last cent arrives', () => {
   const expense = { id: 'p', amount: 100, category: 'other' as const, description: 'Rent', date: '2026-12-01' };
   const items = [{ expense, cents: 10000, before: 0 }];
   const days = [day(expense.date, 9999, 10000), { ...day('2026-12-02', 10000, 10000), covered: 1 }];

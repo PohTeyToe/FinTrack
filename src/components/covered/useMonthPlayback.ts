@@ -13,7 +13,7 @@ export function useMonthPlayback(auto: boolean, enabled: boolean, last: number, 
   const canPlay = enabled && motion && last > 0;
   const playing = canPlay && typeof step === 'number';
   const index = Math.min(playing ? step : choice ?? last, last);
-  const replayedAt = useRef(-Infinity);
+  const activatedAt = useRef(-Infinity);
 
   useLayoutEffect(() => {
     const update = () => setMotion(media.matches);
@@ -36,13 +36,12 @@ export function useMonthPlayback(auto: boolean, enabled: boolean, last: number, 
     setStep(0);
   };
   const toggle = () => {
-    // A second tap on Play again must not pause the new run.
-    if (performance.now() - replayedAt.current < 400) return;
+    // One double press is one action, even when the button changes labels.
+    const now = performance.now();
+    if (now - activatedAt.current < 400) return;
+    activatedAt.current = now;
     if (playing) setPaused(value => !value);
-    else {
-      replayedAt.current = performance.now();
-      play();
-    }
+    else play();
   };
   // The wall calls back after the green and the count have reached this day.
   const advance = useCallback((finish: boolean) => {

@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import App from '../../../App';
+import { formatCurrency } from '../../../utils/formatters';
 import { holdingsCloses } from '../../../data/sampleData';
 import { resetDemoData, store } from '../../../store/store';
 
@@ -50,7 +51,9 @@ it.each([['12', 27], ['11', 30], ['10', 31]] as const)(
     const [stocks, spent] = document.querySelectorAll('.amounts b');
     const title = heading();
     const live = title.querySelector('[aria-live]')!;
+    const shortfall = document.querySelector('.shortfall')!;
     let elapsed = 0;
+    let previousCount = 0;
     for (let i = 0; i < last; i++) {
       const date = start + '-' + String(i + 1).padStart(2, '0');
       const bills = expenses.expenses.filter(b => b.date.startsWith(start) && b.date <= date).reverse();
@@ -60,8 +63,15 @@ it.each([['12', 27], ['11', 30], ['10', 31]] as const)(
       const fills = Array.from(document.querySelectorAll<HTMLElement>('.wash'));
       const entered = elapsed;
       let displayed = 0;
-      while (input.value === String(i) && !live.textContent && elapsed < 10000) {
+      let covered = 0;
+      let atClose = -1;
+      const closing = close(date) - close(start);
+      const total = cents(spent);
+      while (input.value === String(i) && !live.textContent && elapsed < 11500) {
         displayed = cents(stocks);
+        if (displayed === closing && atClose === -1) atClose = elapsed;
+        const gap = total - displayed;
+        expect(shortfall.textContent, date).toBe(gap > 0 ? formatCurrency(gap / 100) + ' short' : '');
         let left = displayed;
         let full = 0;
         const expected = amounts.map(amount => {
@@ -73,23 +83,28 @@ it.each([['12', 27], ['11', 30], ['10', 31]] as const)(
         const actual = fills.map(fill => [
           Number(fill.style.transform.slice('scaleY('.length, -1)), fill.hasAttribute('data-full'),
         ]);
+        covered = full;
         expect(actual, date).toEqual(expected);
         expect(title.textContent, date).toContain(`would cover ${full} of ${bills.length}`);
         pass(16);
         elapsed += 16;
       }
-      expect(displayed, date).toBe(close(date) - close(start));
+      expect(displayed, date).toBe(closing);
       const duration = elapsed - entered;
       expect(duration, date).toBeGreaterThan(0);
       if (bills.length <= 3 && bills.at(-1)?.date === date) {
         expect(duration, date).toBeGreaterThanOrEqual(1000);
         expect(duration, date).toBeLessThan(1040);
+      } else if (covered < previousCount) {
+        expect(atClose, date).toBeGreaterThan(entered);
+        expect(elapsed - atClose, date).toBeGreaterThanOrEqual(1000);
       } else {
-        expect(duration, date).toBeLessThan(700);
+        expect(duration, date).toBeLessThan(800);
       }
+      previousCount = covered;
     }
-    expect(elapsed).toBeGreaterThan(8000);
-    expect(elapsed).toBeLessThan(9000);
+    expect(elapsed).toBeGreaterThan(10000);
+    expect(elapsed).toBeLessThan(11000);
     expect(message()).toBe(heading().textContent);
   }
 );
@@ -107,20 +122,39 @@ it('lands the first paper, explains lost ticks, then leaves the answer and a hin
   pass(448);
   expect(cents(gain())).toBe(5473);
   expect(ticks()).toBe(1);
-  for (let i = 0; !message() && i < 580; i++) {
-    if (['16', '17'].includes(date.getAttribute('value')!)) {
-      expect(document.querySelector('.drop')).toHaveTextContent('Stocks fell');
-    }
+  const events = new Map<string, number>();
+  const mark = (name: string, ms: number) => {
+    if (!events.has(name)) events.set(name, ms);
+  };
+  for (let ms = 0; !message() && ms < 11500; ms += 16) {
+    const i = Number((date as HTMLInputElement).value);
+    if (i === 16) {
+      if (cents(gain()) < 71690) mark('down', ms);
+      if (!document.querySelector<HTMLElement>('.drop')!.hidden) mark('cue', ms);
+      if (ticks() === 10) mark('groceries', ms);
+    } else if (i === 17) {
+      const grocery = document.querySelectorAll<HTMLElement>('.wash')[10];
+      if (grocery.style.transform === 'scaleY(0)') mark('empty', ms);
+      if (ticks() === 9) {
+        mark('coffee', ms);
+        expect(document.querySelector('.drop')).toHaveTextContent('Stocks fell');
+        expect(document.querySelector('.shortfall')).toHaveTextContent('short');
+      }
+    } else if (i === 18) mark('next day', ms);
     pass(16);
   }
-  expect(message()).toBe('This month’s stock gains would cover 14 of 16 bills.');
+  expect([...events.keys()]).toEqual(['down', 'cue', 'groceries', 'empty', 'coffee', 'next day']);
+  expect(events.get('cue')! - events.get('down')!).toBeGreaterThan(80);
+  expect(events.get('groceries')! - events.get('cue')!).toBeGreaterThan(100);
+  expect(events.get('next day')! - events.get('coffee')!).toBeGreaterThan(1000);
+  expect(message()).toBe('This month’s stock gains would cover 14 of 16 expenses.');
   expect(screen.getByText('$71.38 short')).toBeVisible();
-  expect(screen.getByText('Draggable')).toBeVisible();
+  expect(screen.getByText('Drag to any day')).toBeVisible();
   pass(10000);
   expect(date).toHaveValue('26');
   fireEvent.change(date, { target: { value: '15' } });
   pass(320);
-  expect(screen.queryByText('Draggable')).toBeNull();
+  expect(screen.queryByText('Drag to any day')).toBeNull();
   expect(screen.queryByText(/short$/)).toBeNull();
   fireEvent.click(replay()!);
   expect(message()).toBe('');
@@ -132,7 +166,12 @@ it('freezes a half-filled bill for as long as requested and resumes from the sam
   open();
   pass(400);
   const half = cents(gain());
-  fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+  const pause = screen.getByRole('button', { name: 'Pause' });
+  fireEvent.click(pause);
+  pass(112);
+  fireEvent.click(pause);
+  expect(slider()).toHaveAttribute('aria-valuetext',
+    `Tue Dec 1: stocks +${formatCurrency(half / 100)}, spent $45.00, 0 of 1 expense covered`);
   pass(16000);
   expect(cents(gain())).toBe(half);
   const resume = screen.getByRole('button', { name: 'Resume' });
@@ -145,10 +184,10 @@ it('freezes a half-filled bill for as long as requested and resumes from the sam
   expect(slider()).toHaveValue('1');
 });
 
-it('finishes at the real close before ten seconds even when frames arrive late', () => {
+it('finishes at the real close near eleven seconds even when frames arrive late', () => {
   open();
-  for (let i = 0; i < 33 && !message(); i++) pass(300);
-  expect(message()).toBe('This month’s stock gains would cover 14 of 16 bills.');
+  for (let i = 0; i < 37 && !message(); i++) pass(300);
+  expect(message()).toBe('This month’s stock gains would cover 14 of 16 expenses.');
   expect(ticks()).toBe(14);
   expect(cents(gain())).toBe(85609);
   expect(screen.getByText('$71.38 short')).toBeVisible();
@@ -224,7 +263,7 @@ it('has nothing to play without stocks', () => {
   for (const symbol of ['AAPL', 'GOOGL', 'MSFT', 'TSLA', 'NVDA']) {
     fireEvent.click(screen.getByRole('button', { name: 'Remove ' + symbol }));
   }
-  link('Back to bills');
+  link('Back to expenses');
   select('2026-11');
   expect(slider()).toHaveValue('29');
   expect(replay()).toBeNull();
@@ -265,7 +304,7 @@ it('replaces a run on month change and leaves intermediate days out of navigatio
   expect(slider()).toHaveAttribute('aria-valuetext', expect.stringMatching(/^Fri Oct 2/));
   link('Holdings');
   expect(screen.getByText('Oct 31 snapshot')).toBeVisible();
-  link('Back to bills');
+  link('Back to expenses');
   pass(400);
   expect(slider()).toHaveValue('30');
   expect(ticks()).toBe(12);
@@ -281,7 +320,7 @@ it('replaces a run on month change and leaves intermediate days out of navigatio
 it('skips playback on a direct visit to Holdings', () => {
   open('/#holdings');
   expect(screen.getByText('Dec 27 snapshot')).toBeVisible();
-  link('Back to bills');
+  link('Back to expenses');
   pass(400);
   expect(slider()).toHaveValue('26');
   expect(ticks()).toBe(14);
@@ -289,11 +328,11 @@ it('skips playback on a direct visit to Holdings', () => {
 
 it('honours reduced motion on opening and month selection', () => {
   open('/', false);
-  expect(message()).toBe('This month’s stock gains would cover 14 of 16 bills.');
+  expect(message()).toBe('This month’s stock gains would cover 14 of 16 expenses.');
   expect(slider()).toHaveValue('26');
   expect(ticks()).toBe(14);
   select('2026-10');
-  expect(message()).toBe('October’s stock gains would cover 12 of 18 bills.');
+  expect(message()).toBe('October’s stock gains would cover 12 of 18 expenses.');
   expect(slider()).toHaveValue('30');
   expect(ticks()).toBe(12);
   expect(replay()).toBeNull();

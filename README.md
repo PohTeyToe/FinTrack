@@ -4,20 +4,20 @@ Explore a sample portfolio and three months of spending in React. A separate Dja
 
 [Open the live demo](https://fintrack-dashboard-dusky.vercel.app)
 
-The live demo uses made-up prices, holdings and bills. It runs entirely in your browser. No sign-in or market feed is needed.
+The live demo uses made-up prices, holdings and expenses. It runs entirely in your browser. No sign-in or market feed is needed.
 
-**See which bills this month’s stock gains would cover.** The month plays once through today. Each bill lands on its date. Green fills the oldest bill first, and a tick marks a full bill. When stocks fall, the green can recede and a tick can disappear. The last day shows how much more the stocks would need to gain to cover every bill. No shares are sold and no bills are paid.
+**See which expenses this month’s stock gains would cover.** The month plays once through today. Each expense lands on its date. Green fills the oldest expense first. A tick means the gains would cover that expense in full. When stocks fall, the green can recede and a tick can disappear. The shortfall shows how much more the stocks would need to gain to cover every expense. No shares are sold and no expenses are paid.
 
-The first few bills get a second each, then the days move faster. **Pause** freezes the month. Drag the date, tap the ruler or use the arrow keys on the date to choose a day. Choose another month or use **Play again** to start over. With reduced motion, the result appears immediately.
+The first few expenses get a second each. The month slows again when a tick disappears. **Pause** freezes the month. Drag the date, tap the ruler or use the arrow keys on the date to choose a day. Choose another month or use **Play again** to start over. With reduced motion, the result appears immediately.
 
-Open **Spending** to see every bill or **Holdings** for the selected day's figures and the latest portfolio. When you return, the dashboard shows the day you chose or the finished month, without playing again.
+Open **Spending** to see every expense or **Holdings** for the selected day's figures and the latest portfolio. When you return, the dashboard shows the day you chose or the finished month, without playing again.
 
-![Sixteen bills in date order. Fourteen are covered, groceries are partly covered and lunch is open.](./screenshots/dashboard.png)
+![Sixteen expenses in date order. Fourteen are covered, groceries are partly covered and lunch is open.](./screenshots/dashboard.png)
 
 <details>
 <summary>Spending, watchlist and phone</summary>
 
-![Spending by category beside the list of bills](./screenshots/spending.png)
+![Spending by category beside the list of expenses](./screenshots/spending.png)
 ![The watchlist in order of each stock's move](./screenshots/watchlist.png)
 <img src="./screenshots/phone.png" alt="The dashboard on a phone" width="320" />
 
@@ -25,10 +25,10 @@ Open **Spending** to see every bill or **Holdings** for the selected day's figur
 
 ## What the live demo does
 
-- **Bill coverage** uses the shares you hold now. It compares their value each day to the last close before the month began. Gains must make up any loss before they can cover a bill. The five starting stocks have made-up weekday price changes for each of the three sample months. Changing a holding changes coverage using those same prices.
+- **Expense coverage** uses the shares you hold now. It compares their value each day to the last close before the month began. Gains must make up any loss before they can cover an expense. The five starting stocks have made-up weekday price changes for each of the three sample months. Changing a holding changes coverage using those same prices.
 - **Portfolio:** total value, gain, day change, and a chart of current shares at historical sample prices over a week, month, three months or 52 weeks
 - **Holdings:** add stocks from a built-in list of 12 at sample prices, remove them, and see the gain on each
-- **Spending:** add and delete bills, see when each one was covered, a month's total by category, and a comparison with the month before
+- **Spending:** add and delete expenses, see when each one was covered, a month's total by category, and a comparison with the month before
 - **Watchlist:** add and remove stocks, see them in order of the day's move or of the move since any close in the past month, and add a watched stock to the portfolio
 - **Your changes** stay in local storage for the current month when the browser allows it, and the page says so when it does not. Undo the latest change within 10 seconds or use Reset in the footer to start fresh.
 
@@ -272,7 +272,7 @@ cd backend && pytest
 - Values are in USD. The demo rounds every sample price, purchase and position to cents, with half cents rounded up. Day change compares the latest two position values. Percentage gains use cost as the denominator, while day changes use the previous value.
 - The starting positions cost $11,593.10 and are worth $14,570.72, a gain of $2,977.62 (25.68%). Choose 1Y on the portfolio chart to see the same change. The gain uses your cost, while the chart reprices your current shares over the entire period.
 - Spending follows local calendar dates. The demo starts with two full months and the current month through today. This month's percentage compares the same days of the previous month. Its full total is also shown. Screenshots reflect the day they were captured.
-- [Dashboard checks](./src/__tests__/balances.test.tsx) reconcile each day of three sample months against the closing prices and individual bills. [API checks](./backend/analytics/tests/test_reconciliation.py) use the separate November 2025 spending fixture and reconcile the CSVs with the API. The two samples have different holdings.
+- [Dashboard checks](./src/__tests__/balances.test.tsx) reconcile each day of three sample months against the closing prices and individual expenses. [API checks](./backend/analytics/tests/test_reconciliation.py) use the separate November 2025 spending fixture and reconcile the CSVs with the API. The two samples have different holdings.
 
 ## Known Issues
 

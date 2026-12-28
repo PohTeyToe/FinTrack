@@ -42,7 +42,7 @@ const Portfolio = ({ through }: { through: string }) => {
           </section>
           <section>
             <div className="mb-3 flex items-baseline justify-between">
-              <h2 className="display text-2xl sm:text-3xl">Bills through {shortDay(through)}</h2>
+              <h2 className="display text-2xl sm:text-3xl">Expenses through {shortDay(through)}</h2>
               <Link to="/spending" className="link shrink-0 whitespace-nowrap text-sm">View all →</Link>
             </div>
             <ExpenseList expenses={recent} limit={2} showDelete={false} covers={covers} />

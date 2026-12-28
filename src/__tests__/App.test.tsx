@@ -27,13 +27,13 @@ describe('App navigation', () => {
     expect(screen.getByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
     expect(window.location.pathname).toBe(path);
     expect(scrollTo).toHaveBeenCalledTimes(1);
-    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'instant' });
   });
 
-  const back = async () => {
+  const move = async (direction: -1 | 1) => {
     await act(async () => {
       const popped = new Promise<void>(resolve => window.addEventListener('popstate', () => resolve(), { once: true }));
-      window.history.back();
+      window.history.go(direction);
       await popped;
     });
   };
@@ -43,9 +43,34 @@ describe('App navigation', () => {
     fireEvent.click(screen.getAllByText('View all →')[1]);
     scrollTo.mockClear();
 
-    await back();
+    await move(-1);
     expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
     expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('returns to Holdings on Back and Forward after closing it on the dashboard', async () => {
+    let paint: FrameRequestCallback;
+    vi.stubGlobal('requestAnimationFrame', (draw: FrameRequestCallback) => { paint = draw; return 1; });
+    window.history.replaceState(null, '', '/');
+    render(<App />);
+    fireEvent.click(screen.getByRole('link', { name: 'Holdings' }));
+    vi.stubGlobal('scrollY', 766);
+    paint!(16);
+    vi.stubGlobal('scrollY', 0); // the shorter dashboard clamps the scroll position
+    fireEvent.click(screen.getByRole('link', { name: 'Back to expenses' }));
+    for (const direction of [-1, 1] as const) {
+      scrollTo.mockClear();
+      await move(direction);
+      paint!(32);
+      expect(window.location.hash).toBe('#holdings');
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 766, behavior: 'instant' });
+      vi.stubGlobal('scrollY', 766);
+      fireEvent.scroll(window);
+      if (direction === -1) {
+        await move(-1);
+        vi.stubGlobal('scrollY', 0);
+      }
+    }
   });
 
   it('restores a position below the end of the shorter page on Back to Holdings', async () => {
@@ -54,11 +79,13 @@ describe('App navigation', () => {
     render(<App />);
     paint!(16);
     vi.stubGlobal('scrollY', 2791);
+    fireEvent.scroll(window);
+    vi.stubGlobal('scrollY', 0); // a shorter page can clamp this before cleanup
     fireEvent.click(screen.getAllByText('View all →')[1]);
     vi.stubGlobal('scrollY', 2047);
     scrollTo.mockClear();
 
-    await back();
+    await move(-1);
     paint!(32);
     expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 2791, behavior: 'instant' });
   });

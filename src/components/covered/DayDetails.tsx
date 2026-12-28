@@ -9,7 +9,7 @@ const DayDetails = ({ day, base, latest }: { day: MonthDay; base: Close | null; 
   const gap = gain - spent;
   const percent = close && close.value !== close.change ? (close.change / (close.value - close.change)) * 100 : 0;
   return (
-    <section className="receipt snapshot" aria-label="Bill coverage">
+    <section className="receipt snapshot" aria-label="Expense coverage">
       <h2 className="display text-2xl">{shortDay(day.date)} snapshot</h2>
       {close && (
         <div className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-2">

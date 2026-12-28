@@ -36,7 +36,7 @@ it('reconciles the sample portfolio, chart and bill totals', () => {
   expect(screen.getByText(/past sample prices/)).toHaveTextContent('$11,593.10');
 
   expect(screen.queryByRole('list', { name: 'Spending by category in December' })).toBeNull();
-  const billTotals = within(screen.getByRole('region', { name: 'Bill coverage' }));
+  const billTotals = within(screen.getByRole('region', { name: 'Expense coverage' }));
   expect(billTotals.getByText('Still to cover').nextElementSibling).toHaveTextContent('$71.38');
   expect(billTotals.getByText('Spent').nextElementSibling).toHaveTextContent('$927.47');
   expect(billTotals.getByText('Stock change since Nov 30').nextElementSibling).toHaveTextContent('+$856.09');
@@ -59,7 +59,7 @@ it('reconciles the category totals and monthly filter after opening all bills', 
   }
   fireEvent.change(filter, { target: { value: 'all' } });
   expect(screen.getByText('$2,871.08')).toBeVisible();
-  expect(screen.getByText('51 bills')).toBeVisible();
+  expect(screen.getByText('51 expenses')).toBeVisible();
 });
 
 it('refreshes the selected month and options when a tab reopens in January', () => {
@@ -68,7 +68,7 @@ it('refreshes the selected month and options when a tab reopens in January', () 
   vi.setSystemTime(new Date(2027, 0, 1, 0, 1));
   act(() => { document.dispatchEvent(new Event('visibilitychange')); });
   expect(screen.getByRole('combobox')).toHaveValue('2027-01');
-  expect(screen.getByText('1 bill')).toBeVisible();
+  expect(screen.getByText('1 expense')).toBeVisible();
   expect(screen.getByText('This Month').nextElementSibling).toHaveTextContent('$45.00');
   expect(screen.getByText('Total Spending').nextElementSibling).toHaveTextContent('$45.00');
   expect(screen.getByText('-$45.00')).toBeVisible();
@@ -85,7 +85,7 @@ it('reconciles every displayed day against closing values and the individual bil
     const slider = screen.getByRole('slider', { name: 'Day of the month' });
     const start = `2026-${month}`;
     const before = closeAt(start);
-    const wall = screen.getByRole('group', { name: 'Bills, oldest first' });
+    const wall = screen.getByRole('group', { name: 'Expenses, oldest first' });
     for (let d = 1; d <= last; d++) {
       fireEvent.change(slider, { target: { value: String(d - 1) } });
       const date = `${start}-${String(d).padStart(2, '0')}`;
@@ -101,7 +101,7 @@ it('reconciles every displayed day against closing values and the individual bil
         else if (available > 0) fraction = available / cents;
         spent += cents;
       }
-      const count = `${covered} of ${bills.length} ${bills.length === 1 ? 'bill' : 'bills'}`;
+      const count = `${covered} of ${bills.length} ${bills.length === 1 ? 'expense' : 'expenses'}`;
       expect(slider.getAttribute('aria-valuetext'), date).toContain(
         `stocks ${formatChange(gain / 100)}, spent ${formatCurrency(spent / 100)}, ${count} covered`);
       expect(document.querySelector('.desk-head h2'), date).toHaveTextContent(`stock gains would cover ${count}.`);

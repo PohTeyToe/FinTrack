@@ -22,29 +22,29 @@ describe('ExpenseForm', () => {
   it('renders amount input and submit button', () => {
     renderWithStore(<ExpenseForm />);
     expect(screen.getByPlaceholderText('0.00')).toBeInTheDocument();
-    expect(screen.getByText('Add bill')).toBeInTheDocument();
+    expect(screen.getByText('Add expense')).toBeInTheDocument();
   });
 
   it('submit button is disabled when amount is empty', () => {
     renderWithStore(<ExpenseForm />);
-    expect(screen.getByText('Add bill')).toBeDisabled();
+    expect(screen.getByText('Add expense')).toBeDisabled();
   });
 
   it('enables submit button when amount is entered', () => {
     renderWithStore(<ExpenseForm />);
     const input = screen.getByPlaceholderText('0.00');
     fireEvent.change(input, { target: { value: '25.50' } });
-    expect(screen.getByText('Add bill')).not.toBeDisabled();
+    expect(screen.getByText('Add expense')).not.toBeDisabled();
   });
 
   it('does not accept more than $100,000', () => {
     renderWithStore(<ExpenseForm />);
     const input = screen.getByPlaceholderText('0.00');
     fireEvent.change(input, { target: { value: '100000.01' } });
-    expect(screen.getByText('Add bill')).toBeDisabled();
+    expect(screen.getByText('Add expense')).toBeDisabled();
     expect(screen.getByText('Up to $100,000.00.')).toBeInTheDocument();
     fireEvent.change(input, { target: { value: '100000' } });
-    expect(screen.getByText('Add bill')).toBeEnabled();
+    expect(screen.getByText('Add expense')).toBeEnabled();
   });
 
   it('renders all five category buttons', () => {
@@ -61,7 +61,7 @@ describe('ExpenseForm', () => {
     renderWithStore(<ExpenseForm onSuccess={onSuccess} />);
     const input = screen.getByPlaceholderText('0.00');
     fireEvent.change(input, { target: { value: '10' } });
-    fireEvent.click(screen.getByText('Add bill'));
+    fireEvent.click(screen.getByText('Add expense'));
     expect(onSuccess).toHaveBeenCalledTimes(1);
   });
 
@@ -69,7 +69,7 @@ describe('ExpenseForm', () => {
     renderWithStore(<ExpenseForm />);
     const input = screen.getByPlaceholderText('0.00') as HTMLInputElement;
     fireEvent.change(input, { target: { value: '10' } });
-    fireEvent.click(screen.getByText('Add bill'));
+    fireEvent.click(screen.getByText('Add expense'));
     expect(input.value).toBe('');
   });
 
@@ -78,7 +78,7 @@ describe('ExpenseForm', () => {
     render(<Provider store={store}><ExpenseForm /></Provider>);
     fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '10' } });
     fireEvent.change(screen.getByLabelText(/Description/), { target: { value: '   ' } });
-    fireEvent.click(screen.getByText('Add bill'));
+    fireEvent.click(screen.getByText('Add expense'));
     expect(store.getState().expenses.expenses.map(({ description }) => description)).toContain('Other');
   });
 });

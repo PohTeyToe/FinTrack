@@ -10,7 +10,7 @@ import Watchlist from './pages/Watchlist';
 import NotFound from './pages/NotFound';
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Dashboard', title: 'FinTrack: which bills would stock gains cover?' },
+  { to: '/', label: 'Dashboard', title: 'FinTrack: which expenses would stock gains cover?' },
   { to: '/spending', label: 'Spending', title: 'Spending · FinTrack' },
   { to: '/#holdings', label: 'Holdings', title: 'Holdings · FinTrack' },
   { to: '/watchlist', label: 'Watchlist', title: 'Watchlist · FinTrack' },
@@ -45,9 +45,9 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
   const navigationType = useNavigationType();
   const saved = useSyncExternalStore(saving.subscribe, saving.works);
 
-  // Start a newly opened page at the top; Back and Forward are left to the browser
+  // An unfinished smooth scroll can move the previous page after a quick Back.
   useEffect(() => {
-    if (navigationType === 'PUSH' && !hash) window.scrollTo(0, 0);
+    if (navigationType === 'PUSH' && !hash) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, [pathname, hash, navigationType]);
 
   useEffect(() => {

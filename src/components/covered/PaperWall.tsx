@@ -3,7 +3,7 @@ import { formatCurrency } from '../../utils/formatters';
 import { coveredPercent, coveredShare, coveredSince, MonthDay, MonthItem } from '../../utils/coverage';
 import { shortDay } from '../../utils/shortDay';
 import { Engraving } from './Engraving';
-import { dayDurations } from './pace';
+import { dayTimings, playbackLimit } from './pace';
 import { motionQuery } from './useMonthPlayback';
 
 interface PaperWallProps {
@@ -86,7 +86,7 @@ function animate(draw: (elapsed: number) => boolean, deadline: React.MutableRefO
 // the first frame after a reversal. Only the moving edge needs repainting.
 function useLevel(wall: React.RefObject<HTMLDivElement>, props: PaperWallProps) {
   const { items, days, index, onFrame, advance } = props;
-  const durations = useMemo(() => dayDurations(days), [days]);
+  const timings = useMemo(() => dayTimings(days), [days]);
   const deadline = useRef(0);
   const clock = useRef<ReturnType<typeof animate>>();
   const day = days[index];
@@ -123,12 +123,12 @@ function useLevel(wall: React.RefObject<HTMLDivElement>, props: PaperWallProps) 
     if (!advance && (interrupted || !sameBills || start === day.gain || !window.matchMedia?.(motionQuery).matches)) {
       return paint(day.gain, true);
     }
-    if (advance && !index) deadline.current = performance.now() + 9700;
-    const duration = advance ? durations[index] : 300;
+    if (advance && !index) deadline.current = performance.now() + playbackLimit;
+    const { duration, move } = advance ? timings[index] : { duration: 300, move: 300 };
     const arrivals = advance ? day.arrived - (days[index - 1]?.arrived ?? 0) : 0;
     const sheets = arrivals ? Array.from(washes).slice(-arrivals).map(w => w.parentElement!) : [];
-    const landing = arrivals ? Math.min(150, duration * .28) : 0;
-    const fill = advance ? duration * .78 - landing : duration;
+    const landing = arrivals ? Math.min(150, move * .35) : 0;
+    const fill = move - landing;
     paint(start, true);
     function draw(elapsed: number) {
       if (advance && performance.now() >= deadline.current) {
@@ -139,7 +139,8 @@ function useLevel(wall: React.RefObject<HTMLDivElement>, props: PaperWallProps) 
         for (const sheet of sheets) sheet.style.translate = `0 ${-6 * (1 - elapsed / landing)}px`;
       } else {
         for (const sheet of sheets) sheet.style.removeProperty('translate');
-        const fraction = Math.min(1, (elapsed - landing) / fill);
+        const t = Math.min(1, (elapsed - landing) / fill);
+        const fraction = advance && day.gain < start ? t * t * (3 - 2 * t) : t;
         paint(Math.round(start + (day.gain - start) * fraction));
       }
       if (elapsed < duration) return true;
@@ -153,7 +154,7 @@ function useLevel(wall: React.RefObject<HTMLDivElement>, props: PaperWallProps) 
       clock.current = undefined;
       for (const sheet of sheets) sheet.style.removeProperty('translate');
     };
-  }, [items, days, index, day, durations, wall, onFrame, advance]);
+  }, [items, days, index, day, timings, wall, onFrame, advance]);
 
   useLayoutEffect(() => {
     clock.current?.pause(!!props.paused);
@@ -177,7 +178,7 @@ const PaperWall = (props: PaperWallProps) => {
   useLevel(wall, props);
 
   return (
-    <div className="paper-wall" ref={wall} role="group" aria-label="Bills, oldest first">
+    <div className="paper-wall" ref={wall} role="group" aria-label="Expenses, oldest first">
       {items.slice(0, day.arrived).map(item => {
         const { expense } = item;
         const amount = formatCurrency(expense.amount);
