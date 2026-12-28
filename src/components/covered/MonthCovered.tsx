@@ -122,7 +122,7 @@ const MonthCovered = () => {
               <span className="whitespace-nowrap">by {shortDay(day.date)}.</span>
             </>
           ) : (
-            <><span>In {monthName(month)} </span><span>there is nothing </span><span>to cover.</span></>
+            <><span>In {monthName(month)}</span> <span>there is nothing</span> <span>to cover.</span></>
           )}
         </h2>
         <div className="month-step">
