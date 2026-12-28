@@ -6,9 +6,9 @@ Explore a sample portfolio and three months of spending in React. A separate Dja
 
 The live demo uses made-up prices, holdings and bills. It runs entirely in your browser. No sign-in or market feed is needed.
 
-**Try it.** The date rolls forward to today. Grab the date or pull a bill sideways to explore the month. The bill stays in your hand until you let go. Yellow shows what's still open. Green rises as your stocks gain, filling the oldest bill first. A full bill gets stamped. If prices fall, stamps can come off again. It's all on paper. Nothing is sold.
+**Drag the date** or use the arrow keys. The dashboard opens on today. Compare the cost of the bills with the stock gain. Green fills the oldest open bill first. A full bill gets stamped and joins the pile. If prices fall, a stamp can come off. It's all on paper. Nothing is sold.
 
-Tap **All bills** to find a bill and follow it through the month. Open **holdings** for that day's numbers and your latest portfolio. The dashboard remembers your day when you return from Spending or Watchlist. You can also use the arrow keys on the date or press Play.
+Open **Spending** to see every bill or **Holdings** for the selected day's figures and the latest portfolio. The dashboard remembers your day when you return.
 
 ![Two open bills beside a stack of covered receipts. Groceries are partly covered.](./screenshots/dashboard.png)
 
@@ -28,7 +28,7 @@ Tap **All bills** to find a bill and follow it through the month. Open **holding
 - **Holdings:** add stocks from a built-in list of 12 at sample prices, remove them, and see the gain on each
 - **Spending:** add and delete bills, see when each one was covered, a month's total by category, and a comparison with the month before
 - **Watchlist:** add and remove stocks, see them in order of the day's move or of the move since any close in the past month, and add a watched stock to the portfolio
-- **Your changes** stay in local storage for the current month when the browser allows it, and the page says so when it does not. Undo the latest change within 10 seconds or use Reset demo data to start fresh.
+- **Your changes** stay in local storage for the current month when the browser allows it, and the page says so when it does not. Undo the latest change within 10 seconds or use Reset in the footer to start fresh.
 
 ## What the backend does
 

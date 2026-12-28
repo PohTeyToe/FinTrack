@@ -22,7 +22,7 @@ it('reconciles the sample cards, chart, category totals and monthly filter', () 
   render(<App />);
   const slider = screen.getByRole('slider', { name: 'Day of the month' });
   fireEvent.change(slider, { target: { value: '26' } });
-  fireEvent.click(screen.getByRole('link', { name: '5 holdings' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Holdings' }));
   const totals = within(screen.getByRole('region', { name: 'Portfolio totals' }));
   expect(totals.getByText('Total Value').nextElementSibling).toHaveTextContent('$14,570.72');
   expect(totals.getByText('Total Invested').nextElementSibling).toHaveTextContent('$11,593.10');
@@ -78,7 +78,7 @@ it('reconciles every displayed day against closing values and the individual bil
   const closes = holdingsCloses(portfolio.holdings, new Date(2026, 11, 27, 10));
   const closeAt = (date: string) => closes.slice().reverse().find(close => close.date <= date)!.value;
   for (const [month, last] of [['12', 27], ['11', 30], ['10', 31]] as const) {
-    if (month !== '12') fireEvent.click(screen.getByRole('button', { name: 'Earlier month' }));
+    if (month !== '12') fireEvent.change(screen.getByRole('combobox'), { target: { value: `2026-${month}` } });
     const slider = screen.getByRole('slider', { name: 'Day of the month' });
     const start = `2026-${month}`;
     const before = closeAt(start);
@@ -97,6 +97,9 @@ it('reconciles every displayed day against closing values and the individual bil
       expect(slider.getAttribute('aria-valuetext'), date).toContain(
         `stocks ${formatChange(gain / 100)}, spent ${formatCurrency(spent / 100)}, ${count} covered`);
       expect(document.querySelector('.desk-head h2'), date).toHaveTextContent(`Stocks covered ${count}`);
+      const amounts = document.querySelectorAll('.amount-line b');
+      expect(amounts[0].textContent, date).toBe(formatCurrency(spent / 100));
+      expect(amounts[1].textContent, date).toBe(formatChange(gain / 100));
       expect(document.querySelector('.paper[data-slot="0"] .paper-name')?.textContent, date).toBe(bills[covered]?.description);
     }
   }

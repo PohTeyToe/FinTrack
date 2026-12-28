@@ -1,4 +1,4 @@
-import { memo, CSSProperties, ReactNode, useState } from 'react';
+import { CSSProperties, useLayoutEffect, useRef, useState } from 'react';
 import { formatCurrency } from '../../utils/formatters';
 import { coveredPercent, coveredShare, coveredSince, MonthDay, MonthItem } from '../../utils/coverage';
 import { shortDay } from '../../utils/shortDay';
@@ -7,76 +7,99 @@ import { Engraving } from './Engraving';
 
 interface PaperWallProps {
   items: MonthItem[];
-  children?: ReactNode;
   days: MonthDay[];
   index: number;
-  picked: string | null;
-  showBills: () => void;
-  onPick: (id: string) => void;
 }
 
-const Paper = memo(({ item, slot, here, share, percent, since, picked, onPick }: {
-  item: MonthItem;
-  slot: number;
-  here: boolean;
-  share: number;
-  percent: number;
-  since: string | null;
-  picked: boolean;
-  onPick: (id: string) => void;
-}) => {
-  const { expense } = item;
-  const amount = formatCurrency(expense.amount);
-  const status = !here ? 'Still to come' : since ? `covered since ${shortDay(since)}` : share > 0 ? `${percent}% covered` : 'not covered';
-  const hidden = slot < -1 || slot > 1;
-  return (
-    <button
-      type="button" data-bill={expense.id} data-slot={slot} aria-hidden={hidden} tabIndex={hidden ? -1 : 0}
-      aria-pressed={picked} onClick={() => onPick(expense.id)}
-      className={`paper tone-${expense.category}${since ? ' is-covered' : ''}`}
-    >
-      <span className="paper-face">
-        <span className="paper-sheet">
-          <span className="wash" style={{ transform: `scaleY(${share})` }} />
-          <span className="paper-date">{shortDay(expense.date)}</span>
-          <Engraving expense={expense} />
-          <span className="paper-name">{expense.description}</span>
-          <b className="paper-amount" style={{ '--digits': amount.length } as CSSProperties}>{amount}</b>
-          <strong className="paper-part">{!here || (share > 0 && !since) ? status : <span className="sr-only">{status}</span>}</strong>
-        </span>
-        <Stamp />
-      </span>
-    </button>
-  );
-});
+// Play the same sequence either way. Only a change to the date can start one.
+interface Transfer {
+  bill: number;
+  direction: 1 | -1;
+  fewer: MonthDay;
+  more: MonthDay;
+}
 
-/** Keep the same sheet mounted as it moves between the open bills and the stack. */
-const PaperWall = ({ items, days, index, picked, onPick, showBills, children }: PaperWallProps) => {
+const TRANSFER_MS = 580;
+
+function useTransfers(days: MonthDay[], index: number) {
+  const previous = useRef({ days, index, time: -Infinity, interval: Infinity });
+  const [transfer, setTransfer] = useState<Transfer | null>(null);
+  const [quick, setQuick] = useState<'stamp' | 'skip' | undefined>();
+
+  useLayoutEffect(() => {
+    const last = previous.current;
+    const now = performance.now();
+    const day = days[index];
+    const from = last.days[last.index];
+    const sameMonth = last.days === days;
+    const count = day.covered - from.covered;
+    const interval = sameMonth ? now - last.time : Infinity;
+    previous.current = { days, index, time: sameMonth && index !== last.index ? now : -Infinity, interval };
+    const quick = interval < TRANSFER_MS || Math.abs(index - last.index) > 1;
+    setQuick(sameMonth && quick ? (count > 0 ? 'stamp' : 'skip') : undefined);
+    // Never queue work behind a fast hand, or show a bill before it arrived.
+    if (!sameMonth || !count || quick || Math.abs(count) > 3 ||
+        Math.max(day.covered, from.covered) > day.arrived ||
+        !window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) {
+      setTransfer(null);
+      return;
+    }
+    // A pause mid-drag needn't mean there is time for a whole day's stamps.
+    const single = Math.min(interval, last.interval) < Math.abs(count) * TRANSFER_MS;
+    setTransfer(count > 0
+      ? { bill: single ? day.covered - 1 : from.covered, direction: 1, fewer: from, more: day }
+      : { bill: single ? day.covered : from.covered - 1, direction: -1, fewer: day, more: from });
+  }, [days, index]);
+
+  function next() {
+    setTransfer(turn => {
+      if (!turn) return null;
+      const bill = turn.bill + turn.direction;
+      return bill < turn.fewer.covered || bill >= turn.more.covered ? null : { ...turn, bill };
+    });
+  }
+
+  return { transfer, quick, next };
+}
+
+const PaperWall = ({ items, days, index }: PaperWallProps) => {
   const day = days[index];
-  const open = day.arrived - day.covered;
-  // Keep the last grabbed sheet mounted through release, even beyond a long list's window.
-  const [grabbed, setGrabbed] = useState<string>();
-  const windowed = items.length > 32;
+  const { transfer, quick, next } = useTransfers(days, index);
+  const front = transfer?.bill ?? day.covered;
+
   return (
-    <div className="paper-wall" data-open={Math.min(2, open)} data-stack={Math.min(day.covered, 3)}
-      role="group" aria-label="Bills, oldest first"
-      onPointerDownCapture={windowed ? event => {
-        if (event.isPrimary) setGrabbed((event.target as HTMLElement).closest<HTMLElement>('.paper')?.dataset.bill);
-      } : undefined}>
-      {children}
-      <div className="backing is-covered" aria-hidden="true" />
-      {items.map((item, i) => {
-        if (windowed && (i < day.covered - 4 || i >= day.covered + 4) && item.expense.id !== grabbed) return null;
-        const slot = Math.max(-3, Math.min(2, i - day.covered));
-        const here = i < day.arrived;
+    <div className="paper-wall" role="group" aria-label="Bills, oldest first"
+      style={{ '--transfer': `${TRANSFER_MS}ms` } as CSSProperties}
+      data-turn={transfer && (transfer.direction === 1 ? 'cover' : 'uncover')} data-quick={quick}>
+      {[-1, 0, 1].map(slot => {
+        const i = front + slot;
+        if (i < 0 || i >= day.arrived) return null;
+        const item = items[i];
+        const { expense } = item;
+        const amount = formatCurrency(expense.amount);
+        const since = coveredSince(item, days, index);
+        const percent = coveredPercent(item, day);
+        const status = since ? `covered since ${shortDay(since)}` : percent ? `${percent}% covered` : 'not covered';
+        // Only the last bill left open can fill as it arrives. Others wait their turn.
+        const arriving = slot === 1 && i === transfer?.more.covered;
+        const snapshot = arriving ? transfer.more : transfer?.fewer ?? day;
+        const share = slot === -1 ? 1 : coveredShare(item, snapshot);
         return (
-          <Paper key={item.expense.id} item={item} here={here} slot={here ? slot : 2}
-            share={here ? coveredShare(item, day) : 0} percent={here ? coveredPercent(item, day) : 0}
-            since={here ? coveredSince(item, days, index) : null}
-            picked={picked === item.expense.id} onPick={onPick} />
+          <div key={`${expense.id}-${slot}-${transfer?.direction ?? 'still'}`} className="place" data-place={slot}
+            onAnimationEnd={e => { if (e.animationName === 'to-stack') next(); }}>
+            <div className={`paper tone-${expense.category}`} data-slot={slot} data-stack={Math.min(front, 3)}
+              role="img" aria-label={`${shortDay(expense.date)} ${expense.description} ${amount}, ${status}`}>
+              <div className="paper-sheet">
+                <div className="wash" style={{ transform: `scaleY(${share})` }} />
+                <span className="picture"><Engraving expense={expense} /><Stamp /></span>
+                <span className="paper-name">{expense.description}</span>
+                <b className="paper-amount" style={{ '--digits': amount.length } as CSSProperties}>{amount}</b>
+                <strong className="paper-part">{!transfer && slot === 0 && percent > 0 && `${percent}% covered`}</strong>
+              </div>
+            </div>
+          </div>
         );
       })}
-      {open > 2 && <button className="extra" onClick={showBills}>+{open - 2} open</button>}
     </div>
   );
 };

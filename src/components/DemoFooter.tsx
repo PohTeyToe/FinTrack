@@ -1,0 +1,28 @@
+import { useState } from 'react';
+import { resetDemoData } from '../store/store';
+import { shortDay } from '../utils/shortDay';
+import { Modal, useNotice } from './common';
+
+const DemoFooter = ({ since }: { since?: string }) => {
+  const announce = useNotice();
+  const [showRule, setShowRule] = useState(false);
+  return (
+    <footer className="fine-print">
+      <span>Sample data · Made-up prices · On paper only · Nothing sold</span>
+      <div>
+        <button className="link" onClick={() => setShowRule(true)}>How it works</button>
+        <button className="link" aria-label="Reset demo data"
+          onClick={() => announce('The sample data is back.', resetDemoData)}>Reset</button>
+      </div>
+      <Modal isOpen={showRule} onClose={() => setShowRule(false)} title="How it works">
+        <div className="space-y-3">
+          <p>Gains since {since ? shortDay(since) : 'the last close of the previous month'} cover bills oldest first. If prices fall, stamps can come off. A loss has to be made up first.</p>
+          <p>Green shows how much of a bill is covered. Yellow is what’s left.</p>
+          <p>We use your current shares at made-up weekday prices. This is sample data, on paper only. Nothing is sold.</p>
+        </div>
+      </Modal>
+    </footer>
+  );
+};
+
+export default DemoFooter;
