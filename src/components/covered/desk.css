@@ -278,10 +278,6 @@
   .desk-head h2 { font-size: min(6.38vw, 36px); line-height: 1.1; min-height: 2.2em; }
   .result { display: block; }
   .desk-head select { font-size: 15px; }
-  .amounts { gap: 0 .5em; }
-  .gains { min-width: 8.9em; }
-  .amounts > :nth-child(2) { min-width: 7.8em; }
-  .shortfall { min-width: 5.85em; }
   .grip { font-size: 17px; }
   .time-tick { font-size: 14px; }
   .replay { width: 72px; font-size: 14px; }
@@ -303,6 +299,20 @@
 }
 @media (max-width: 639px) {
   .amounts { font-size: clamp(12px, 3.8vw, 17px); font-stretch: 86%; }
+}
+/* Two rows of fixed height: longer amounts never wrap or move the expenses. */
+@media (max-width: 459px), (max-width: 639px) and (min-height: 481px) {
+  .amounts {
+    display: grid;
+    grid-template: 1.4em 1.4em / 1fr 1fr;
+    gap: 0 1em;
+    line-height: 1.4;
+    text-align: left;
+    margin-bottom: 0;
+  }
+  .gains { text-align: right; }
+  .shortfall { grid-column: 2; }
+  .drop { font-size: 1em; line-height: inherit; }
 }
 @media (max-width: 360px) {
   .site-menu nav { font-stretch: 86%; }
