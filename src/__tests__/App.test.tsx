@@ -30,14 +30,37 @@ describe('App navigation', () => {
     expect(scrollTo).toHaveBeenCalledWith(0, 0);
   });
 
+  const back = async () => {
+    await act(async () => {
+      const popped = new Promise<void>(resolve => window.addEventListener('popstate', () => resolve(), { once: true }));
+      window.history.back();
+      await popped;
+    });
+  };
+
   it('leaves the scroll position alone on Back', async () => {
     render(<App />);
     fireEvent.click(screen.getAllByText('View all →')[1]);
     scrollTo.mockClear();
 
-    act(() => window.history.back());
-    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
+    await back();
+    expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
     expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('restores a position below the end of the shorter page on Back to Holdings', async () => {
+    let paint: FrameRequestCallback;
+    vi.stubGlobal('requestAnimationFrame', (draw: FrameRequestCallback) => { paint = draw; return 1; });
+    render(<App />);
+    paint!(16);
+    vi.stubGlobal('scrollY', 2791);
+    fireEvent.click(screen.getAllByText('View all →')[1]);
+    vi.stubGlobal('scrollY', 2047);
+    scrollTo.mockClear();
+
+    await back();
+    paint!(32);
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 2791, behavior: 'instant' });
   });
 });
 

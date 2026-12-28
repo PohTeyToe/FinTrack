@@ -74,8 +74,10 @@ it('shows the weekday even when weekend prices stay flat', () => {
 
 it('says it is a gain on paper, and never that anything was paid', () => {
   at(dec27);
-  expect(screen.getByText(/On paper only/)).toHaveTextContent('Nothing sold');
+  expect(screen.getByText(/Sample data · Made-up prices/)).toHaveTextContent('Nothing sold');
   expect(document.body.innerHTML).not.toMatch(/\bpaid\b/i);
+  fireEvent.click(screen.getByRole('button', { name: 'How it works' }));
+  expect(screen.getByText(/on paper only/)).toHaveTextContent('No shares are sold and no bills are paid');
 });
 
 it('shows what the portfolio was worth that day and what moved it', () => {
@@ -117,6 +119,7 @@ function startWithLoss() {
 
 it('puts a loss in front of the expenses and says how far short the month is', () => {
   startWithLoss();
+  expect(headline()).toHaveTextContent('Stocks are down and would cover 0 of 1 bill.');
   expect(slider()).toHaveAttribute('aria-valuetext', 'Thu Oct 1: stocks -$108.05, spent $45.00, 0 of 1 bill covered');
   details();
   expect(screen.getByText(/Your stocks are down/)).toHaveTextContent(/\$\d+\.\d\d since Sep 30/);
@@ -283,7 +286,6 @@ it('fills three bills in order and reverses from the visible level without a jum
   try {
     at(dec27);
     // Take over before testing manual changes of direction.
-    fireEvent.keyDown(window, { key: 'Escape' });
     goTo(27);
     advance!(300);
     goTo(22);

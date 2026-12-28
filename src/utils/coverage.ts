@@ -77,7 +77,7 @@ export const monthCoverage = (
 };
 
 /** How much of one expense the gain reaches on a day, from 0 to 1 */
-export const coveredShare = ({ cents, before }: MonthItem, { gain }: MonthDay): number =>
+export const coveredShare = ({ cents, before }: MonthItem, { gain }: Pick<MonthDay, 'gain'>): number =>
   cents === 0 ? 0 : Math.min(1, Math.max(0, (gain - before) / cents));
 
 /** The same in whole percent, rounded down so that nothing reads as 100% too early. Divided last, in cents */

@@ -78,8 +78,8 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
 };
 
 function App() {
-  // Retain a chosen date across routes, but always start a new visit on today.
-  const calendar = useRef({ month: null, day: null, auto: window.location.pathname === '/' });
+  // Play on the first visit to the dashboard, even when another page opened first.
+  const calendar = useRef({ month: null, day: null, auto: true });
   return (
     <Provider store={store}>
       <Router>

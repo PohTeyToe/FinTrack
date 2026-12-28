@@ -17,7 +17,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('reconciles the sample cards, chart, category totals and monthly filter', () => {
+it('reconciles the sample portfolio, chart and bill totals', () => {
   window.history.replaceState(null, '', '/');
   render(<App />);
   const slider = screen.getByRole('slider', { name: 'Day of the month' });
@@ -35,18 +35,21 @@ it('reconciles the sample cards, chart, category totals and monthly filter', () 
   expect(screen.getByText(/past year/)).toHaveTextContent('+25.68%');
   expect(screen.getByText(/past sample prices/)).toHaveTextContent('$11,593.10');
 
-  const checkCategories = (inside: Pick<typeof screen, 'getByText'> = screen) => {
-    for (const value of ['$395.84', '$263.30', '$153.55', '$61.80', '$52.98']) {
-      expect(inside.getByText(value)).toBeVisible();
-    }
-  };
   expect(screen.queryByRole('list', { name: 'Spending by category in December' })).toBeNull();
   const billTotals = within(screen.getByRole('region', { name: 'Bill coverage' }));
   expect(billTotals.getByText('Still to cover').nextElementSibling).toHaveTextContent('$71.38');
   expect(billTotals.getByText('Spent').nextElementSibling).toHaveTextContent('$927.47');
   expect(billTotals.getByText('Stock change since Nov 30').nextElementSibling).toHaveTextContent('+$856.09');
+});
+
+it('reconciles the category totals and monthly filter after opening all bills', () => {
+  window.history.replaceState(null, '', '/#holdings');
+  render(<App />);
   fireEvent.click(screen.getAllByText('View all →')[1]);
-  checkCategories();
+  const categories = within(screen.getByText('By category').closest('section')!);
+  for (const value of ['$395.84', '$263.30', '$153.55', '$61.80', '$52.98']) {
+    expect(categories.getByText(value)).toBeVisible();
+  }
   expect(screen.getAllByText('$927.47')).toHaveLength(2);
   expect(screen.getByText(/vs the same days/)).toHaveTextContent('-2.25%');
   const filter = screen.getByRole('combobox');

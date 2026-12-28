@@ -8,7 +8,7 @@ const DemoFooter = ({ since }: { since?: string }) => {
   const [showRule, setShowRule] = useState(false);
   return (
     <footer className="fine-print">
-      <span>Sample data · Made-up prices · On paper only · Nothing sold</span>
+      <span>Sample data · Made-up prices · Nothing sold</span>
       <div>
         <button className="link" onClick={() => setShowRule(true)}>How it works</button>
         <button className="link" aria-label="Reset demo data"

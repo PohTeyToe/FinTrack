@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, MutableRefObject, ReactNode, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, MutableRefObject, ReactNode, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import { RootState } from '../../store/store';
 import { useCloses } from '../../hooks/usePortfolio';
 import { useToday } from '../../hooks/useToday';
@@ -17,16 +17,28 @@ import './desk.css';
 
 const FEWEST_MONTHS = 3;
 const MOST_MONTHS = 12;
+const LOSS = 'Stocks are down and';
+const gap = (spent: number, gain: number) => spent > gain ? formatCurrency((spent - gain) / 100) + ' short' : '';
 
 export interface DashboardProps {
-  calendar: MutableRefObject<{ month: string | null; day: number | null; auto: boolean }>;
+  calendar: MutableRefObject<{
+    month: string | null;
+    day: number | null;
+    auto: boolean;
+    holdingsScroll?: { key: string; top: number };
+  }>;
 }
 
 /** Follow the month once, or take over on any day. */
 const MonthCovered = ({ calendar, children }: DashboardProps & { children: (date: string) => ReactNode }) => {
   const { hash, key } = useLocation();
+  const navigation = useNavigationType();
   const portfolio = hash === '#holdings';
+  const lead = useRef<HTMLSpanElement>(null);
   const count = useRef<HTMLSpanElement>(null);
+  const gain = useRef<HTMLElement>(null);
+  const shortfall = useRef<HTMLSpanElement>(null);
+  const [usedRuler, setUsedRuler] = useState(calendar.current.day !== null);
   const details = useRef<HTMLDivElement>(null);
   const wasExpanded = useRef(false);
   const expenses = useSelector((state: RootState) => state.expenses.expenses);
@@ -49,30 +61,55 @@ const MonthCovered = ({ calendar, children }: DashboardProps & { children: (date
     [expenses, closes, month, today]
   );
 
-  const { index, choice, choose, advance, play, replay, finished } = useMonthPlayback(
-    calendar.current.auto, !portfolio && items.length > 0, days.length - 1, calendar.current.day
+  const { index, choice, choose, advance, play, control, finished, paused } = useMonthPlayback(
+    calendar.current.auto, !portfolio && items.length > 0 && holdings.length > 0, days.length - 1, calendar.current.day
   );
   useEffect(() => {
-    calendar.current = { month: chosenMonth, day: choice, auto: false };
+    calendar.current = { ...calendar.current, month: chosenMonth, day: choice, auto: false };
   }, [calendar, chosenMonth, choice]);
   const day = days[index];
+  const fell = day.gain < (days[index - 1]?.gain ?? 0);
+  const explainDrop = fell && (!!advance || index < days.length - 1);
 
   useLayoutEffect(() => {
     if (!portfolio && wasExpanded.current) document.getElementById('holdings-link')?.focus({ preventScroll: true });
     wasExpanded.current = portfolio;
     if (!portfolio) return;
     details.current?.focus({ preventScroll: true });
-    // The section has to contribute to the document height before a phone can scroll there.
+    // On Back the browser can only scroll as far as the previous, shorter
+    // page allowed. Restore this entry once Holdings has its full height.
+    const saved = calendar.current.holdingsScroll;
+    let shown = false;
     const frame = requestAnimationFrame(() => {
-      details.current?.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+      if (navigation === 'POP' && saved?.key === key) {
+        if (window.scrollY !== saved.top) window.scrollTo({ top: saved.top, behavior: 'instant' });
+      } else {
+        details.current?.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+      }
+      shown = true;
     });
-    return () => cancelAnimationFrame(frame);
-  }, [portfolio, key]);
+    return () => {
+      cancelAnimationFrame(frame);
+      if (shown) calendar.current.holdingsScroll = { key, top: window.scrollY };
+    };
+  }, [calendar, navigation, portfolio, key]);
 
   const subject = month === today.slice(0, 7) ? 'This month’s stock gains' : monthName(month) + '’s stock gains';
+  // Only the figures change on most frames. Keep the same DOM nodes, even
+  // when a reversal takes the visible gain across zero.
+  const showCoverage = useCallback((cents: number, full: number) => {
+    const phrase = cents < 0 ? LOSS : subject;
+    if (lead.current && lead.current.textContent !== phrase) lead.current.textContent = phrase;
+    if (count.current && count.current.textContent !== String(full)) count.current.textContent = String(full);
+    if (gain.current) gain.current.textContent = formatChange(cents / 100);
+    if (shortfall.current) shortfall.current.textContent = gap(day.spent, cents);
+  }, [day.spent, subject]);
   const bills = day.arrived + (day.arrived === 1 ? ' bill' : ' bills');
   const title = !items.length ? 'No bills' : !day.arrived ? 'No bills yet'
-    : <>{subject}{' '}<span className="result">would cover <span ref={count}>{day.covered}</span> of {bills}.</span></>;
+    : <>
+      <span ref={lead}>{day.gain < 0 ? LOSS : subject}</span>{' '}
+      <span className="result">would cover <span ref={count}>{day.covered}</span> of {bills}.</span>
+    </>;
 
   return (
     <>
@@ -85,22 +122,31 @@ const MonthCovered = ({ calendar, children }: DashboardProps & { children: (date
             }}>
               {months.map(m => <option key={m} value={m}>{monthName(m, true)}</option>)}
             </select>
-            <h2>{title}</h2>
-            <span className="sr-only" aria-live="polite" aria-atomic="true">
-              {finished && `${subject} would cover ${day.covered} of ${bills}.`}
-            </span>
+            <h2>
+              {!finished && title}
+              <span aria-live="polite" aria-atomic="true">{finished && title}</span>
+            </h2>
             <p className="amounts">
-              <span>Stock {day.gain < 0 ? 'loss' : 'gain'} <b>{formatChange(day.gain / 100)}</b></span>
+              <span>Stocks <b ref={gain}>{formatChange(day.gain / 100)}</b></span>
               <span>Bills <b>{formatCurrency(day.spent / 100)}</b></span>
+              {explainDrop && <span className="drop">Stocks fell</span>}
+              {!advance && !explainDrop && day.arrived > 0 && (
+                <span ref={shortfall} className="shortfall">{gap(day.spent, day.gain)}</span>
+              )}
             </p>
             {!holdings.length && <p>You hold no stocks. <Link to="#holdings" className="link">Add one</Link></p>}
           </div>
           {items.length ? (
-            <PaperWall key={`bills-${month}`} count={count} items={items} days={days} index={index} advance={advance} />
+            <PaperWall key={`bills-${month}`} onFrame={showCoverage}
+              items={items} days={days} index={index} advance={advance} paused={paused} />
           ) : (
             <Link to={`/spending?month=${month}`} className="link place-self-center">Add a bill</Link>
           )}
-          <DayStrip key={month} days={days} index={index} onChange={choose} playing={!!advance} replay={replay} />
+          <DayStrip key={month} days={days} index={index} playing={!!advance} control={control}
+            hint={finished && !usedRuler} onChange={i => {
+              if (i !== index) setUsedRuler(true);
+              choose(i);
+            }} />
         </div>
       </section>
       {portfolio && (

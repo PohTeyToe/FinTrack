@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 export const motionQuery = '(prefers-reduced-motion: no-preference)';
 
@@ -7,11 +7,13 @@ export const motionQuery = '(prefers-reduced-motion: no-preference)';
 export function useMonthPlayback(auto: boolean, enabled: boolean, last: number, saved: number | null) {
   const [choice, setChoice] = useState(saved);
   const [step, setStep] = useState<number | 'done' | null>(auto ? 0 : null);
+  const [paused, setPaused] = useState(false);
   const [media] = useState(() => window.matchMedia?.(motionQuery));
   const [motion, setMotion] = useState(media?.matches);
   const canPlay = enabled && motion && last > 0;
   const playing = canPlay && typeof step === 'number';
   const index = Math.min(playing ? step : choice ?? last, last);
+  const replayedAt = useRef(-Infinity);
 
   useLayoutEffect(() => {
     const update = () => setMotion(media.matches);
@@ -19,32 +21,38 @@ export function useMonthPlayback(auto: boolean, enabled: boolean, last: number, 
     return () => media?.removeEventListener?.('change', update);
   }, [media]);
 
-  const choose = useCallback((day: number) => {
-    setStep(null);
-    setChoice(day);
-  }, []);
-
   useLayoutEffect(() => {
     // Reduced motion and single-day months go straight to the same answer.
     if (!canPlay && step !== null) setStep(enabled ? 'done' : null);
-    if (!playing) return;
-    const stop = () => choose(index);
-    window.addEventListener('keydown', stop, true);
-    return () => window.removeEventListener('keydown', stop, true);
-  }, [canPlay, enabled, playing, step, choose, index]);
+  }, [canPlay, enabled, step]);
 
+  const choose = (day: number) => {
+    setStep(null);
+    setChoice(day);
+  };
   const play = () => {
     setChoice(null);
+    setPaused(false);
     setStep(0);
   };
+  const toggle = () => {
+    // A second tap on Play again must not pause the new run.
+    if (performance.now() - replayedAt.current < 400) return;
+    if (playing) setPaused(value => !value);
+    else {
+      replayedAt.current = performance.now();
+      play();
+    }
+  };
   // The wall calls back after the green and the count have reached this day.
-  const advance = useCallback(() => {
-    setStep(i => typeof i !== 'number' ? i : i < last ? i + 1 : 'done');
+  const advance = useCallback((finish: boolean) => {
+    setStep(i => typeof i !== 'number' ? i : !finish && i < last ? i + 1 : 'done');
   }, [last]);
 
   return {
-    index, choice, choose, play, finished: enabled && step === 'done',
+    index, choice, choose, play, paused: playing && paused,
     advance: playing ? advance : undefined,
-    replay: canPlay && !playing ? play : undefined,
+    control: canPlay ? { label: playing ? paused ? 'Resume' : 'Pause' : 'Play again', toggle } : undefined,
+    finished: enabled && step === 'done',
   };
 }
