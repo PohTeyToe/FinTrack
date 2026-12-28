@@ -51,7 +51,7 @@ const Navigation = () => {
             onClick={() => announce('The sample data is back.', resetDemoData)}
             className="whitespace-nowrap rounded-full border-2 border-ink px-3 py-1.5 hover:bg-ink hover:text-paper"
           >
-            Reset<span className="sr-only sm:not-sr-only"> demo data</span>
+            Reset <span className="sr-only sm:not-sr-only">demo data</span>
           </button>
         </div>
       </div>
