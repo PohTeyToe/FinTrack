@@ -107,7 +107,7 @@ export class Scene extends Picture {
   /** Another page: the old picture has stepped aside as a whole, so nothing of it falls about here */
   private wipe() {
     this.things = []; this.leaving = []; this.slabs = []; this.blocks = []; this.hold = null; this.spot = null;
-    this.front.fill(0); this.tail.fill(0); this.owner.fill(-1); this.shown = 0; this.dim = 0;
+    this.front.fill(0); this.tail.fill(0); this.owner.fill(-1); this.dim = 0;
     this.out.clear(); this.shares.clear(); this.drafts.clear();
     this.hush = this.opts.calm ? 0 : 1.05;
   }
@@ -176,7 +176,14 @@ export class Scene extends Picture {
 
   /** Where the film is, for whoever reads the page instead of watching it */
   private told = 0;
-  private toldDay = -1;
+  private toldOf = '';
+  /** The figures around the picture follow it: with every conclusion at once, otherwise twice a second */
+  private follow(now = false) {
+    if (!this.film || this.guest) return;
+    const facts = [this.month.month, this.day, this.reach(), this.spent()].join();
+    if (facts === this.toldOf || (!now && this.told < 0.5)) return;
+    this.told = 0; this.toldOf = facts; this.onChange(true);
+  }
   private setDay(day: number) { this.day = day; }
 
   // ---------- What the page can ask for ----------
@@ -238,7 +245,7 @@ export class Scene extends Picture {
     if (!this.g || !this.W) return;
     this.hang = 0; this.slabs = []; this.leaving = [];
     for (let i = 0; i < 420; i++) { this.step(1 / 120); this.flow(1 / 60); }
-    this.shown = this.reach(); this.dayShown = Math.max(1, this.day); this.dim = this.spot ? 1 : 0; this.gapOpen = 1;
+    this.dayShown = Math.max(1, this.day); this.dim = this.spot ? 1 : 0; this.gapOpen = 1;
   }
 
   /** A round that was begun is not told again */
@@ -273,7 +280,7 @@ export class Scene extends Picture {
     const bill = this.month.bills.find((b) => b.id === id);
     return !bill || name !== bill.what ? name.toLowerCase() : name;
   }
-  private say(words: Words, how: Said = 'film') { if (how !== 'count') this.counting = false; this.onSay(words, how); }
+  private say(words: Words, how: Said = 'film') { if (how !== 'count') this.counting = false; this.onSay(words, how); if (how === 'film') this.follow(true); }
   private consequence(symbol?: string) {
     const l = this.left(), last = this.day >= this.month.days, open = `${usd(l)} is still open.`;
     const i = this.book.stocks.findIndex((s) => s.symbol === symbol);
@@ -552,15 +559,12 @@ export class Scene extends Picture {
     const n = Math.max(1, Math.ceil(dt / (1 / 120)));
     for (let i = 0; i < n; i++) this.step(dt / n);
     this.flow(dt);
-    const total = this.reach();
-    this.shown += (total - this.shown) * Math.min(1, dt * 14);
-    if (Math.abs(total - this.shown) < Math.max(3, Math.abs(total) * 0.0005)) this.shown = total;
     this.dayShown += (Math.max(1, this.day) - this.dayShown) * (this.hold?.mode === 'day' ? 1 : Math.min(1, dt * 18));
     this.gapOpen += ((this.film && !this.showOpen ? 0 : 1) - this.gapOpen) * Math.min(1, dt * 9);
     if (this.film) this.count();
     if (this.speakUp && this.things.every((t) => !t.on || t.label > 0.5)) { this.speakUp = false; this.consequence(); }
     this.told += dt;
-    if (this.film && this.told > 0.5 && this.day !== this.toldDay && !this.guest) { this.told = 0; this.toldDay = this.day; this.onChange(true); }
+    this.follow();
     if (this.glove.seen && this.glove.off) {
       this.glove.x -= 620 * dt; this.glove.y += 520 * dt;
       if (this.glove.x < -70 || this.glove.y > this.H + 60) this.glove.seen = 0;
@@ -606,7 +610,7 @@ export class Scene extends Picture {
     this.things.forEach((t) => { t.on = false; t.gone = true; t.tight = false; t.label = 0; t.vy = 0; });
     this.blocks.forEach((b) => { b.h = b.vh = b.y = b.vy = b.sink = b.vs = 0; });
     this.front.fill(0); this.tail.fill(0); this.owner.fill(-1);
-    this.vscale = 0; this.scale = this.wantedScale(); this.dayShown = 1; this.shown = 0;
+    this.vscale = 0; this.scale = this.wantedScale(); this.dayShown = 1;
   }
   stop() { cancelAnimationFrame(this.raf); this.raf = 0; this.awake = 0; this.started = false; }
 

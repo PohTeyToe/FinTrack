@@ -55,7 +55,6 @@ export abstract class Towers {
   protected rung = 4; // dollars per row
   protected scale = 1;
   protected vscale = 0;
-  protected shown = 0;
   protected dayShown = 1;
   protected hang = 0;
   protected sliding = false;

@@ -1,6 +1,6 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useDispatch } from 'react-redux';
-import { books, saving, undoLast } from '../../store/store';
+import { asOneStep, books, saving, undoLast } from '../../store/store';
 
 type Announce = (text: string, change: () => void, afterUndo?: () => void) => void;
 
@@ -18,7 +18,7 @@ export const NoticeProvider = ({ children }: { children: ReactNode }) => {
   const [notice, setNotice] = useState<{ text: string; undo: ReturnType<typeof undoLast>; afterUndo?: () => void; book: ReturnType<typeof books.open> } | null>(null);
 
   const announce = useCallback<Announce>((text, change, afterUndo) => {
-    change();
+    asOneStep(change);
     setNotice({ text, undo: undoLast(), afterUndo, book: books.open() });
   }, []);
 

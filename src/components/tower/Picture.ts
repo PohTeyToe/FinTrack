@@ -1,5 +1,4 @@
 import { monthName, shortDay } from '../../utils/shortDay';
-import { formatCurrency } from '../../utils/formatters';
 import { bandsOf, payersOf } from '../../utils/tower';
 import { above, flat, INK, Look, PAPER, Pen } from './art';
 import { fade, paintOf } from './colours';
@@ -252,7 +251,7 @@ export abstract class Picture extends Towers {
    */
   protected drawTotal(g: CanvasRenderingContext2D, R: number) {
     const right = this.stackX - (this.phone ? 10 : 20), room = right - (this.phone ? 4 : this.shelfX - 34);
-    const text = formatCurrency(Math.round(this.shown) / 100).replace('-', '−'), big = this.phone ? 19 : 34, note = this.phone ? 12 : 15;
+    const text = usd(this.reach()).replace('-', '−'), big = this.phone ? 19 : 34, note = this.phone ? 12 : 15;
     const gains = this.gains(), up = gains.filter((v) => v > 0).reduce((a, v) => a + v, 0), lost = up - gains.reduce((a, v) => a + v, 0);
     const words = !this.phone && room >= 150, sums = lost ? [`+${usd(up)}${words ? ' gained' : ''}`, `−${usd(lost)}${words ? ' lost' : ''}`] : [this.book.stocks.some((s) => s.guest) ? (words ? 'would have gained' : 'would gain') : words ? `gained in ${monthName(this.month.month)}` : 'gained'];
     // Sized for the length of the text, not for its digits, so that it stands still while it counts

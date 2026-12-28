@@ -106,7 +106,7 @@ const isWhole = ({ portfolio, watchlist, expenses }: RootState) =>
 // that ends on its own day.
 const readCopy = (): Copy | undefined => {
   try {
-    const { month: savedMonth, day, steps, moved: _, ...state } = JSON.parse(localStorage.getItem(keyOf(book))!);
+    const { month: savedMonth, day, steps, moved: _, apart: __, ...state } = JSON.parse(localStorage.getItem(keyOf(book))!);
     if (book === 'example' && savedMonth !== currentMonth()) return undefined;
     const ids = Array.isArray(steps) ? steps.filter(isText) : undefined;
     if (ids && !Object.keys(state).length) {
@@ -119,14 +119,16 @@ const readCopy = (): Copy | undefined => {
 };
 
 /**
- * Until December 2026 there was one book, and what visitors added stood between the sample rows. Those
- * rows move to their own book: once, before the example starts a new month, and only if that worked.
+ * Until December 2026 there was one book, and what visitors added stood between the sample rows. Such
+ * rows move to their own book, before the example starts a new month, and only if that worked. A tab
+ * that still runs an older version can put more there later: its copies lack the mark `apart`.
  */
+/** Set by the version before this one once it had moved everything */
 const MOVED_KEY = 'fintrack-moved';
 const SAMPLE_ID = /^(sample-\d+-\d+|\d{1,2})$/;
-let moved = false;
-/** They are in the visitor's book already, and only the old copy still has to let go of them */
-let taken = false;
+/** Ids of the rows that have moved. They stay in the visitor's book, so that no row can ever come twice */
+let taken: string[] = [];
+const TAKEN_KEPT = 300;
 
 interface Rows { holdings: Holding[]; items: WatchlistItem[]; expenses: Expense[] }
 /** Every row that can be read, also from a copy of which a part is broken */
@@ -148,43 +150,43 @@ const rowsOf = (text: string | null): Rows & { copy: Record<string, unknown> } =
 
 /** Returns whether nothing of the visitor's is left in the old copy. Until then nothing may be written over it */
 const moveOwnRows = (): boolean => {
-  if (moved) return true;
-  let old: string | null, mineText: string | null;
+  let old: string | null, mineText: string | null, done: boolean;
   try {
-    if (localStorage.getItem(MOVED_KEY)) return (moved = true);
     [old, mineText] = [localStorage.getItem(STORAGE_KEY), localStorage.getItem(MINE_KEY)];
+    done = Boolean(localStorage.getItem(MOVED_KEY));
   } catch {
     return true; // Without storage there is nothing to lose
   }
   const from = rowsOf(old), mine = rowsOf(mineText);
   const isOwn = ({ id }: { id: string }) => !SAMPLE_ID.test(id);
-  const [holdings, items, expenses] = [from.holdings.filter(isOwn), from.items.filter(isOwn), from.expenses.filter(isOwn)];
-  taken = Boolean(mine.copy.moved);
+  const own = [...from.holdings, ...from.items, ...from.expenses].filter(isOwn).map(({ id }) => id);
+  // The version before only noted that it had moved them all. Without the other note it was closed halfway
+  const marks = mine.copy.moved;
+  taken = Array.isArray(marks) ? marks.filter(isText) : marks && !done ? own : [];
+  if (from.copy.apart || !own.length) return true;
+  const isNew = ({ id }: { id: string }) => isOwn({ id }) && !taken.includes(id);
   try {
-    if (holdings.length + items.length + expenses.length) {
-      if (!taken) {
-        const { portfolio, watchlist, expenses: bills } = emptyBook();
-        const know = (rows: { symbol: string }[], symbol: string) => rows.some((row) => row.symbol === symbol);
-        // One write, with a mark in it: a page closed right after it finds that they are there
-        localStorage.setItem(MINE_KEY, JSON.stringify({
-          month: currentMonth(), day: toDayString(new Date()), steps: Array.isArray(mine.copy.steps) ? mine.copy.steps : [], moved: 1,
-          // Shares of a stock that is there already join its row, as the form does it
-          portfolio: holdings.reduce((state, payload) => portfolioReducer(state, { type: addHolding.type, payload }), { ...portfolio, holdings: mine.holdings }),
-          watchlist: { ...watchlist, items: [...mine.items, ...items.filter(({ symbol }) => !know(mine.items, symbol))] },
-          expenses: { ...bills, expenses: [...mine.expenses, ...expenses].sort((a, b) => b.date.localeCompare(a.date)) },
-        }));
-        taken = true;
-      }
-      const { copy } = from, rest = (part: string, name: string, rows: { id: string }[]) => ({ ...(copy[part] as object), [name]: rows.filter((row) => !isOwn(row)) });
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        ...copy, portfolio: rest('portfolio', 'holdings', from.holdings), watchlist: rest('watchlist', 'items', from.items), expenses: rest('expenses', 'expenses', from.expenses),
+    if (own.some((id) => isNew({ id }))) {
+      const next = [...new Set([...taken, ...own])].slice(-TAKEN_KEPT);
+      const { portfolio, watchlist, expenses } = emptyBook();
+      // One write, with the ids in it: a page closed right after it finds that they are there
+      localStorage.setItem(MINE_KEY, JSON.stringify({
+        month: currentMonth(), day: toDayString(new Date()), steps: Array.isArray(mine.copy.steps) ? mine.copy.steps : [], moved: next,
+        // Shares of a stock that is there already join its row, as the form does it
+        portfolio: from.holdings.filter(isNew).reduce((state, payload) => portfolioReducer(state, { type: addHolding.type, payload }), { ...portfolio, holdings: mine.holdings }),
+        watchlist: { ...watchlist, items: [...mine.items, ...from.items.filter((row) => isNew(row) && !mine.items.some(({ symbol }) => symbol === row.symbol))] },
+        expenses: { ...expenses, expenses: [...mine.expenses, ...from.expenses.filter(isNew)].sort((a, b) => b.date.localeCompare(a.date)) },
       }));
+      taken = next;
     }
-    localStorage.setItem(MOVED_KEY, '1');
-    return (moved = true);
+    const { copy } = from, rest = (part: string, name: string, rows: { id: string }[]) => ({ ...(copy[part] as object), [name]: rows.filter((row) => !isOwn(row)) });
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      ...copy, apart: 1, portfolio: rest('portfolio', 'holdings', from.holdings), watchlist: rest('watchlist', 'items', from.items), expenses: rest('expenses', 'expenses', from.expenses),
+    }));
+    return true;
   } catch {
     // No room. The old copy stays as it is, and the next save or visit tries again
-    return !(holdings.length + items.length + expenses.length);
+    return false;
   }
 };
 
@@ -192,7 +194,8 @@ const moveOwnRows = (): boolean => {
 const writeCopy = (steps: string[], state?: RootState): boolean => {
   try {
     localStorage.setItem(keyOf(book), JSON.stringify({
-      month: currentMonth(), day: sampleDay, steps, ...(book === 'mine' && taken && !moved ? { moved: 1 } : {}), ...state,
+      month: currentMonth(), day: sampleDay, steps,
+      ...(book === 'mine' ? taken.length && { moved: taken } : state && { apart: 1 }), ...state,
     }));
     return true;
   } catch {
@@ -243,6 +246,19 @@ const leftOut = (copy?: Copy) =>
 const NOTHING: Changes = { holdings: [], items: [], expenses: [] };
 let lastChanges = NOTHING;
 
+/** The state before a press that does several things, while it does them */
+let pressedAt: RootState | null = null;
+/** Whatever is changed in here is taken back by one undo */
+export const asOneStep = (change: () => void) => {
+  pressedAt = store.getState();
+  lastChanges = NOTHING;
+  try {
+    change();
+  } finally {
+    pressedAt = null;
+  }
+};
+
 /** The step that takes back the last one, and leaves what other tabs did alone */
 export const undoLast = () => undo(lastChanges);
 
@@ -257,10 +273,10 @@ const steps: Middleware<object, RootState> = ({ getState }) => (next) => (action
   const list = contents(after);
   if (resetDemo.match(action)) sampleDay = toDayString(new Date());
   else if (contents(before).every((rows, i) => rows === list[i])) {
-    lastChanges = NOTHING;
+    if (!pressedAt) lastChanges = NOTHING;
     return result;
   }
-  lastChanges = changesBetween(before, after);
+  lastChanges = changesBetween(pressedAt ?? before, after);
   unsaved.push({ id: nanoid(), action: action as UnknownAction });
   save();
   return result;
@@ -293,7 +309,7 @@ const present = (state: RootState) => {
 
 /** Reads the newest copy, applies this tab's steps to it, saves and shows the result */
 const settle = () => {
-  const free = book !== 'example' || moveOwnRows();
+  const free = moveOwnRows() || book !== 'example';
   const copy = readCopy();
   const now = performance.now();
   watched = watched.filter(({ until }) => until > now);
@@ -411,6 +427,7 @@ export const books = {
     unsaved = kept?.unsaved ?? [];
     lastChanges = NOTHING;
     present(unsaved.reduce(run, shared));
+    if (pressedAt) pressedAt = store.getState(); // the other book is no part of the change
     if (unsaved.length) save();
     readers.forEach((notify) => notify());
   },
@@ -419,7 +436,8 @@ export const books = {
 // Another tab has saved. Show that, and apply what is still waiting here or was written over there
 window.addEventListener('storage', (event) => {
   if (event.key !== keyOf(book) && event.key !== null) {
-    if (unsaved.length) save(); // there may be room again
+    // There may be room again, or an older tab has put something into the example that belongs here
+    if (unsaved.length || event.key === STORAGE_KEY) save();
     return;
   }
   const copy = readCopy();

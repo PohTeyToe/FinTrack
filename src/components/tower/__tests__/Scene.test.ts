@@ -12,8 +12,10 @@ const book: Book = {
 };
 
 // Nothing is drawn, but everything that decides what would be drawn runs
+let written: string[] = [];
 beforeAll(() => {
-  const pen = new Proxy({}, { get: (_, key) => (key === 'measureText' ? () => ({ width: 40 }) : () => {}), set: () => true });
+  const does: Record<string, unknown> = { measureText: () => ({ width: 40 }), fillText: (words: string) => { written.push(words); } };
+  const pen = new Proxy({}, { get: (_, key) => does[String(key)] ?? (() => {}), set: () => true });
   HTMLCanvasElement.prototype.getContext = (() => pen) as never;
   vi.stubGlobal('requestAnimationFrame', () => 0);
   vi.stubGlobal('cancelAnimationFrame', () => {});
@@ -377,3 +379,39 @@ it('works the sentence out again after every interruption, whatever it was and w
     }
   }
 }, 60_000);
+
+it('writes only amounts into the picture that belong together, in every frame', () => {
+  const money = (cents: number) => `${cents < 0 ? '−' : ''}$${(Math.abs(cents) / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
+  for (const date of ['2027-01-21', '2026-12-28']) {
+    start(on(date));
+    pass(46, () => {
+      written = [];
+      (scene as unknown as { draw: (dt: number) => void }).draw(0);
+      if (!scene.day) return;
+      const when = `${date}: ${scene.month.month} ${scene.day}, "${said.at(-1)?.text}"`;
+      // The sum on the line is the sum of the stocks beside it, and what is open is what it lacks
+      expect(written, when).toContain(money(scene.gains().reduce((a, g) => a + g, 0)));
+      const open = written.find((words) => / open$/.test(words));
+      if (open) expect(open, when).toBe(`${money(scene.left())} open`);
+    });
+  }
+}, 40_000);
+
+it('keeps the figures around the picture in step with it, and with every conclusion at once', () => {
+  start(on('2026-12-08'));
+  const facts = () => [scene.month.month, scene.day, scene.reach(), scene.spent()].join();
+  let read = '', behind = 0, longest = 0, conclusions = 0, concluded = false;
+  scene.onChange = () => { read = facts(); };
+  const tell = scene.onSay;
+  scene.onSay = (words, how) => { tell(words, how); concluded ||= how === 'film'; };
+  pass(46, () => {
+    if (scene.guest) return;
+    behind = read === facts() ? 0 : behind + 1 / 60;
+    longest = Math.max(longest, behind);
+    if (concluded) { conclusions++; expect(read, said.at(-1)!.text).toBe(facts()); }
+    concluded = false;
+  });
+  expect(said.some((x) => /^With \d+ more Nvidia shares/.test(x.text))).toBe(true);
+  expect(conclusions).toBeGreaterThan(6);
+  expect(longest).toBeLessThan(0.6);
+});

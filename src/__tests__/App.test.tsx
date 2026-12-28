@@ -1,7 +1,9 @@
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import App from '../App';
+import { quoteOf, SAMPLE_STOCKS } from '../data/sampleData';
 import { books, resetDemoData, store } from '../store/store';
+import { addToWatchlist } from '../store/watchlistSlice';
 
 describe('App navigation', () => {
   const scrollTo = vi.fn();
@@ -100,8 +102,10 @@ describe('changes to the demo data', () => {
   const held = () => store.getState().portfolio.holdings.map((h) => h.symbol);
 
   beforeEach(() => {
-    books.turnTo('example');
-    resetDemoData();
+    for (const book of ['mine', 'example'] as const) {
+      books.turnTo(book);
+      resetDemoData();
+    }
   });
 
   it('can undo a removal', () => {
@@ -137,6 +141,29 @@ describe('changes to the demo data', () => {
     click('Undo');
     expect(books.open()).toBe('example');
     expect(held()).toEqual(['AAPL', 'GOOGL', 'MSFT', 'TSLA', 'NVDA']);
+  });
+
+  it('takes back everything one press did when a watched stock is bought from the example', () => {
+    at('/watchlist');
+    click('Add AMD to portfolio');
+    click('Add to Portfolio');
+    expect(books.mine()).toMatchObject({ holdings: [{ symbol: 'AMD' }], items: [{ symbol: 'AMD' }] });
+    click('Undo');
+    expect(books.mine()).toEqual({ holdings: [], items: [], expenses: [] });
+    // Also in what a reload would find
+    const saved = JSON.parse(localStorage.getItem('fintrack-mine')!);
+    expect([saved.portfolio.holdings, saved.watchlist.items]).toEqual([[], []]);
+    expect(screen.queryByRole('button', { name: 'See yours' })).toBeNull();
+  });
+
+  it('leaves a stock watched that was watched before it was bought', () => {
+    books.turnTo('mine');
+    store.dispatch(addToWatchlist(quoteOf(SAMPLE_STOCKS.find((s) => s.symbol === 'AMD')!)));
+    at('/watchlist');
+    click('Add AMD to portfolio');
+    click('Add to Portfolio');
+    click('Undo');
+    expect(books.mine()).toMatchObject({ holdings: [], items: [{ symbol: 'AMD' }] });
   });
 
   it('moves the focus to the next row after a removal, and back to the page after an undo', () => {
