@@ -3,12 +3,14 @@ import { formatCurrency } from '../../utils/formatters';
 import { coveredPercent, coveredShare, coveredSince, MonthDay, MonthItem } from '../../utils/coverage';
 import { shortDay } from '../../utils/shortDay';
 import { Engraving } from './Engraving';
+import { motionQuery } from './useMonthPlayback';
 
 interface PaperWallProps {
   count: React.RefObject<HTMLSpanElement>;
   items: MonthItem[];
   days: MonthDay[];
   index: number;
+  advance?: () => void;
 }
 
 // The full description is still read aloud and shown in Spending.
@@ -43,17 +45,47 @@ function fitPapers(wall: HTMLElement, count: number) {
   wall.style.setProperty('--height', Math.min(height / rows, best * 1.52, 380) + 'px');
 }
 
+// Count only visible time. Resume a half-filled receipt where the tab left it.
+function animate(draw: (elapsed: number) => boolean) {
+  let frame: number;
+  let elapsed = 0;
+  let start = performance.now();
+
+  function tick(now: number) {
+    if (draw(elapsed + Math.max(0, now - start))) frame = requestAnimationFrame(tick);
+    else document.removeEventListener('visibilitychange', visibility);
+  }
+  function visibility() {
+    cancelAnimationFrame(frame);
+    if (document.hidden) {
+      elapsed += performance.now() - start;
+    } else {
+      start = performance.now();
+      frame = requestAnimationFrame(tick);
+    }
+  }
+  if (!document.hidden) frame = requestAnimationFrame(tick);
+  document.addEventListener('visibilitychange', visibility);
+  return () => {
+    cancelAnimationFrame(frame);
+    document.removeEventListener('visibilitychange', visibility);
+  };
+}
+
 // The level counts full bills plus the fraction of the next one. On each frame,
 // update only the papers crossed since the previous frame.
-function useLevel(wall: React.RefObject<HTMLDivElement>, items: MonthItem[], day: MonthDay, count: PaperWallProps['count']) {
+function useLevel(wall: React.RefObject<HTMLDivElement>, { items, days, index, count, advance }: PaperWallProps) {
+  const day = days[index];
   const target = day.covered + (day.covered < day.arrived ? coveredShare(items[day.covered], day) : 0);
-  const current = useRef({ items, level: target });
+  const current = useRef({ items, level: target, playing: false });
 
   useLayoutEffect(() => {
     const washes = wall.current!.querySelectorAll<HTMLElement>('.wash');
-    const start = Math.min(current.current.level, washes.length);
+    const start = advance && !index ? 0 : Math.min(current.current.level, washes.length);
     const sameBills = current.current.items === items;
+    const interrupted = current.current.playing && !advance;
     current.current.items = items;
+    current.current.playing = !!advance;
 
     function paint(level: number, initial = false) {
       const previous = current.current.level;
@@ -71,23 +103,40 @@ function useLevel(wall: React.RefObject<HTMLDivElement>, items: MonthItem[], day
       current.current.level = level;
     }
 
-    if (!sameBills || start === target || !window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) {
+    if (!advance && (interrupted || !sameBills || start === target || !window.matchMedia?.(motionQuery).matches)) {
       return paint(target, true);
     }
-    // Restart from the visible edge when the hand changes direction.
+    // One clock per day. Settle new paper first, then fill, then move the date.
+    // Very short months don't need five seconds.
+    const duration = advance ? (index ? Math.min(400, 4450 / (days.length - 1)) : 360) : 300;
+    const arrivals = advance ? day.arrived - (days[index - 1]?.arrived ?? 0) : 0;
+    const sheets = arrivals ? Array.from(washes).slice(-arrivals).map(w => w.parentElement!) : [];
+    const landing = arrivals ? Math.min(90, duration * .32) : 0;
+    const fill = advance ? duration * .9 - landing : duration;
     paint(start, true);
-    const began = performance.now();
-    function advance(now: number) {
-      const fraction = Math.max(0, Math.min(1, (now - began) / 300));
-      paint(fraction === 1 ? target : start + (target - start) * fraction);
-      if (fraction < 1) frame = requestAnimationFrame(advance);
+    function draw(elapsed: number) {
+      if (elapsed < landing) {
+        for (const sheet of sheets) sheet.style.translate = `0 ${-6 * (1 - elapsed / landing)}px`;
+      } else {
+        for (const sheet of sheets) sheet.style.removeProperty('translate');
+        const fraction = Math.min(1, (elapsed - landing) / fill);
+        paint(fraction === 1 ? target : start + (target - start) * fraction);
+      }
+      if (elapsed < duration) return true;
+      advance?.();
+      return false;
     }
-    let frame = requestAnimationFrame(advance);
-    return () => cancelAnimationFrame(frame);
-  }, [items, target, day.arrived, wall, count]);
+    if (landing) draw(0);
+    const cancel = animate(draw);
+    return () => {
+      cancel();
+      for (const sheet of sheets) sheet.style.removeProperty('translate');
+    };
+  }, [items, days, index, target, day.arrived, wall, count, advance]);
 }
 
-const PaperWall = ({ items, days, index, count }: PaperWallProps) => {
+const PaperWall = (props: PaperWallProps) => {
+  const { items, days, index } = props;
   const wall = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const node = wall.current!;
@@ -100,7 +149,7 @@ const PaperWall = ({ items, days, index, count }: PaperWallProps) => {
   }, [items.length]);
 
   const day = days[index];
-  useLevel(wall, items, day, count);
+  useLevel(wall, props);
 
   return (
     <div className="paper-wall" ref={wall} role="group" aria-label="Bills, oldest first">

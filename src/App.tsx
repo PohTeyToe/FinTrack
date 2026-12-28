@@ -10,7 +10,7 @@ import Watchlist from './pages/Watchlist';
 import NotFound from './pages/NotFound';
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Dashboard', title: 'FinTrack: what your stocks covered' },
+  { to: '/', label: 'Dashboard', title: 'FinTrack: which bills would stock gains cover?' },
   { to: '/spending', label: 'Spending', title: 'Spending · FinTrack' },
   { to: '/#holdings', label: 'Holdings', title: 'Holdings · FinTrack' },
   { to: '/watchlist', label: 'Watchlist', title: 'Watchlist · FinTrack' },
@@ -79,7 +79,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
 
 function App() {
   // Retain a chosen date across routes, but always start a new visit on today.
-  const calendar = useRef({ month: null, day: null });
+  const calendar = useRef({ month: null, day: null, auto: window.location.pathname === '/' });
   return (
     <Provider store={store}>
       <Router>

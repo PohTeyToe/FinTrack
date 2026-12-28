@@ -18,7 +18,7 @@ const DemoFooter = ({ since }: { since?: string }) => {
         <div className="space-y-3">
           <p>Gains since {since ? shortDay(since) : 'the last close of the previous month'} cover bills oldest first. If prices fall, fewer bills may be covered. A loss has to be made up first.</p>
           <p>Green shows how much of a bill is covered. Yellow is what’s left. A tick means the whole bill is covered.</p>
-          <p>We use your current shares at made-up weekday prices. This is sample data, on paper only. Nothing is sold.</p>
+          <p>We use your current shares at made-up weekday prices. This is sample data, on paper only. No shares are sold and no bills are paid.</p>
         </div>
       </Modal>
     </footer>

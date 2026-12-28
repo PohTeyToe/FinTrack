@@ -48,14 +48,16 @@
   cursor: pointer;
 }
 .desk-head h2 {
-  font-stretch: 93%;
-  font-size: clamp(32px, 4.25vw, 66px);
-  font-weight: 880;
+  font-stretch: 91%;
+  font-size: min(3.87vw, 49px);
+  font-weight: 830;
   word-spacing: .05em;
   letter-spacing: -.028em;
   line-height: 1.1;
   text-wrap: balance;
 }
+
+.result { white-space: nowrap; }
 
 .amounts {
   display: flex;
@@ -214,16 +216,29 @@
   cursor: default;
 }
 .time-track:has(input:disabled) .grip::before { content: none; }
-.pull-hint {
+.time-track:has(input:enabled) .grip::after {
+  content: '';
   position: absolute;
-  right: calc(100% + var(--handle) / 2 + 12px);
-  white-space: nowrap;
-  top: 20px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-weight: 650;
+  left: 6px;
+  top: 50%;
+  translate: 0 -50%;
+  height: 15px;
+  width: 10px;
+  background: radial-gradient(circle, currentColor 1.2px, transparent 1.5px) 0 0 / 5px 5px;
 }
+.time-track:has(input:enabled) .grip { padding-left: 18px; font-stretch: 92%; }
+.replay {
+  position: absolute;
+  /* Leave the ruler a clear tap target even with browser touch adjustment. */
+  top: 16px;
+  right: calc(var(--handle) / 2 + 18px);
+  min-height: 34px;
+  white-space: nowrap;
+  pointer-events: auto;
+  font-size: 15px;
+}
+.replay[data-right] { left: calc(var(--handle) / 2 + 18px); right: auto; }
+.date-ruler:active .replay:not(:active) { visibility: hidden; }
 
 @media (max-width: 639px) {
   .site-menu { flex-direction: column; justify-content: center; padding-top: 8px; min-height: 84px; }
@@ -231,17 +246,18 @@
   .fine-print { font-size: clamp(12px, 3.4vw, 14px); font-stretch: 90%; padding-block: 6px; }
 
   .desk { --handle: 120px; height: max(425px, 100svh - 162px); gap: 14px; }
-  .desk-head h2 { font-size: 6.65vw; line-height: 1.25; }
+  .desk-head h2 { font-size: min(6.9vw, 36px); line-height: 1.1; min-height: 2.2em; }
+  .result { display: block; }
   .desk-head select { font-size: 15px; }
   .amounts { font-size: clamp(14px, 4.2vw, 17px); gap: 0 1em; }
   .grip { font-size: 17px; }
   .time-tick { font-size: 14px; }
-  .pull-hint { font-size: 15px; }
+  .replay { font-size: 14px; }
 }
 @media (max-height: 700px) {
   .desk { height: max(332px, 100svh - 120px - var(--dock, 0px)); padding-block: 0 10px; gap: 8px; }
   .desk-head select { min-height: 34px; }
-  .desk-head h2 { font-size: min(6.65vw, 36px); }
+  .desk-head h2 { font-size: min(3.87vw, 36px); }
   .amounts { font-size: clamp(14px, 4.2vw, 17px); margin-top: .15em; }
   .date-ruler { padding-block: 30px 55px; }
   .grip { padding-block: 6px; }
@@ -249,15 +265,16 @@
 }
 @media (max-width: 639px) and (max-height: 700px) {
   .desk { height: max(332px, 100svh - 159px - var(--dock, 0px)); }
+  .desk-head h2 { font-size: min(6.65vw, 30px); }
 }
 @media (max-width: 360px) {
   .site-menu nav { font-stretch: 86%; }
   .fine-print { font-stretch: 80%; }
   .amounts { font-stretch: 90%; }
-  .pull-hint { gap: 3px; font-size: 14px; }
-  .pull-hint svg { width: 23px; }
+  .replay { font-stretch: 90%; right: calc(var(--handle) / 2 + 10px); }
+  .replay[data-right] { left: calc(var(--handle) / 2 + 10px); }
   .desk { --handle: 112px; }
-  .grip { padding-inline: 6px; font-size: 16px; }
+  .grip { font-size: 16px; }
 }
 #holdings .snapshot { background: #ffdf57; }
 #holdings .receipt { padding-block: 24px 34px; }
@@ -280,10 +297,11 @@
   }
   .desk-head { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 12px; }
   .desk-head select { font-size: 14px; }
-  .desk-head h2 { font-size: min(4.3vw, 28px); }
+  .desk-head h2 { min-height: 0; font-size: min(3vw, 28px); font-stretch: 84%; }
+  .result { display: inline; }
   .amounts { flex-basis: 100%; margin: 0; font-size: 14px; }
   .date-ruler { padding-block: 26px 50px; }
   .time-tick { font-size: 12px; }
-  .grip { font-size: 16px; padding: 6px; }
-  .pull-hint { top: 15px; }
+  .grip { font-size: 16px; padding-block: 6px; }
+  .replay { min-height: 28px; }
 }

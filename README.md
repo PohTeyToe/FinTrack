@@ -6,9 +6,11 @@ Explore a sample portfolio and three months of spending in React. A separate Dja
 
 The live demo uses made-up prices, holdings and bills. It runs entirely in your browser. No sign-in or market feed is needed.
 
-**Drag the date** or use the arrow keys. Each bill keeps its place for the whole month. Green fills the oldest bill first, and a tick marks a full bill. Bills appear on their dates. The green can recede when stock prices fall. It's all on paper. Nothing is sold.
+**See which bills this month’s stock gains would cover.** The month plays once, from the first day through today. Each bill lands in its own place on its date. Green fills the oldest bill first, and a tick marks a full bill. The green recedes when prices fall. No shares are sold and no bills are paid.
 
-Open **Spending** to see every bill or **Holdings** for the selected day's figures and the latest portfolio. The dashboard remembers your day when you return.
+Take over at any time with the date handle, ruler or keyboard. Choose another month to watch it once, or use **Play again** beside the date. With reduced motion, the result appears immediately.
+
+Open **Spending** to see every bill or **Holdings** for the selected day's figures and the latest portfolio. When you return, the dashboard shows the day you chose or the finished month, without playing again.
 
 ![Sixteen bills in date order. Fourteen are covered, groceries are partly covered and lunch is open.](./screenshots/dashboard.png)
 

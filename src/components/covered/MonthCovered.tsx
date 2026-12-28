@@ -12,16 +12,17 @@ import DemoFooter from '../DemoFooter';
 import DayDetails from './DayDetails';
 import DayStrip from './DayStrip';
 import PaperWall from './PaperWall';
+import { useMonthPlayback } from './useMonthPlayback';
 import './desk.css';
 
 const FEWEST_MONTHS = 3;
 const MOST_MONTHS = 12;
 
 export interface DashboardProps {
-  calendar: MutableRefObject<{ month: string | null; day: number | null }>;
+  calendar: MutableRefObject<{ month: string | null; day: number | null; auto: boolean }>;
 }
 
-/** Drag the date to see which bills the holdings' gain covers. */
+/** Follow the month once, or take over on any day. */
 const MonthCovered = ({ calendar, children }: DashboardProps & { children: (date: string) => ReactNode }) => {
   const { hash, key } = useLocation();
   const portfolio = hash === '#holdings';
@@ -48,12 +49,12 @@ const MonthCovered = ({ calendar, children }: DashboardProps & { children: (date
     [expenses, closes, month, today]
   );
 
-  const [chosenDay, setChosenDay] = useState(calendar.current.day);
+  const { index, choice, choose, advance, play, replay, finished } = useMonthPlayback(
+    calendar.current.auto, !portfolio && items.length > 0, days.length - 1, calendar.current.day
+  );
   useEffect(() => {
-    calendar.current = { month: chosenMonth, day: chosenDay };
-  }, [calendar, chosenMonth, chosenDay]);
-  const last = days.length - 1;
-  const index = Math.min(chosenDay ?? last, last);
+    calendar.current = { month: chosenMonth, day: choice, auto: false };
+  }, [calendar, chosenMonth, choice]);
   const day = days[index];
 
   useLayoutEffect(() => {
@@ -68,21 +69,26 @@ const MonthCovered = ({ calendar, children }: DashboardProps & { children: (date
     return () => cancelAnimationFrame(frame);
   }, [portfolio, key]);
 
+  const subject = month === today.slice(0, 7) ? 'This month’s stock gains' : monthName(month) + '’s stock gains';
+  const bills = day.arrived + (day.arrived === 1 ? ' bill' : ' bills');
   const title = !items.length ? 'No bills' : !day.arrived ? 'No bills yet'
-    : <>Stocks covered <span ref={count}>{day.covered}</span> of {day.arrived} {day.arrived === 1 ? 'bill' : 'bills'}</>;
+    : <>{subject}{' '}<span className="result">would cover <span ref={count}>{day.covered}</span> of {bills}.</span></>;
 
   return (
     <>
-      <section aria-label="What your stocks covered" className="bg-table">
+      <section aria-label="What stock gains would cover" className="bg-table">
         <div className="desk page">
           <div className="desk-head">
             <select aria-label="Month" value={month} onChange={event => {
               setChosenMonth(event.target.value);
-              setChosenDay(null);
+              play();
             }}>
               {months.map(m => <option key={m} value={m}>{monthName(m, true)}</option>)}
             </select>
             <h2>{title}</h2>
+            <span className="sr-only" aria-live="polite" aria-atomic="true">
+              {finished && `${subject} would cover ${day.covered} of ${bills}.`}
+            </span>
             <p className="amounts">
               <span>Stock {day.gain < 0 ? 'loss' : 'gain'} <b>{formatChange(day.gain / 100)}</b></span>
               <span>Bills <b>{formatCurrency(day.spent / 100)}</b></span>
@@ -90,11 +96,11 @@ const MonthCovered = ({ calendar, children }: DashboardProps & { children: (date
             {!holdings.length && <p>You hold no stocks. <Link to="#holdings" className="link">Add one</Link></p>}
           </div>
           {items.length ? (
-            <PaperWall key={`bills-${month}`} count={count} items={items} days={days} index={index} />
+            <PaperWall key={`bills-${month}`} count={count} items={items} days={days} index={index} advance={advance} />
           ) : (
             <Link to={`/spending?month=${month}`} className="link place-self-center">Add a bill</Link>
           )}
-          <DayStrip key={month} days={days} index={index} onChange={setChosenDay} />
+          <DayStrip key={month} days={days} index={index} onChange={choose} playing={!!advance} replay={replay} />
         </div>
       </section>
       {portfolio && (

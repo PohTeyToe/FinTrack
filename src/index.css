@@ -323,18 +323,6 @@
   outline-offset: 3px;
 }
 
-.strip-hint {
-  @apply absolute whitespace-nowrap text-sm font-bold;
-  bottom: 8px;
-  pointer-events: none;
-}
-
-.strip-knob.is-new { animation: nudge 0.7s ease-in-out 1s 2; }
-
-@keyframes nudge {
-  50% { translate: -9px 0; }
-}
-
 @media (max-width: 767px) {
   .headline { font-size: min(8.2vw, 3rem); text-wrap: wrap; }
   .hero-head { position: relative; padding-top: 6px; }

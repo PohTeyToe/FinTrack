@@ -12,7 +12,7 @@ const at = (date: Date) => {
   render(<App />);
 };
 const dec27 = new Date(2026, 11, 27, 10);
-const headline = () => within(screen.getByRole('region', { name: 'What your stocks covered' })).getByRole('heading');
+const headline = () => within(screen.getByRole('region', { name: 'What stock gains would cover' })).getByRole('heading');
 const details = () => fireEvent.click(screen.getByRole('link', { name: 'Holdings' }));
 const slider = () => screen.getByRole('slider', { name: 'Day of the month' });
 const month = () => screen.getByRole('combobox', { name: 'Month' });
@@ -33,7 +33,7 @@ it('keeps each bill in its place through gains, losses and dates before its arri
   const wall = screen.getByRole('group', { name: 'Bills, oldest first' });
   const original = Array.from(wall.children);
   expect(original).toHaveLength(16);
-  expect(headline()).toHaveTextContent('Stocks covered 14 of 16 bills');
+  expect(headline()).toHaveTextContent('This month’s stock gains would cover 14 of 16 bills');
   expect(original[14]).toHaveAccessibleName(/Grocery shopping.*42% covered/);
   expect(original[15]).toHaveAccessibleName(/Lunch takeout.*not covered/);
   expect(original[1]).toHaveTextContent('Groceries');
@@ -41,7 +41,7 @@ it('keeps each bill in its place through gains, losses and dates before its arri
   expect(original[3]).toHaveTextContent('Streaming');
 
   goTo(21);
-  expect(headline()).toHaveTextContent('Stocks covered 10 of 13 bills');
+  expect(headline()).toHaveTextContent('This month’s stock gains would cover 10 of 13 bills');
   expect(original[10]).toHaveAccessibleName(/Grocery shopping.*57% covered/);
   expect(wall.querySelectorAll('[data-full]')).toHaveLength(10);
   expect(wall.children).toHaveLength(13);
@@ -49,11 +49,11 @@ it('keeps each bill in its place through gains, losses and dates before its arri
   goTo(22);
   expect(original[10]).toHaveAccessibleName(/Grocery shopping.*covered since Dec 22/);
   goTo(23);
-  expect(headline()).toHaveTextContent('Stocks covered 12 of 15 bills');
+  expect(headline()).toHaveTextContent('This month’s stock gains would cover 12 of 15 bills');
   goTo(18);
-  expect(headline()).toHaveTextContent('Stocks covered 9 of 12 bills');
+  expect(headline()).toHaveTextContent('This month’s stock gains would cover 9 of 12 bills');
   goTo(16);
-  expect(headline()).toHaveTextContent('Stocks covered 11 of 11 bills');
+  expect(headline()).toHaveTextContent('This month’s stock gains would cover 11 of 11 bills');
   goTo(1);
   expect(wall.children).toHaveLength(1);
   goTo(27);
@@ -139,7 +139,7 @@ it('covers nothing without holdings, and says what to do', () => {
   for (const symbol of ['AAPL', 'GOOGL', 'MSFT', 'TSLA', 'NVDA']) {
     fireEvent.click(screen.getByRole('button', { name: `Remove ${symbol}` }));
   }
-  expect(headline()).toHaveTextContent('Stocks covered 0 of 16 bills');
+  expect(headline()).toHaveTextContent('This month’s stock gains would cover 0 of 16 bills');
   expect(screen.getByText(/You hold no stocks/)).toBeInTheDocument();
 });
 
@@ -161,7 +161,7 @@ it('reaches back to an older month once it has an expense', () => {
 
 it.each([
   [2026, 11, 27], [2026, 11, 28], [2026, 11, 30], [2027, 0, 1], [2027, 0, 2], [2027, 0, 20],
-])('opens on the latest calendar day (%i, month index %i, day %i)', (year, month, day) => {
+])('shows the latest calendar day without motion (%i, month index %i, day %i)', (year, month, day) => {
   at(new Date(year, month, day, 10));
   const date = month ? 'Dec' : 'Jan';
   expect(slider()).toHaveValue(String(day - 1));
@@ -276,13 +276,16 @@ it('fills three bills in order and reverses from the visible level without a jum
   vi.stubGlobal('cancelAnimationFrame', cancel);
   const ticks = () => {
     const count = document.querySelectorAll('.wash[data-full]').length;
-    expect(headline()).toHaveTextContent(`Stocks covered ${count} of`);
+    expect(headline()).toHaveTextContent(`This month’s stock gains would cover ${count} of`);
     return count;
   };
   const fills = () => Array.from(document.querySelectorAll<HTMLElement>('.wash'), el => el.style.transform);
   try {
     at(dec27);
-    expect(schedule).not.toHaveBeenCalled();
+    // Take over before testing manual changes of direction.
+    fireEvent.keyDown(window, { key: 'Escape' });
+    goTo(27);
+    advance!(300);
     goTo(22);
     advance!(300);
     expect(ticks()).toBe(11);

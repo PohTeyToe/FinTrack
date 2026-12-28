@@ -101,7 +101,7 @@ it('reconciles every displayed day against closing values and the individual bil
       const count = `${covered} of ${bills.length} ${bills.length === 1 ? 'bill' : 'bills'}`;
       expect(slider.getAttribute('aria-valuetext'), date).toContain(
         `stocks ${formatChange(gain / 100)}, spent ${formatCurrency(spent / 100)}, ${count} covered`);
-      expect(document.querySelector('.desk-head h2'), date).toHaveTextContent(`Stocks covered ${count}`);
+      expect(document.querySelector('.desk-head h2'), date).toHaveTextContent(`stock gains would cover ${count}.`);
       const amounts = document.querySelectorAll('.amounts b');
       expect(amounts[0].textContent, date).toBe(formatChange(gain / 100));
       expect(amounts[1].textContent, date).toBe(formatCurrency(spent / 100));
