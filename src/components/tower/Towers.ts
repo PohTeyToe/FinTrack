@@ -181,7 +181,7 @@ export abstract class Towers {
     if (!hold || w < this.scale) {
       this.vscale += ((w - this.scale) * 45 - this.vscale * 13.5) * dt;
       this.scale = Math.max(w * 0.2, this.scale + this.vscale * dt);
-      const top = this.full(), most = this.room + 4; // the sum above it has to fit as well
+      const top = this.full(), most = this.room - 4; // the sum above it has to fit as well
       if (top * this.scale > most) { this.scale = most / top; this.vscale = Math.min(0, this.vscale); }
     } else this.vscale = 0;
     if (this.hang > 0) this.hang -= dt;
