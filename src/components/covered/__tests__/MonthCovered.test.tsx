@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import App from '../../../App';
 import { addExpense, removeExpense, setExpenses } from '../../../store/expensesSlice';
+import { updateHolding } from '../../../store/portfolioSlice';
 import { resetDemoData, store } from '../../../store/store';
 
 const at = (date: Date) => {
@@ -105,20 +106,25 @@ it('keeps the day when opening and closing the original holdings address', () =>
   expect(slider()).toHaveAttribute('aria-valuetext', 'Wed Dec 23: stocks +$762.18, spent $907.87, 12 of 15 bills covered');
 });
 
-it('puts a loss in front of the expenses and says how far short the month is', () => {
+// A larger position in the stock that fell on Oct 1 puts the portfolio at a loss.
+function startWithLoss() {
   at(dec27);
+  const stock = store.getState().portfolio.holdings.find(h => h.symbol === 'MSFT')!;
+  act(() => { store.dispatch(updateHolding({ ...stock, shares: stock.shares + 100 })); });
   goToMonth('2026-10');
-  goTo(22);
-  expect(slider()).toHaveAttribute('aria-valuetext', 'Thu Oct 22: stocks -$65.54, spent $849.01, 0 of 15 bills covered');
+  goTo(1);
+}
+
+it('puts a loss in front of the expenses and says how far short the month is', () => {
+  startWithLoss();
+  expect(slider()).toHaveAttribute('aria-valuetext', 'Thu Oct 1: stocks -$108.05, spent $45.00, 0 of 1 bill covered');
   details();
   expect(screen.getByText(/Your stocks are down/)).toHaveTextContent(/\$\d+\.\d\d since Sep 30/);
-  expect(screen.getByText('Still to cover').nextElementSibling).toHaveTextContent('$914.55');
+  expect(screen.getByText('Still to cover').nextElementSibling).toHaveTextContent('$153.05');
 });
 
 it('itemizes a deep loss by stock, and the items add up to it', () => {
-  at(dec27);
-  goToMonth('2026-10');
-  goTo(21);
+  startWithLoss();
   details();
   const cents = (text: string) => Math.round(Number(text.replace(/[^\d.-]/g, '')) * 100);
   const items = within(screen.getByRole('list', { name: 'Change by stock' })).getAllByRole('listitem');

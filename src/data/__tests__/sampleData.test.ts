@@ -71,6 +71,20 @@ describe('stock search', () => {
   });
 });
 
+it('opens with at least a third of bills covered every day after the fifth for 24 months', () => {
+  for (let m = 0; m < 24; m++) {
+    const last = new Date(2026, m + 1, 0).getDate();
+    for (let day = 6; day <= last; day++) {
+      const today = new Date(2026, m, day);
+      const date = toDayString(today);
+      const closes = holdingsCloses(sampleHoldings(today), today);
+      const { days } = monthCoverage(sampleExpenses(today), closes, date.slice(0, 7), date);
+      const { covered, arrived } = days[day - 1];
+      expect(covered * 3, date).toBeGreaterThanOrEqual(arrived);
+    }
+  }
+});
+
 it('moves by at most one bill a day with a single dip, even when weekdays shift', () => {
   for (let m = 0; m < 24; m++) {
     const today = new Date(2026, m + 1, 0);
@@ -88,8 +102,11 @@ it('moves by at most one bill a day with a single dip, even when weekdays shift'
       previous = day;
     }
     expect(dips, end).toBe(1);
-    if (m % 3 === 0) expect(previous.covered).toBeLessThan(5);
-    else expect(previous.covered).toBeGreaterThan(9);
+    if (m % 3 === 0) {
+      // The weaker month has 18 bills and 20–23 weekdays.
+      expect(days[4].covered * 3, days[4].date).toBeGreaterThanOrEqual(days[4].arrived);
+      expect(Math.abs(previous.covered - 12), end).toBeLessThanOrEqual(1);
+    } else expect(previous.covered, end).toBeGreaterThan(9);
   }
 });
 

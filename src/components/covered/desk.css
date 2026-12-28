@@ -271,7 +271,13 @@
   .site-menu .display { font-size: 17px; }
   .site-menu nav { gap: 10px; width: auto; font-size: 14px; }
 
-  .desk { height: max(226px, 100svh - 44px - var(--dock, 0px)); gap: 4px; --handle: 140px; }
+  .desk {
+    /* Let the footer scroll on the shortest screens to keep the bills legible. */
+    --footer-room: clamp(0px, 100svh - 320px, 52px);
+    height: max(226px, 100svh - 44px - var(--footer-room) - var(--dock, 0px));
+    gap: 4px;
+    --handle: 140px;
+  }
   .desk-head { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 12px; }
   .desk-head select { font-size: 14px; }
   .desk-head h2 { font-size: min(4.3vw, 28px); }
