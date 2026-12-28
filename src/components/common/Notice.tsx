@@ -2,7 +2,7 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useLayout
 import { useDispatch } from 'react-redux';
 import { saving, undoLast } from '../../store/store';
 
-type Announce = (text: string, change: () => void) => void;
+type Announce = (text: string, change: () => void, afterUndo?: () => void) => void;
 
 // Without a provider the change is still made, just not announced
 const NoticeContext = createContext<Announce>((_, change) => change());
@@ -15,11 +15,11 @@ const SHOWN_FOR_MS = 10_000;
 export const NoticeProvider = ({ children }: { children: ReactNode }) => {
   const dispatch = useDispatch();
   const saved = useSyncExternalStore(saving.subscribe, saving.works);
-  const [notice, setNotice] = useState<{ text: string; undo: ReturnType<typeof undoLast> } | null>(null);
+  const [notice, setNotice] = useState<{ text: string; undo: ReturnType<typeof undoLast>; afterUndo?: () => void } | null>(null);
 
-  const announce = useCallback<Announce>((text, change) => {
+  const announce = useCallback<Announce>((text, change, afterUndo) => {
     change();
-    setNotice({ text, undo: undoLast() });
+    setNotice({ text, undo: undoLast(), afterUndo });
   }, []);
 
   useEffect(() => {
@@ -39,6 +39,7 @@ export const NoticeProvider = ({ children }: { children: ReactNode }) => {
   const undo = () => {
     if (!notice) return;
     dispatch(notice.undo);
+    notice.afterUndo?.();
     setNotice(null);
     document.getElementById('main')?.focus({ preventScroll: true }); // the button is gone
   };

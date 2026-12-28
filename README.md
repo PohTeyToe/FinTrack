@@ -6,13 +6,15 @@ Explore a sample portfolio and three months of spending in React. A separate Dja
 
 The live demo uses made-up prices, holdings and expenses. It runs entirely in your browser. No sign-in or market feed is needed.
 
-**See which expenses this month’s stock gains would cover.** The month plays once through today. Each expense lands on its date. Green fills the oldest expense first. A tick means the gains would cover that expense in full. When stocks fall, the green can recede and a tick can disappear. The shortfall shows how much more the stocks would need to gain to cover every expense. No shares are sold and no expenses are paid.
+**As high as your stocks climb, your bills are paid.** On the left stands what each stock gained this month, on the right lie the month's bills. A dollar is equally tall on both sides, so the part of a bill beside a stock is the part that stock paid. Bills above the top are loose and white.
 
-The first few expenses get a second each. The month slows again when a tick disappears. **Pause** freezes the month. Drag the date, tap the ruler or use the arrow keys on the date to choose a day. Choose another month or use **Play again** to start over. With reduced motion, the result appears immediately.
+It plays by itself. Every round of about ten seconds shows something else: the month as it was, the month without the stock that paid the most, a month that came up short, the day a stock fell and who stepped in, or the one bill without which it would have fitted. All of it is worked out from the figures on screen.
 
-Open **Spending** to see every expense or **Holdings** for the selected day's figures and the latest portfolio. When you return, the dashboard shows the day you chose or the finished month, without playing again.
+Take over at any moment. Pull a stock out sideways, stretch it upwards for more shares, lift a bill out, or pull the date. After a few quiet seconds everything goes back and the next round starts. Tap a bill to see who paid it, day by day, and to change its amount. Tap a stock for its month, its shares and what it paid for. With reduced motion, the picture shows the result and stands still.
 
-![Sixteen expenses in date order. Fourteen are covered, groceries are partly covered and lunch is open.](./screenshots/dashboard.png)
+**Make it yours.** Add a bill or a stock and it starts a page of your own, apart from the example. It stays in your browser until you empty it. No shares are sold and no bills are paid.
+
+![Five stocks stacked beside sixteen bills of the same height. Each bill has the colour of the stock that paid for it.](./screenshots/dashboard.png)
 
 <details>
 <summary>Spending, watchlist and phone</summary>
@@ -25,12 +27,13 @@ Open **Spending** to see every expense or **Holdings** for the selected day's fi
 
 ## What the live demo does
 
-- **Expense coverage** uses the shares you hold now. It compares their value each day to the last close before the month began. Gains must make up any loss before they can cover an expense. The five starting stocks have made-up weekday price changes for each of the three sample months. Changing a holding changes coverage using those same prices.
+- **The towers** use the shares you hold now. Each stock is as tall as its gain since the last close before the month, in the order you hold them. Bills lie oldest first. A stock that is down digs a hole, and the others have to fill it before anything is paid. The five starting stocks have made-up weekday price changes for each of the three sample months
+- **Your own page:** the first bill or stock you add opens it. The example keeps its own data, and **See the example** and **See yours** switch between them
 - **Portfolio:** total value, gain, day change, and a chart of current shares at historical sample prices over a week, month, three months or 52 weeks
 - **Holdings:** add stocks from a built-in list of 12 at sample prices, remove them, and see the gain on each
 - **Spending:** add and delete expenses, see when each one was covered, a month's total by category, and a comparison with the month before
 - **Watchlist:** add and remove stocks, see them in order of the day's move or of the move since any close in the past month, and add a watched stock to the portfolio
-- **Your changes** stay in local storage for the current month when the browser allows it, and the page says so when it does not. Undo the latest change within 10 seconds or use Reset in the footer to start fresh.
+- **Your changes** stay in local storage when the browser allows it, and the page says so when it does not. Changes to the example last for the current month. Undo the latest change within 10 seconds or use Reset in the footer to start fresh.
 
 ## What the backend does
 
@@ -89,7 +92,7 @@ It opens at `http://localhost:3000`, on the same sample data as the live demo.
 
 ```
 src/                      # React dashboard
-├── components/           # charts, common, covered, portfolio, spending, watchlist
+├── components/           # charts, common, portfolio, spending, tower, watchlist
 ├── data/                 # The demo's sample data
 ├── hooks/                # Portfolio totals and history
 ├── pages/                # Dashboard, Spending, Watchlist

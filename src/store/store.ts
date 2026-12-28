@@ -22,6 +22,22 @@ export type RootState = ReturnType<typeof rootReducer>;
 // Not the older 'fintrack-state', which holds random figures that no longer match the sample prices
 export const STORAGE_KEY = 'fintrack-demo';
 
+/**
+ * Two books that never mix: the example with its sample data, and what the visitor put in. One is open
+ * at a time. The example starts fresh every month, your own stays until you empty it.
+ */
+export type BookName = 'example' | 'mine';
+const MINE_KEY = 'fintrack-mine';
+const OPEN_KEY = 'fintrack-open';
+const keyOf = (name: BookName) => (name === 'mine' ? MINE_KEY : STORAGE_KEY);
+
+let book: BookName = 'example';
+try {
+  if (localStorage.getItem(OPEN_KEY) === 'mine' && localStorage.getItem(MINE_KEY)) book = 'mine';
+} catch {
+  // Without storage there is only the example to open
+}
+
 const currentMonth = () => toDayString(new Date()).slice(0, 7);
 
 // Month the data on screen belongs to
@@ -33,6 +49,8 @@ let sampleDay = toDayString(new Date());
 
 /** Puts the sample data back */
 export const resetDemo = createAction('store/resetDemo');
+/** Empties the visitor's own book */
+const clearMine = createAction('store/clearMine');
 const undo = createAction<Changes>('store/undo');
 /** Shows the shared data, which is not a change of this tab's own */
 const show = createAction<RootState>('store/show');
@@ -40,10 +58,17 @@ const show = createAction<RootState>('store/show');
 const reducer: typeof rootReducer = (state, action) => {
   if (show.match(action)) return action.payload;
   if (undo.match(action) && state) return undoChanges(state as RootState, action.payload);
+  if (clearMine.match(action)) return emptyBook();
   return rootReducer(resetDemo.match(action) ? undefined : state, action);
 };
 
 const sampleData = () => rootReducer(undefined, resetDemo());
+function emptyBook(): RootState {
+  const { portfolio, watchlist, expenses } = rootReducer(undefined, { type: 'store/empty' });
+  return { portfolio: { ...portfolio, holdings: [] }, watchlist: { ...watchlist, items: [] }, expenses: { ...expenses, expenses: [] } };
+}
+/** What a book holds before anything is changed in it */
+const blank = () => (book === 'mine' ? emptyBook() : sampleData());
 
 interface Step {
   id: string;
@@ -81,11 +106,11 @@ const isWhole = ({ portfolio, watchlist, expenses }: RootState) =>
 // that ends on its own day.
 const readCopy = (): Copy | undefined => {
   try {
-    const { month: savedMonth, day, steps, ...state } = JSON.parse(localStorage.getItem(STORAGE_KEY)!);
-    if (savedMonth !== currentMonth()) return undefined;
+    const { month: savedMonth, day, steps, ...state } = JSON.parse(localStorage.getItem(keyOf(book))!);
+    if (book === 'example' && savedMonth !== currentMonth()) return undefined;
     const ids = Array.isArray(steps) ? steps.filter(isText) : undefined;
     if (ids && !Object.keys(state).length) {
-      return { state: sampleData(), day: toDayString(new Date()), steps: ids };
+      return { state: blank(), day: toDayString(new Date()), steps: ids };
     }
     return isWhole(state) ? { state, day: isDay(day) ? day : undefined, steps: ids } : undefined;
   } catch {
@@ -96,13 +121,13 @@ const readCopy = (): Copy | undefined => {
 /** Returns whether the browser took it. Without a state, the copy stands for the plain sample data */
 const writeCopy = (steps: string[], state?: RootState): boolean => {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ month: currentMonth(), day: sampleDay, steps, ...state }));
+    localStorage.setItem(keyOf(book), JSON.stringify({ month: currentMonth(), day: sampleDay, steps, ...state }));
     return true;
   } catch {
     if (state) return false;
   }
   try {
-    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(keyOf(book));
     return true;
   } catch {
     return false;
@@ -175,7 +200,7 @@ if (first?.steps) known = first.steps;
 
 export const store = configureStore({
   reducer,
-  preloadedState: first?.state,
+  preloadedState: first?.state ?? (book === 'mine' ? emptyBook() : undefined),
   middleware: (standard) => standard().concat(steps),
 });
 
@@ -209,7 +234,8 @@ const settle = () => {
 
   if (todo.length) {
     const ids = [...known, ...todo.map(({ id }) => id)].slice(-STEPS_KEPT);
-    const isSample = resetDemo.match(todo[todo.length - 1].action);
+    const { action: latest } = todo[todo.length - 1];
+    const isSample = resetDemo.match(latest) || clearMine.match(latest);
     if (writeCopy(ids, isSample ? undefined : result)) {
       shared = result;
       known = ids;
@@ -238,7 +264,7 @@ function save() {
   const wait = new AbortController();
   const timer = setTimeout(() => wait.abort(), LONGEST_WAIT_MS);
   locks
-    .request(STORAGE_KEY, { signal: wait.signal }, () => {
+    .request(keyOf(book), { signal: wait.signal }, () => {
       clearTimeout(timer);
       settle();
     })
@@ -248,13 +274,67 @@ function save() {
     });
 }
 
+/** Puts the open book back to how it began */
 export const resetDemoData = () => {
-  store.dispatch(resetDemo());
+  store.dispatch(book === 'mine' ? clearMine() : resetDemo());
+};
+
+// ---------- Which book is open ----------
+
+/** What could not be saved in the book that is closed now */
+const waiting = new Map<BookName, { shared: RootState; known: string[]; unsaved: Step[]; sampleDay: string }>();
+const readers = new Set<() => void>();
+const ofMine = (): RootState | undefined => {
+  if (book === 'mine') return store.getState();
+  const kept = waiting.get('mine');
+  if (kept) return kept.unsaved.reduce(run, kept.shared);
+  const open = book;
+  book = 'mine';
+  const copy = readCopy();
+  book = open;
+  return copy?.state;
+};
+
+export const books = {
+  open: () => book,
+  subscribe: (notify: () => void) => {
+    readers.add(notify);
+    return () => { readers.delete(notify); };
+  },
+  /** The visitor's own rows, also while the example is open */
+  mine: () => {
+    const state = ofMine();
+    return { holdings: state?.portfolio.holdings ?? [], expenses: state?.expenses.expenses ?? [] };
+  },
+  turnTo: (next: BookName) => {
+    if (next === book) return;
+    if (unsaved.length) settle();
+    if (unsaved.length) waiting.set(book, { shared, known, unsaved, sampleDay });
+    book = next;
+    try {
+      localStorage.setItem(OPEN_KEY, next);
+    } catch {
+      // It opens for this visit
+    }
+    month = currentMonth();
+    watched = [];
+    const kept = waiting.get(next);
+    waiting.delete(next);
+    const copy = readCopy();
+    shared = copy?.state ?? kept?.shared ?? blank();
+    known = copy?.steps ?? kept?.known ?? [];
+    sampleDay = copy?.day ?? toDayString(new Date());
+    unsaved = kept?.unsaved ?? [];
+    lastChanges = NOTHING;
+    present(unsaved.reduce(run, shared));
+    if (unsaved.length) save();
+    readers.forEach((notify) => notify());
+  },
 };
 
 // Another tab has saved. Show that, and apply what is still waiting here or was written over there
 window.addEventListener('storage', (event) => {
-  if (event.key !== STORAGE_KEY && event.key !== null) {
+  if (event.key !== keyOf(book) && event.key !== null) {
     if (unsaved.length) save(); // there may be room again
     return;
   }
@@ -262,7 +342,7 @@ window.addEventListener('storage', (event) => {
   if (!copy) {
     // Cleared, or reset by a tab that still runs an older version. Unreadable text is left alone.
     if (event.newValue !== null || event.oldValue === null) return;
-    shared = sampleData();
+    shared = blank();
     sampleDay = toDayString(new Date());
     if (unsaved.length) save();
     else present(shared);
@@ -280,7 +360,7 @@ window.addEventListener('pagehide', () => {
 // A fresh start for a tab that stayed open into a new month, and another try for what could not be saved
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
-  if (month === currentMonth()) {
+  if (book === 'mine' || month === currentMonth()) {
     if (unsaved.length) save();
     return;
   }

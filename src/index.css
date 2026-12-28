@@ -530,6 +530,43 @@
 .worth-strip { height: 340px; }
 .worth-grid { stroke: theme('colors.rule'); stroke-width: 1; }
 
+/* ---------- Every page: menu and fine print ---------- */
+
+.fine-print { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 18px; padding: 8px max(40px, (100vw - 1560px) / 2 + 40px); font-size: 14px; background: theme('colors.table'); }
+.fine-print .modal { font-size: 1rem; animation: none; }
+.fine-print button { min-height: 44px; }
+.fine-print button + button { margin-left: 18px; }
+/* On the dashboard it carries on the ground the towers stand on */
+.fine-print.on-ground { background: theme('colors.ink'); color: #d5d3ec; }
+.fine-print.on-ground .link { color: theme('colors.paper'); outline-color: #ffc928; }
+
+/* One menu across the four views */
+.site-menu { display: flex; min-height: 68px; align-items: center; justify-content: space-between; }
+.site-menu nav { display: flex; gap: clamp(16px, 3vw, 46px); font-weight: 600; }
+.site-menu nav a { display: grid; align-items: center; min-height: 44px; }
+.site-menu nav a:is([aria-current], :hover) { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 7px; }
+
+@media (max-width: 639px) {
+  .site-menu { flex-direction: column; justify-content: center; min-height: 84px; padding-top: 8px; }
+  .site-menu nav { gap: 0; justify-content: space-between; width: min(100%, 410px); font-size: clamp(14px, 4vw, 16px); }
+  .fine-print { padding: 2px 14px; font-size: clamp(12px, 3.4vw, 14px); font-stretch: 88%; }
+  .fine-print button + button { margin-left: 12px; }
+}
+
+@media (max-width: 385px) {
+  .site-menu nav { font-stretch: 86%; }
+  .fine-print { justify-content: center; font-stretch: 80%; }
+}
+
+/* ---------- Holdings, below the towers ---------- */
+
+#holdings .snapshot { background: #ffdf57; }
+#holdings .receipt { padding-block: 24px 34px; }
+#holdings [aria-label='Portfolio totals'] { background-color: #c0efdc; }
+#holdings .text-muted { color: #433f65; }
+#holdings .text-gain { color: #075b3a; }
+#holdings .text-loss { color: #941634; }
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 

@@ -1,24 +1,30 @@
 import { useState } from 'react';
-import { resetDemoData } from '../store/store';
+import { books, resetDemoData } from '../store/store';
+import { useBook } from '../hooks/useOwn';
 import { shortDay } from '../utils/shortDay';
 import { Modal, useNotice } from './common';
 
-const DemoFooter = ({ since }: { since?: string }) => {
+const DemoFooter = ({ since, ground = false }: { since?: string; ground?: boolean }) => {
   const announce = useNotice();
+  const mine = useBook() === 'mine';
+  const own = mine ? null : books.mine();
   const [showRule, setShowRule] = useState(false);
   return (
-    <footer className="fine-print">
-      <span>Sample data · Made-up prices · Nothing paid or sold</span>
+    <footer className={`fine-print ${ground ? 'on-ground' : ''}`}>
+      <span>Made-up prices. Nothing is sold.</span>
       <div>
+        {(mine || own!.holdings.length + own!.expenses.length > 0) && (
+          <button className="link" onClick={() => books.turnTo(mine ? 'example' : 'mine')}>{mine ? 'See the example' : 'See yours'}</button>
+        )}
         <button className="link" onClick={() => setShowRule(true)}>How it works</button>
-        <button className="link" aria-label="Reset demo data"
-          onClick={() => announce('The sample data is back.', resetDemoData)}>Reset</button>
+        <button className="link" aria-label={mine ? 'Empty your page' : 'Reset demo data'}
+          onClick={() => announce(mine ? 'Your page is empty again.' : 'The sample data is back.', resetDemoData)}>Reset</button>
       </div>
       <Modal isOpen={showRule} onClose={() => setShowRule(false)} title="How it works">
         <div className="space-y-3">
-          <p>Gains since {since ? shortDay(since) : 'the last close of the previous month'} cover expenses oldest first. If prices fall, fewer expenses may be covered. A loss has to be made up first.</p>
-          <p>Green shows how much of an expense the gains would cover. Yellow is what’s left. A tick means the gains would cover the whole expense.</p>
-          <p>We use your current shares at made-up weekday prices. This is sample data, on paper only. No shares are sold and no expenses are paid.</p>
+          <p>Both towers have the same scale: a dollar is as tall on the left as on the right. Each stock is as tall as its gain since {since ? shortDay(since) : 'the last close of the previous month'}. Bills lie in the order they came.</p>
+          <p>The part of a bill beside a stock counts as paid by that stock. Stocks stand in the order you hold them. One that is down digs a hole, and the others have to fill it first.</p>
+          <p>What you put in stays in this browser, apart from the example. Prices are made up, and this is on paper only. No shares are sold and no bills are paid.</p>
         </div>
       </Modal>
     </footer>

@@ -10,7 +10,7 @@ import Watchlist from './pages/Watchlist';
 import NotFound from './pages/NotFound';
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Dashboard', title: 'FinTrack: which expenses would stock gains cover?' },
+  { to: '/', label: 'Dashboard', title: 'FinTrack: what your stocks paid for' },
   { to: '/spending', label: 'Spending', title: 'Spending · FinTrack' },
   { to: '/#holdings', label: 'Holdings', title: 'Holdings · FinTrack' },
   { to: '/watchlist', label: 'Watchlist', title: 'Watchlist · FinTrack' },
@@ -78,8 +78,8 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
 };
 
 function App() {
-  // Play on the first visit to the dashboard, even when another page opened first.
-  const calendar = useRef({ month: null, day: null, auto: true });
+  // Coming back finds the day you chose, or the next round of the film
+  const calendar = useRef({ month: null, day: null, round: 0 });
   return (
     <Provider store={store}>
       <Router>

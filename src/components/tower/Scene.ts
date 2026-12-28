@@ -1,0 +1,545 @@
+import { priceHistory } from '../../data/sampleData';
+import { parseDay } from '../../utils/formatters';
+import { sum, TowerMonth } from '../../utils/tower';
+import { monthName, shortDay } from '../../utils/shortDay';
+import { lookOf } from './art';
+import { Picture } from './Picture';
+import { mainMonth, storiesOf, Story } from './stories';
+import { Book, clamp, Hold, ROWS, Target, Thing, usd } from './Towers';
+
+export type { Book, Target } from './Towers';
+/** Words, with the stocks in them by symbol so that they can carry their colour */
+export type Words = (string | { symbol: string; name: string })[];
+
+const QUIET = 4; // seconds after a hand before the film goes on
+const ease = (u: number) => { const v = clamp(u, 0, 1); return v * v * (3 - 2 * v); };
+type Film = Generator<number, void, void>;
+const LEAN = [-1, 0.7, 0.45, -1.3, 1, -0.7, 1.1, -1.2, 0.6, -0.8, 1.1, -1, 0.9, -0.8, 1, -1.2];
+
+/** What happens with it: the book that is open, the film, and the hand that takes over */
+export class Scene extends Picture {
+  /** The page around the picture follows: at once after a hand, when there is time during the film */
+  onChange: (film?: boolean) => void = () => {};
+  onSay: (words: Words, slide: boolean) => void = () => {};
+  onOpen: (target: Target) => void = () => {};
+
+  // ---------- Film ----------
+  private film: Film | null = null;
+  private wait = 0;
+  private quiet = 0;
+  private round = 0;
+  private stories: Story[] = [];
+  private raf = 0;
+  private last = 0;
+  private awake = 0;
+  private started = false;
+
+  // ---------- The book ----------
+
+  setBook(book: Book) {
+    const old = new Map(this.blocks.map((b, i) => [b.id, { b, i }]));
+    const kept = new Set(book.stocks.map((s) => s.id));
+    this.blocks.forEach((b, i) => {
+      if (kept.has(b.id) || b.h <= 0) return;
+      const { symbol, name } = this.book.stocks[i];
+      this.throwOff(symbol, b.y, b.h, name);
+    });
+    const same = book.stocks.length === this.book.stocks.length && book.stocks.every((s, i) => s.id === this.book.stocks[i].id);
+    this.blocks = book.stocks.map((s) => old.get(s.id)?.b
+      ?? { id: s.id, h: 0, vh: 0, y: 0, vy: 0, x: 0, vx: 0, sink: 0, vs: 0, inn: 1, press: 0, peek: 0 });
+    if (!same) this.owner = this.owner.map((o) => (o < 0 ? -1 : book.stocks.findIndex((s) => s.id === this.book.stocks[o]?.id)));
+    // What was tried by hand belongs to that very row. A saved change of its shares replaces it
+    for (const o of this.book.stocks) {
+      const now = book.stocks.find((s) => s.id === o.id);
+      if (!now) this.out.delete(o.symbol);
+      if (now?.shares !== o.shares) this.shares.delete(o.symbol);
+    }
+    if (!same) this.round = 0; // other stocks, other stories
+    const atEnd = this.day >= this.month.days;
+    this.book = book;
+    this.prices = book.stocks.map((s) => priceHistory(s.symbol, parseDay(book.today)));
+    const month = book.months.find((m) => m.month === this.month.month) ?? mainMonth(book.months);
+    if (month.month !== this.month.month) this.place(month, this.opts.calm || !this.started ? month.days : 0);
+    else { this.month = month; this.setDay(atEnd ? month.days : Math.min(this.day, month.days)); this.lay(); }
+    this.stories = storiesOf(book.months, book.stocks, book.today);
+    // A page in quite another size needs no slow camera
+    const w = this.W ? this.wantedScale() : this.scale;
+    if (w < this.scale * 0.45 || w > this.scale * 2.2) { this.scale = w; this.vscale = 0; }
+    if (this.started) { this.film = null; this.wait = 0; this.glove.seen = 0; this.quiet = QUIET; this.hold = null; this.consequence(); this.onChange(); }
+    this.wake();
+  }
+
+  /** Puts a month on the ground, on one of its days */
+  private place(month: TowerMonth, day: number) {
+    this.things.forEach((t) => { if (!t.gone) { t.on = false; this.leaving.push(t); } });
+    this.things = [];
+    this.month = month;
+    this.lay();
+    this.setDay(day);
+  }
+
+  private lay() {
+    const old = new Map(this.things.map((t) => [t.id, t]));
+    let nth = 0;
+    this.things = this.month.bills.map((b, i) => {
+      const look = lookOf(b.what, b.category, b.what === 'Grocery shopping' ? nth++ : 0);
+      const was = old.get(b.id);
+      if (was) { old.delete(b.id); return Object.assign(was, b, { look }); }
+      return { ...b, look, on: false, gone: true, y: 0, vy: 0, x: 0, vx: 0, turn: 0, vt: 0, squash: 0, vq: 0, tight: false, lean: LEAN[i % LEAN.length], label: 0 };
+    });
+    old.forEach((t) => { if (!t.gone) { t.on = false; t.vy = 0; this.leaving.push(t); } });
+    // Rows fine enough for the smallest bill, and enough of them for the tallest tower
+    const tallest = Math.max(300, sum(this.month.bills.map((b) => b.cents)) / 100, ...[this.month.days].map((d) => sum(this.book.stocks.map((_, i) => Math.max(0, this.gainAt(i, d)))) / 100));
+    this.regrid(tallest * 1.6 / ROWS);
+  }
+
+  private regrid(rung: number) {
+    if (Math.abs(rung / this.rung - 1) < 0.3 && rung <= this.rung * 1.1) return;
+    const [f, t, o, was] = [this.front, this.tail, this.owner, this.rung];
+    this.front = new Float32Array(ROWS); this.tail = new Float32Array(ROWS); this.owner = new Int8Array(ROWS).fill(-1);
+    for (let r = 0; r < ROWS; r++) {
+      const q = Math.floor(((r + 0.5) * rung) / was);
+      if (q < ROWS) { this.front[r] = f[q]; this.tail[r] = t[q]; this.owner[r] = o[q]; }
+    }
+    this.rung = rung;
+  }
+
+  private setDay(day: number) { this.day = day; this.dayOf = this.book.stocks.map(() => day); }
+
+  // ---------- What the page can ask for ----------
+
+  /** A day or month chosen outside the picture */
+  go(month: string, day?: number) {
+    const m = this.book.months.find((b) => b.month === month);
+    if (!m) return;
+    this.interrupt();
+    if (m !== this.month) this.place(m, clamp(day ?? m.days, 1, m.days));
+    else this.setDay(clamp(day ?? m.days, 1, m.days));
+    this.consequence();
+    this.changed();
+  }
+  tryShares(symbol: string, shares: number) {
+    this.interrupt(); this.shares.set(symbol, shares); this.out.delete(symbol); this.consequence(symbol); this.changed();
+  }
+  take(symbol: string, out: boolean) {
+    this.interrupt(); if (out) this.out.add(symbol); else this.out.delete(symbol); this.consequence(symbol); this.changed();
+  }
+  draft(id: string, cents: number | null) {
+    if (cents === null) this.drafts.delete(id); else this.drafts.set(id, cents);
+    this.interrupt(); this.changed();
+  }
+  /** Comes to rest on the latest day, not on one the film was passing */
+  rest() {
+    if (!this.film && this.quiet > 0) return;
+    this.film = null; this.wait = 0; this.glove.seen = 0; this.hang = 0; this.spot = null; this.out.clear(); this.shares.clear();
+    const m = mainMonth(this.book.months); if (!m) return;
+    if (m !== this.month) this.place(m, m.days); else this.setDay(m.days);
+    this.consequence(); this.changed();
+  }
+  /** What to come back to: a day someone chose, or simply the next round */
+  bookmark() { return this.film || this.quiet <= 0 ? { month: null, day: null, round: this.round } : { month: this.month.month, day: this.day, round: this.round }; }
+  /** One thing stands out, the rest steps back */
+  light(target: Target | null) { if (target) this.lastSpot = target; this.spot = target; this.wake(); }
+  settings(next: Partial<Scene['opts']>) {
+    const was = this.opts;
+    this.opts = { ...was, ...next };
+    if (!this.g) this.opts.calm = true;
+    if (was.open && !this.opts.open) this.quiet = QUIET;
+    if (this.opts.calm && !was.calm) { this.film = null; this.glove.seen = 0; this.finish(); }
+    this.wake();
+  }
+  focus(target: Scene['focused']) { this.focused = target; this.wake(); }
+  dayAt(x: number) { return clamp(Math.round(1 + ((x - this.trackA) / (this.trackB - this.trackA)) * (this.month.days - 1)), 1, this.month.days); }
+
+  /** Everything at once where it belongs */
+  private finish() {
+    if (this.day < 1) this.setDay(this.month.days);
+    if (!this.g || !this.W) return;
+    this.hang = 0; this.slabs = []; this.leaving = [];
+    for (let i = 0; i < 420; i++) { this.step(1 / 120); this.flow(1 / 60); }
+    this.shown = this.reach(); this.dayShown = Math.max(1, this.day); this.dim = this.spot ? 1 : 0;
+  }
+
+  private changed() { this.wake(); this.onChange(); }
+  private interrupt() {
+    this.film = null; this.wait = 0; this.quiet = QUIET; this.hang = 0; this.glove.seen = 0;
+    if (!this.opts.open) this.spot = null;
+    this.setDay(Math.max(1, this.day));
+  }
+
+  // ---------- Words ----------
+
+  private stockWord(i: number) { const { symbol, name } = this.book.stocks[i]; return { symbol, name }; }
+  private billWord(id: string) {
+    const name = this.things.find((t) => t.id === id)?.look.name ?? '';
+    const bill = this.month.bills.find((b) => b.id === id);
+    return bill && name !== bill.what && name !== 'TV' ? name.toLowerCase() : name;
+  }
+  private say(words: Words, slide = true) { this.onSay(words, slide); }
+  private consequence(symbol?: string) {
+    const l = this.left(), last = this.day >= this.month.days;
+    const i = this.book.stocks.findIndex((s) => s.symbol === symbol);
+    if (!this.month.bills.length || !this.book.stocks.length) {
+      return this.say([!this.month.bills.length && !this.book.stocks.length ? 'Add a stock and a bill of your own.'
+        : this.book.stocks.length ? 'Now add a bill.' : 'Now add a stock that pays for it.'], false);
+    }
+    if (!this.here().length) return this.say([], false);
+    const lifted = this.hold?.thing;
+    if (lifted) return this.say([`Without the ${this.billWord(lifted.id)}, `, l ? `${usd(l)} is left to pay.` : 'everything is paid.'], false);
+    if (i < 0) return this.say([l ? `${usd(l)} is left to pay.` : last ? `All of ${monthName(this.month.month)} is paid.` : 'Everything so far is paid.'], false);
+    const rest = l ? `${usd(l)} left to pay.` : 'everything is paid.';
+    if (this.out.has(symbol!)) this.say(['Without ', this.stockWord(i), `: ${rest}`], false);
+    else { const n = this.sharesOf(i); this.say([`${n} `, this.stockWord(i), ` ${n === 1 ? 'share' : 'shares'}: ${rest}`], false); }
+  }
+
+  // ---------- The film: one take, every round something else ----------
+
+  private *clear(month: TowerMonth): Film {
+    if (this.month !== month || this.day > 0) {
+      if (this.month === month) {
+        const from = this.day;
+        for (let d = from - 1; d >= 0; d -= Math.max(1, Math.round(from / 18))) { this.setDay(d); yield 0.028; }
+        this.setDay(0);
+      } else { this.place(month, 0); this.onChange(true); }
+      yield 0.42;
+    }
+  }
+  private lands(d: number) { return this.month.bills.some((b) => b.day === d); }
+  private *days(to: number, seconds: number, started = false): Film {
+    const from = this.day + 1;
+    const weight = (d: number) => (!started && d === this.month.bills[0]?.day ? 3.4 : this.lands(d) ? 1 : 0.14);
+    let all = 0; for (let d = from; d <= to; d++) all += weight(d);
+    for (let d = from; d <= to; d++) {
+      this.setDay(d);
+      const t = (weight(d) * seconds) / (all || 1);
+      if (!started && d === this.month.bills[0]?.day) {
+        yield t * 0.7;
+        const first = this.things[0];
+        if (first?.tight) this.say(['Your stocks just paid the ', `${this.billWord(first.id)}${first.what.endsWith(' bill') ? ' bill' : ''}.`]);
+        yield t * 0.3;
+      } else yield t;
+    }
+  }
+  private monthOf(name: string) { return this.book.months.find((m) => m.month === name)!; }
+
+  private *tell(story: Story): Film {
+    const m = this.monthOf(story.month), word = monthName(story.month), main = story.month === mainMonth(this.book.months).month;
+    if (story.kind === 'month') {
+      yield* this.clear(m);
+      if (this.round > 0 || m.bills[0]?.day > 1) this.say([`${word}.`]);
+      // A month with few bills has little to wait for
+      yield* this.days(m.days, Math.min(main ? 7.4 : 6.4, 2 + new Set(m.bills.map((b) => b.day)).size * 0.6), this.round > 0);
+      yield 0.75;
+      if (story.short && !main) { this.say([`${word} came ${usd(story.short)} short.`]); yield 2.1; return; }
+      this.light({ stock: this.book.stocks[story.most].symbol });
+      this.say([this.stockWord(story.most), ` paid the most: ${usd(story.paid)}.`]);
+      yield 2.3; this.light(null); yield 0.35;
+    }
+    if (story.kind === 'without') {
+      yield* this.reachDay(m, m.days, 2);
+      const { symbol } = this.book.stocks[story.stock];
+      yield* this.fetch(story.stock);
+      this.out.add(symbol);
+      yield* this.leadOut();
+      this.say(['Without ', this.stockWord(story.stock), `, ${usd(story.left)} is left to pay.`]);
+      yield 1.7;
+      if (story.more) {
+        const helper = this.book.stocks[story.helper], base = this.sharesOf(story.helper);
+        yield* this.fetch(story.helper, true);
+        const seconds = 1.5;
+        for (let n = 1; n <= story.more; n++) {
+          this.shares.set(helper.symbol, base + n);
+          yield* this.glide(seconds / story.more, () => this.edge(story.helper));
+        }
+        this.say([`${story.more} more `, this.stockWord(story.helper), ` ${story.more === 1 ? 'share' : 'shares'} would make up for it.`]);
+        yield* this.glide(1.9, () => this.edge(story.helper));
+        this.shares.delete(helper.symbol);
+      }
+      this.glove.shut = 0; this.out.delete(symbol);
+      yield* this.leave(0.9);
+    }
+    if (story.kind === 'fall') {
+      yield* this.reachDay(m, story.day - 1, 1.9);
+      yield 0.7;
+      this.tear(story.stock, story.day);
+      this.say([`${shortDay(`${m.month}-${String(story.day).padStart(2, '0')}`)}: `, this.stockWord(story.stock), ` takes ${usd(story.lost)} back.`]);
+      yield 2.1;
+      this.setDay(story.day);
+      yield 0.5;
+      if (story.back) {
+        for (let d = story.day + 1; d < story.back.day; d++) { this.setDay(d); yield 0.3; }
+        this.day = story.back.day; this.dayOf[story.back.stock] = story.back.day;
+        yield 0.55;
+        this.setDay(story.back.day);
+        this.light({ bill: story.bill });
+        this.say([this.stockWord(story.back.stock), ` stepped in for the ${this.billWord(story.bill)}.`]);
+      } else {
+        yield* this.days(m.days, 1.6, true);
+        this.light({ bill: story.bill });
+        this.say([`Nobody stepped in for the ${this.billWord(story.bill)}.`]);
+      }
+      yield 2.2; this.light(null); yield 0.3;
+    }
+    if (story.kind === 'bill') {
+      yield* this.reachDay(m, m.days, 1.8);
+      const t = this.things.find((q) => q.id === story.bill)!;
+      const at = () => ({ x: this.pileX + this.pileW / 2 + t.x, y: this.Y(t.y + this.centsOf(t) / 200) });
+      yield* this.travel(at, 0.55);
+      this.glove.shut = 1; yield 0.12;
+      const from = at();
+      this.hold = { stock: -1, thing: t, mode: 'carry', id: -1, x: from.x, y: from.y, x0: from.x, y0: from.y, gx: from.x - t.x, gy: t.y, from: 0, moved: true };
+      const away = this.phone ? -this.pileW * 0.45 : -this.pileW * 0.7;
+      yield* this.tween(0.55, (u) => { this.hold!.x = from.x + away * u; this.hold!.y = from.y - 30 * u; this.glove.x = this.hold!.x; this.glove.y = this.hold!.y; });
+      yield 0.35;
+      this.say([`Without the ${this.billWord(story.bill)}, `, this.left() ? `${usd(this.left())} is left.` : `${word} is paid.`]);
+      yield 1.9;
+      this.hold = null; this.glove.shut = 0;
+      yield* this.leave(0.7);
+    }
+  }
+  /** To a day of a month without telling it again */
+  private *reachDay(m: TowerMonth, day: number, seconds: number): Film {
+    if (this.month !== m || this.day > day) yield* this.clear(m);
+    if (this.day < day) { yield* this.days(day, seconds, true); yield 0.45; }
+  }
+  private *tween(seconds: number, act: (u: number) => void): Film {
+    for (let t = 0; t < seconds;) { yield 0; t += this.tick; act(ease(t / seconds)); }
+  }
+  private tick = 1 / 60;
+  private grip(i: number) { const b = this.blocks[i]; return { x: this.stackX + b.x + 4, y: this.Y(b.y + b.h / 2) }; }
+  private edge(i: number) { const b = this.blocks[i]; return { x: this.stackX + this.stackW * 0.5, y: this.Y(b.y + b.h) + 8 }; }
+  private *travel(to: () => { x: number; y: number }, seconds: number): Film {
+    if (!this.glove.seen) { this.glove.x = this.phone ? -40 : this.stackX - 260; this.glove.y = this.ground + 30; }
+    this.glove.seen = 1; this.glove.shut = 0;
+    const { x, y } = this.glove;
+    yield* this.tween(seconds, (u) => { const p = to(); this.glove.x = x + (p.x - x) * u; this.glove.y = y + (p.y - y) * u; });
+  }
+  private *glide(seconds: number, to: () => { x: number; y: number }): Film {
+    for (let t = 0; t < seconds; t += this.tick) { const p = to(); this.glove.x = p.x; this.glove.y = p.y; yield 0; }
+  }
+  private *fetch(i: number, above = false): Film {
+    yield* this.travel(() => (above ? this.edge(i) : this.grip(i)), 0.6);
+    this.glove.shut = 1; this.blocks[i].press = 1; yield 0.14;
+  }
+  private *leadOut(): Film {
+    const i = this.book.stocks.findIndex((s) => this.out.has(s.symbol));
+    yield* this.glide(0.62, () => this.grip(i));
+    this.glove.shut = 0; yield 0.1;
+  }
+  private *leave(seconds: number): Film {
+    const { x, y } = this.glove;
+    yield* this.tween(seconds, (u) => { this.glove.x = x + ((this.phone ? -60 : this.stackX - 300) - x) * u; this.glove.y = y + (this.ground + 60 - y) * u; });
+    this.glove.seen = 0;
+  }
+
+  private *run(): Film {
+    // Whatever a hand has left lying about goes back first
+    if (this.out.size || this.shares.size) {
+      this.out.clear(); this.shares.clear(); this.say(['Everything back in its place.']); this.onChange(true); yield 1.2;
+    }
+    if (this.day > 0 && this.day < this.month.days && this.stories.length) {
+      yield* this.days(this.month.days, 2 + this.month.bills.filter((b) => b.day > this.day).length * 0.25, true); yield 0.8;
+      this.consequence(); yield 1.8;
+    }
+    for (;;) {
+      if (!this.stories.length) return;
+      yield* this.tell(this.stories[this.round % this.stories.length]);
+      this.round++; this.onChange(true);
+    }
+  }
+
+  // ---------- Time ----------
+
+  protected filming() { return !this.opts.calm && !this.opts.paused && !this.opts.away && !this.opts.open && this.stories.length > (this.round ? 1 : 0); }
+  private wake() {
+    this.awake = 2.5;
+    if (this.opts.calm || !this.g) { this.finish(); this.draw(1); return; }
+    if (!this.raf && this.started) { this.last = 0; this.raf = requestAnimationFrame(this.frame); }
+  }
+  /** Moves the picture on by so many seconds */
+  advance(dt: number) {
+    this.tick = dt;
+    if (this.filming()) {
+      if (this.hold && this.hold.id !== -1) this.quiet = QUIET;
+      else if (this.quiet > 0) this.quiet -= dt;
+      else {
+        this.film ??= this.run();
+        this.wait -= dt;
+        while (this.wait <= 0) { const next = this.film.next(); if (next.done) { this.film = null; this.quiet = QUIET; break; } if (next.value === 0) { this.wait = 0; break; } this.wait += next.value; }
+      }
+    }
+    const n = Math.max(1, Math.ceil(dt / (1 / 120)));
+    for (let i = 0; i < n; i++) this.step(dt / n);
+    this.flow(dt);
+    const total = this.reach();
+    this.shown += (total - this.shown) * Math.min(1, dt * 14);
+    if (Math.abs(total - this.shown) < Math.max(3, Math.abs(total) * 0.0005)) this.shown = total;
+    this.dayShown += (Math.max(1, this.day) - this.dayShown) * (this.hold?.mode === 'day' ? 1 : Math.min(1, dt * 18));
+    this.dim += ((this.spot ? 1 : 0) - this.dim) * Math.min(1, dt * 9);
+  }
+  private frame = (now: number) => {
+    this.raf = 0;
+    const dt = Math.min(0.034, this.last ? (now - this.last) / 1000 : 0.016); this.last = now;
+    this.advance(dt); this.draw(dt);
+    if (this.filming() || this.hold) this.awake = 2.5; else this.awake -= dt;
+    if (this.awake > 0) this.raf = requestAnimationFrame(this.frame);
+  };
+  start(calm: boolean, from?: { month: string | null; day: number | null; round: number }) {
+    this.round = from?.round ?? 0;
+    calm ||= !this.g;
+    this.opts.calm = calm;
+    const m = this.book.months.find((b) => b.month === from?.month) ?? mainMonth(this.book.months);
+    const chosen = Boolean(from?.month || from?.day);
+    if (m) this.place(m, calm || chosen ? clamp(from?.day ?? m.days, 1, m.days) : 0);
+    this.leaving = [];
+    if (!calm && this.g) { const day = this.day; this.setDay(m?.days ?? 0); this.finish(); this.draw(1); for (let i = 0; i < this.things.length; i++) this.draw(0); this.ready(); this.setDay(day); if (!chosen) this.empty(); }
+    if (chosen) { this.finish(); this.quiet = QUIET; this.consequence(); }
+    else if (calm) { this.finish(); this.consequence(); }
+    this.started = true;
+    this.wake();
+  }
+  /** A first print of every drawing in the other months, so that none has to be made while things fall */
+  private ready() {
+    const { month, things } = this;
+    this.budget = 99;
+    for (const m of this.book.months) {
+      if (m === month || m.bills.length > 60) continue;
+      this.month = m; this.things = []; this.lay();
+      for (const t of this.things) if (!this.prints.has(t.look)) this.printOf(t);
+    }
+    this.month = month; this.things = things; this.lay();
+  }
+  /** Before the first day, with every drawing ready */
+  private empty() {
+    this.things.forEach((t) => { t.on = false; t.gone = true; t.tight = false; t.label = 0; t.vy = 0; });
+    this.blocks.forEach((b) => { b.h = b.vh = b.y = b.vy = b.sink = b.vs = 0; });
+    this.front.fill(0); this.tail.fill(0); this.owner.fill(-1);
+    this.vscale = 0; this.scale = this.wantedScale(); this.dayShown = 1; this.shown = 0;
+  }
+  stop() { cancelAnimationFrame(this.raf); this.raf = 0; this.awake = 0; this.started = false; }
+
+  // ---------- Layout ----------
+
+  layout(W: number, H: number, dpr: number, inset: number, head: number) {
+    if (!W || !H) return;
+    this.W = W; this.H = H; this.phone = W < 820; this.dpr = dpr; this.inset = inset; this.narrow = this.phone || W < 1160;
+    this.canvas.width = W * dpr; this.canvas.height = H * dpr;
+    this.ground = H - (this.inset || (this.phone ? 104 : 76));
+    if (this.phone) {
+      const tight = W < 360;
+      this.shelfX = 6; this.shelfW = tight ? 38 : 54; this.stackX = this.shelfX + this.shelfW + (tight ? 12 : 14);
+      this.stackW = Math.round(clamp(W * 0.25, 76, 150)); this.gap = tight ? 12 : 18;
+      this.pileX = this.stackX + this.stackW + this.gap; this.pileW = W - this.pileX - (tight ? 82 : 90);
+      this.room = this.ground - head - 34; this.trackA = 24; this.trackB = W - 24; this.trackY = this.ground + 30;
+    } else {
+      const margin = Math.max(0, (W - 1560) / 2); // lines up with the menu
+      const left = margin + 40 + clamp(W * 0.27, 250, 400) + 24, names = this.narrow ? 104 : 190;
+      const u = clamp((W - margin - left - names - 22) / 718, 0.4, 1.35);
+      this.stackW = 220 * u; this.gap = 44 * u; this.pileW = 330 * u; this.shelfW = 124 * u;
+      const all = this.shelfW + 22 + this.stackW + this.gap + this.pileW + names;
+      this.shelfX = left + Math.max(0, (W - margin - left - all) / 2); this.stackX = this.shelfX + this.shelfW + 22;
+      this.pileX = this.stackX + this.stackW + this.gap; this.room = this.ground - 58;
+      this.trackA = this.stackX; this.trackB = this.pileX + this.pileW; this.trackY = this.ground + 38;
+    }
+    this.room = Math.max(90, this.room);
+    this.prints.clear(); this.widths.clear(); this.fonts = new WeakMap();
+    this.pile.width = (this.pileW + 60) * dpr; this.pile.height = Math.max(1, this.ground * dpr);
+    this.pile.style.cssText = `left:${this.pileX - 30}px;width:${this.pileW + 60}px;height:${this.ground}px`;
+    if (!this.started) this.scale = this.wantedScale();
+    if (this.opts.calm) this.finish();
+    this.awake = 2.5;
+    this.draw(0);
+    this.wake();
+  }
+
+  // ---------- Hands ----------
+
+  find(x: number, y: number): Pick<Hold, 'stock' | 'thing' | 'mode'> | null {
+    if (this.inset && y > this.ground) return null;
+    if (y > this.ground + 2 && Math.abs(y - this.trackY) < 24 && x > this.trackA - 40 && x < this.trackB + 40) return { stock: -1, thing: null, mode: 'day' };
+    let best = -1, near = this.phone ? 12 : 7;
+    this.blocks.forEach((b, i) => {
+      const w = this.isOut(i) ? this.shelfW : this.stackW, bx = this.stackX + b.x;
+      if (x < bx - 14 || x > bx + w + 6) return;
+      const lo = b.h < 0 ? this.ground : this.Y(b.y + b.h), hi = b.h < 0 ? this.ground - b.h * this.scale : this.Y(b.y);
+      const off = y < lo ? lo - y : y > hi ? y - hi : 0;
+      if (off < near || (off === 0 && best < 0)) { near = off; best = i; }
+    });
+    if (best >= 0) return { stock: best, thing: null, mode: 'press' };
+    let thing: Thing | null = null; near = 9;
+    const names = this.phone ? 84 : 150;
+    for (const t of this.things) {
+      if (!t.on) continue;
+      const middle = this.pileX + this.pileW / 2 + t.x, w = this.widthOf(t);
+      if (x < middle - w / 2 - 8 || (x > middle + w / 2 + 8 && x < this.pileX + this.pileW) || x > this.pileX + this.pileW + names) continue;
+      const lo = this.Y(t.y + this.centsOf(t) / 100), hi = this.Y(t.y), off = y < lo ? lo - y : y > hi ? y - hi : 0;
+      if (off < near) { near = off; thing = t; }
+    }
+    return thing ? { stock: -1, thing, mode: 'press' } : null;
+  }
+  point(x: number, y: number): 'grab' | 'pointer' | 'ew-resize' | '' {
+    const f = this.find(x, y), hover = f && f.stock >= 0 ? f.stock : -1;
+    if (hover !== this.hover) { this.hover = hover; this.wake(); }
+    return !f ? '' : f.mode === 'day' ? 'ew-resize' : 'grab';
+  }
+  /** True when something is in the hand now */
+  grab(id: number, x: number, y: number): boolean {
+    if (this.hold && this.hold.id !== -1) return false;
+    const hit = this.find(x, y); if (!hit) return false;
+    this.hold = null; // the film lets go
+    this.interrupt();
+    const b = hit.stock >= 0 ? this.blocks[hit.stock] : hit.thing;
+    this.hold = { ...hit, id, x, y, x0: x, y0: y, gx: x - (b?.x ?? 0), gy: b?.y ?? 0, from: hit.stock >= 0 ? this.sharesOf(hit.stock) : 0, moved: false };
+    if (hit.thing) this.hold.thing = null; // lifted only once it moves
+    this.pressed = hit.thing;
+    if (hit.mode === 'day') { this.hold.moved = true; this.setDay(this.dayAt(x)); this.consequence(); }
+    this.changed();
+    return true;
+  }
+  private pressed: Thing | null = null;
+  move(id: number, x: number, y: number) {
+    const hold = this.hold;
+    if (!hold || hold.id !== id) return;
+    hold.x = x; hold.y = y;
+    const dx = x - hold.x0, dy = hold.y0 - y, i = hold.stock;
+    if (hold.mode === 'day') { const d = this.dayAt(x); if (d !== this.day) { this.setDay(d); this.consequence(); this.changed(); } return; }
+    // Sideways takes it out, up and down stretches it
+    if (hold.mode === 'press' && Math.hypot(dx, dy) > 5) {
+      hold.moved = true;
+      if (this.pressed) { hold.mode = 'carry'; hold.thing = this.pressed; this.consequence(); this.changed(); }
+      else hold.mode = Math.abs(dx) > Math.abs(dy) || this.isOut(i) ? 'carry' : 'pull';
+    }
+    if (i < 0) { this.wake(); return; }
+    const { symbol, shares } = this.book.stocks[i];
+    if (hold.mode === 'pull') {
+      const each = Math.max(5, (Math.abs(this.gainAt(i, this.day, 100)) / 10_000) * this.scale);
+      const least = Math.min(1, shares), own = clamp(Number((hold.from + Math.round(dy / each)).toFixed(3)), least, Math.max(shares * 5, 60));
+      if (own !== this.sharesOf(i)) { this.shares.set(symbol, own); this.consequence(symbol); this.changed(); }
+    }
+    if (hold.mode === 'carry') {
+      const was = this.out.has(symbol), out = Math.abs(x - hold.gx) > this.stackW * 0.35;
+      if (out !== was) { if (out) this.out.add(symbol); else this.out.delete(symbol); this.consequence(symbol); this.changed(); }
+    }
+    this.wake();
+  }
+  drop(id: number, cancelled = false) {
+    const hold = this.hold;
+    if (!hold || hold.id !== id) return;
+    this.hold = null; this.quiet = QUIET;
+    const pressed = this.pressed; this.pressed = null;
+    if (!hold.moved && !cancelled) this.onOpen(pressed ? { bill: pressed.id } : { stock: this.book.stocks[hold.stock].symbol });
+    else if (hold.thing) this.consequence();
+    this.changed();
+  }
+
+  /** For recording at an even pace and for measuring */
+  look() {
+    return {
+      month: this.month.month, day: this.day, reach: this.reach(), spent: this.spent(), left: this.left(), out: [...this.out],
+      shares: this.book.stocks.map((_, i) => this.sharesOf(i)), tight: this.things.filter((t) => t.tight).length, on: this.things.filter((t) => t.on).length,
+      round: this.round, story: this.stories.length ? this.stories[this.round % this.stories.length].kind : '', film: Boolean(this.film), ground: this.ground,
+      stackX: this.stackX, stackW: this.stackW, pileX: this.pileX, pileW: this.pileW, trackA: this.trackA, trackB: this.trackB, trackY: this.trackY,
+      y: this.blocks.map((b) => this.Y(b.y + b.h / 2)), things: this.things.map((t) => this.Y(t.y + this.centsOf(t) / 200)),
+    };
+  }
+}
