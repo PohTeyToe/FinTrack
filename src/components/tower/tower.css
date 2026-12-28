@@ -1,0 +1,158 @@
+.tower {
+  --side: max(40px, (100vw - 1560px) / 2 + 40px);
+  position: relative;
+  height: max(430px, 100svh - 68px - 60px);
+  overflow: hidden;
+  background: theme('colors.ink');
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tower-stage { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+.tower-aside { position: fixed; z-index: 40; pointer-events: none; box-shadow: 0 0 0 2px theme('colors.ink'); transform-origin: 50% 50%; }
+.tower-pile { position: absolute; top: 0; pointer-events: none; }
+.tower-head { position: absolute; left: var(--side); top: 26px; width: clamp(250px, 27vw, 400px); pointer-events: none; }
+.tower-head h1 {
+  font-size: clamp(30px, 4.05vw, 60px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 0.98;
+  text-wrap: balance;
+}
+.tower-say { position: relative; overflow: hidden; height: 3.9em; margin-top: 24px; font-size: clamp(19px, 1.9vw, 27px); font-weight: 600; line-height: 1.25; }
+.tower-say span { position: absolute; inset: 0 auto auto 0; width: 100%; }
+.tower-say b { margin: 0 -0.04em; padding: 0 0.22em 0.04em; border-radius: 0.2em; font-weight: 800; }
+
+.tower-tools { position: absolute; left: var(--side); bottom: 16px; display: flex; align-items: center; gap: 10px; }
+.tower-tools > * { height: 44px; border-radius: 8px; font-size: 16px; font-weight: 700; color: theme('colors.paper'); outline-color: #ffc928 !important; }
+.tower-tools select {
+  appearance: none;
+  padding: 0 34px 0 14px;
+  border: 2px solid #6b679c;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 6l5 5 5-5' fill='none' stroke='white' stroke-width='2.4'/%3E%3C/svg%3E") right 11px center / 14px no-repeat;
+  cursor: pointer;
+}
+.tower-tools option { color: theme('colors.ink'); }
+.tower-pause { display: grid; place-items: center; width: 44px; }
+.tower-pause i { width: 13px; height: 15px; border: solid currentColor; border-width: 0 4px; }
+.tower-pause[data-paused] i { width: 0; height: 0; border-width: 8px 0 8px 14px; border-color: transparent transparent transparent currentColor; }
+
+.tower-add { padding: 0 14px 0 11px; border: 2px solid #6b679c; white-space: nowrap; }
+.tower-add i { margin-right: 1px; font-style: normal; font-weight: 800; color: #ffc928; }
+/* What to press next */
+.tower-add[data-next] { border-color: #ffc928; background: #ffc928; color: theme('colors.ink'); }
+.tower-add[data-next] i { color: inherit; }
+@media (prefers-reduced-motion: no-preference) {
+  .tower-add[data-next] { animation: next 0.5s 2.1s 2 cubic-bezier(0.3, 0, 0.3, 1); }
+  @keyframes next { 40% { transform: translateY(-9px) scale(1.06); } }
+}
+.tower-other { display: flex; align-items: center; gap: 7px; padding: 0 13px 0 10px; border: 2px solid #6b679c; }
+.tower-other svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.tower-tools > :is(select, button):hover { border-color: theme('colors.paper'); }
+.tower[data-open] .tower-head { visibility: hidden; }
+
+/* ---------- A bill, a stock or a form, beside the towers ---------- */
+
+.tower-card {
+  position: absolute;
+  top: 18px;
+  left: var(--side);
+  width: clamp(280px, 27vw, 400px);
+  max-height: calc(100% - 76px - 34px);
+  overflow-y: auto;
+  padding: 18px 20px 14px;
+  border-radius: 6px;
+  background: theme('colors.paper');
+  outline: 0;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.tower-card header { display: flex; align-items: center; gap: 10px; min-height: 36px; }
+.tower-card h2 { min-width: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; overflow-wrap: anywhere; }
+.tower-card header > span { flex: 1; font-weight: 600; white-space: nowrap; }
+.tower-card header > h2:only-of-type:nth-last-child(2) { flex: 1; }
+.tower-card header button { display: grid; place-items: center; width: 44px; height: 44px; margin: -6px -10px -6px 0; }
+.tower-card header svg { width: 17px; fill: none; stroke: currentColor; stroke-width: 2.4; }
+.tower-chip { display: inline-block; padding: 0.06em 0.34em 0.1em; border-radius: 0.2em; font-weight: 800; }
+.tower-chip.is-open { box-shadow: inset 0 0 0 2px theme('colors.ink'); }
+
+.tower-stepper { display: flex; align-items: center; gap: 6px; margin: 10px 0 12px -4px; }
+.tower-stepper button { width: 44px; height: 44px; border-radius: 8px; background: theme('colors.wash'); font-size: 24px; font-weight: 700; line-height: 1; }
+.tower-stepper button:disabled { opacity: 0.4; }
+.tower-stepper label { display: flex; align-items: baseline; min-width: 0; font-size: 32px; font-weight: 800; letter-spacing: -0.02em; }
+.tower-stepper input { min-width: 0; margin-left: 4px; max-width: 100%; padding: 0 2px; border-bottom: 2px solid theme('colors.ink'); background: none; text-align: center; font: inherit; letter-spacing: inherit; }
+.tower-row { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+
+.tower-missing { margin: 4px 0 8px; font-size: 17px; font-weight: 500; line-height: 1.35; }
+.tower-parts { display: grid; gap: 5px; margin-bottom: 12px; font-weight: 600; }
+.tower-parts li { display: flex; justify-content: space-between; gap: 12px; }
+.tower-days { display: block; width: 100%; height: 74px; cursor: ew-resize; touch-action: pan-y; }
+.tower-unpaid { fill: theme('colors.wash'); }
+.tower-today { fill: none; stroke: theme('colors.ink'); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.tower-paid { display: flex; flex-wrap: wrap; gap: 1px 14px; margin-top: 10px; font-size: 15px; }
+.tower-card footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 6px; font-size: 15px; font-weight: 600; }
+.tower-card footer button { min-height: 44px; }
+
+.tower-fresh { margin-top: 2px; font-size: 15px; }
+.tower-small { margin: 8px 0 4px; }
+.tower-small button { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 0 12px; align-items: center; width: 100%; min-height: 44px; border-top: 1px solid theme('colors.rule'); text-align: left; font-size: 15px; }
+.tower-small button:hover b:first-child { text-decoration: underline; }
+.tower-card form { display: grid; gap: 12px; margin: 12px 0 8px; }
+.tower-card form label { display: grid; gap: 3px; min-width: 0; font-size: 14px; font-weight: 600; }
+.tower-card form input { width: 100%; min-width: 0; height: 46px; padding: 0 10px; border: 2px solid theme('colors.ink'); border-radius: 6px; background: none; font-size: 18px; font-weight: 700; }
+.tower-fields { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 10px; }
+.tower-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.tower-picks button { min-height: 40px; padding: 0 12px; border-radius: 8px; background: theme('colors.wash'); font-weight: 700; }
+.tower-picks button[aria-pressed='true'] { background: theme('colors.ink'); color: theme('colors.paper'); }
+.tower-stocks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.tower-stocks button { min-height: 44px; border-radius: 6px; font-size: 15px; font-weight: 800; }
+.tower-stocks button[aria-pressed='true'] { box-shadow: inset 0 0 0 4px theme('colors.ink'), inset 0 0 0 6px theme('colors.paper'); }
+.tower-go { min-height: 46px; padding: 0 10px; border-radius: 8px; background: theme('colors.ink'); font-size: 16px; font-weight: 700; color: theme('colors.paper'); }
+.tower-go:disabled { background: theme('colors.rule'); color: theme('colors.muted'); }
+
+/* Beside the day line there is no room for the word */
+@media (max-width: 1240px) {
+  .tower-other { justify-content: center; width: 44px; padding: 0; }
+  .tower-other span { display: none; }
+}
+@media (max-width: 1000px) and (min-width: 820px) {
+  .tower-tools { left: 24px; gap: 6px; }
+  .tower-tools > :is(select, .tower-add) { padding-left: 9px; font-size: 14px; }
+  .tower-tools select { padding-right: 26px; background-position: right 7px center; }
+  .tower-add { padding-right: 9px; }
+  .tower-tools > :is(.tower-pause, .tower-other) { width: 38px; }
+}
+
+@media (max-width: 819px) {
+  .tower { height: max(420px, 100svh - 68px - 60px); }
+  .tower-head { left: 0; top: 0; width: 100%; padding: 6px 18px 4px; background: theme('colors.table'); }
+  .tower-head h1 { max-width: 420px; font-size: clamp(22px, 6.9vw, 34px); }
+  .tower-say { height: 2.55em; margin-top: 7px; font-size: clamp(14.5px, 4.1vw, 19px); }
+  .tower-tools { right: 12px; bottom: 4px; left: 12px; gap: 8px; }
+  .tower-tools > * { height: 40px; font-size: 15px; }
+  .tower-tools > :is(select, .tower-add) { padding-left: 10px; }
+  .tower-tools select { padding-right: 28px; background-position: right 8px center; }
+  .tower-add { padding-right: 11px; }
+  .tower-pause { margin-left: auto; }
+
+  /* Under the towers, which move up to make room */
+  .tower-card { top: auto; right: 0; bottom: 0; left: 0; width: auto; max-height: 62%; padding: 10px 16px calc(6px + max(0px, var(--dock, 0px) - 48px)); border-radius: 0; }
+  .tower-card h2 { font-size: 22px; }
+  .tower-stepper { margin-block: 4px 6px; }
+  .tower-stepper label { font-size: 26px; }
+  .tower-days { height: 56px; }
+  .tower-parts { gap: 3px; margin-bottom: 8px; }
+  .tower-card form { gap: 8px; margin-block: 6px; }
+  .tower-stocks { grid-template-columns: repeat(4, 1fr); }
+  .tower-stocks button { font-size: 13px; }
+}
+@media (max-width: 639px) {
+  /* The message with Undo lies over the fine print. The picture makes room when it needs more than that */
+  .tower { height: max(420px, 100svh - 84px - max(48px, var(--dock, 0px))); }
+  .tower-card { padding-bottom: 6px; }
+}
+
+@media (max-width: 359px) {
+  .tower-tools { right: 6px; left: 6px; gap: 5px; }
+  .tower-tools > * { font-size: 14px; font-stretch: 85%; }
+  .tower-pause, .tower-other { width: 34px; }
+}

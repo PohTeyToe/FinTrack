@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import App from '../App';
-import { resetDemoData, store } from '../store/store';
+import { books, resetDemoData, store } from '../store/store';
 
 describe('App navigation', () => {
   const scrollTo = vi.fn();
@@ -44,7 +44,7 @@ describe('App navigation', () => {
     scrollTo.mockClear();
 
     await move(-1);
-    expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /As high as your stocks climb/ })).toBeInTheDocument();
     expect(scrollTo).not.toHaveBeenCalled();
   });
 
@@ -57,7 +57,7 @@ describe('App navigation', () => {
     vi.stubGlobal('scrollY', 766);
     paint!(16);
     vi.stubGlobal('scrollY', 0); // the shorter dashboard clamps the scroll position
-    fireEvent.click(screen.getByRole('link', { name: 'Back to expenses' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Back to the towers' }));
     for (const direction of [-1, 1] as const) {
       scrollTo.mockClear();
       await move(direction);
@@ -99,7 +99,10 @@ describe('changes to the demo data', () => {
   const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
   const held = () => store.getState().portfolio.holdings.map((h) => h.symbol);
 
-  beforeEach(resetDemoData);
+  beforeEach(() => {
+    books.turnTo('example');
+    resetDemoData();
+  });
 
   it('can undo a removal', () => {
     at('/#holdings');
@@ -126,9 +129,14 @@ describe('changes to the demo data', () => {
     click('Add AMD to portfolio');
     expect(held()).not.toContain('AMD');
     click('Add to Portfolio');
-    expect(held()).toContain('AMD');
+    // On the visitor's own page. The example is as it was
+    expect(held()).toEqual(['AMD']);
+    expect(books.open()).toBe('mine');
     expect(screen.getByRole('status')).toHaveTextContent('Added 1 share of AMD to your holdings.');
     expect(store.getState().watchlist.items.map((i) => i.symbol)).toContain('AMD');
+    click('Undo');
+    expect(books.open()).toBe('example');
+    expect(held()).toEqual(['AAPL', 'GOOGL', 'MSFT', 'TSLA', 'NVDA']);
   });
 
   it('moves the focus to the next row after a removal, and back to the page after an undo', () => {
