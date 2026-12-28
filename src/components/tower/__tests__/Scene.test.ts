@@ -22,6 +22,7 @@ beforeAll(() => {
 });
 
 let scene: Scene;
+let view: HTMLElement;
 let said: { at: number; text: string; how: Said }[];
 let time: number;
 const opened = vi.fn<(target: Target) => void>();
@@ -32,11 +33,21 @@ const pass = (seconds: number, each: () => void = () => {}) => {
 const until = (done: () => boolean, most = 90) => { for (let i = 0; i < most * 60 && !done(); i++) pass(1 / 60); expect(done()).toBe(true); };
 const start = (b = book, width = 1440, calm = false) => {
   said = []; time = 0; opened.mockClear();
-  scene = new Scene(document.createElement('canvas'), document.createElement('canvas'));
+  view = document.createElement('div');
+  scene = new Scene(view);
   scene.onSay = (words, how) => { said.push({ at: time, text: text(words), how }); };
   scene.onOpen = opened;
   scene.setBook(b); scene.layout(width, 772, 1, 0, 100); scene.start(calm);
 };
+/** A device that takes some time for each picture, which can depend on how the canvases are kept and on their size */
+const device = (seconds: number, cost: (memory: boolean, sharp: number) => number, each: (at: number) => void = () => {}) => {
+  const inside = scene as unknown as { frame: (now: number) => void; memory: boolean; dpr: number };
+  for (let now = 1000; now < 1000 + seconds * 1000; now += cost(inside.memory, inside.dpr)) {
+    time = (now - 1000) / 1000; inside.frame(now); each(time);
+  }
+  return { memory: inside.memory, sharp: inside.dpr, width: view.querySelector('canvas')!.width };
+};
+const onPhone = () => { start(); scene.layout(390, 712, 2, 0, 110); };
 beforeEach(() => start());
 
 it('shows a bill being paid within the first seconds', () => {
@@ -414,4 +425,69 @@ it('keeps the figures around the picture in step with it, and with every conclus
   expect(said.some((x) => /^With \d+ more Nvidia shares/.test(x.text))).toBe(true);
   expect(conclusions).toBeGreaterThan(6);
   expect(longest).toBeLessThan(0.6);
+});
+
+it('keeps the film on time on a device that is far too slow for it', () => {
+  const heard = (ms: number) => { onPhone(); device(30, () => ms); return said.filter((x) => x.how === 'film').map(({ at, text: words }) => [words, at] as const); };
+  const fast = heard(16), slow = heard(170);
+  expect(slow.map(([words]) => words)).toEqual(fast.map(([words]) => words));
+  slow.forEach(([words, at], i) => expect(Math.abs(at - fast[i][1]), words).toBeLessThan(0.6)); // after half a minute, at six pictures a second
+});
+
+it('goes on where it was after the page was away, instead of leaping', () => {
+  onPhone();
+  device(3, () => 16);
+  const { day: at } = scene.look();
+  (scene as unknown as { frame: (now: number) => void }).frame(60_000);
+  expect(scene.look().day).toBeLessThanOrEqual(at + 1);
+});
+
+it.each([['fast', 8], ['usual', 16], ['saving power', 33.4]])('leaves everything as it is on a device that is %s', (_, ms) => {
+  onPhone();
+  expect(device(20, () => ms)).toEqual({ memory: false, sharp: 2, width: 780 });
+  expect(scene.weak).toBe(false);
+});
+
+it('keeps the canvases in main memory where that helps, at full sharpness', () => {
+  onPhone();
+  expect(scene.weak).toBe(false);
+  expect(device(12, (memory) => (memory ? 34 : 80))).toEqual({ memory: true, sharp: 2, width: 780 });
+  expect(scene.weak).toBe(true); // and nothing around the picture slides any more
+});
+
+it('does not go back because the picture stands still for a while', () => {
+  onPhone();
+  let at = 0;
+  expect(device(20, (memory) => (!memory ? 80 : at > 6 && at < 12 ? 16 : 34), (now) => { at = now; })).toMatchObject({ memory: true });
+});
+
+it('gets by with fewer pixels where main memory does not help, and never fewer than the page has', () => {
+  onPhone();
+  const weak = device(12, (memory, sharp) => (memory ? 90 : 20 * sharp * sharp));
+  expect(weak).toMatchObject({ memory: false });
+  expect(weak.sharp).toBeLessThan(1.4);
+  expect(weak.width).toBe(Math.floor(390 * weak.sharp));
+  onPhone();
+  expect(device(12, () => 120)).toEqual({ memory: false, sharp: 1, width: 390 });
+});
+
+it('gets everything back when the device was only busy for a moment', () => {
+  onPhone();
+  let at = 0;
+  for (const busy of [0.7, 1.2, 2]) {
+    onPhone(); at = 0;
+    expect(device(12, () => (at < busy ? 70 : 16), (now) => { at = now; }), `${busy} s`).toEqual({ memory: false, sharp: 2, width: 780 });
+  }
+});
+
+it('still answers the hand in the same frame after the canvases were exchanged', () => {
+  onPhone();
+  device(3, (memory) => (memory ? 30 : 80));
+  scene.go('2026-12', 28);
+  pass(1);
+  const { stackX, stackW, y } = scene.look();
+  expect(scene.grab(1, stackX + stackW / 2, y[2])).toBe(true);
+  scene.move(1, stackX - stackW, y[2]);
+  expect(scene.look().out).toEqual(['MSFT']);
+  expect(view.querySelectorAll('canvas')).toHaveLength(2);
 });

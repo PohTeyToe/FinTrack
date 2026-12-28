@@ -17,6 +17,12 @@ export type Said = 'film' | 'turn' | 'count' | 'hand';
 export type Words = (string | { symbol: string; name: string })[];
 
 const FILM = -1; // the hand of the film, where a pointer has its id
+/** Longest step of the film and the physics, in seconds. A late picture takes several */
+const LONGEST = 0.017;
+/** In ms: no picture for so long means that the page was away */
+const PAUSE = 600;
+/** In ms between pictures: too late, what to aim for, and time to spare. A phone that saves power keeps to 33 */
+const LATE = 38, AIM = 24, SPARE = 18;
 const QUIET = 10; // seconds after a hand before the film goes on
 const SOON = 3.2; // and after something was added, which the film has to show
 const ease = (u: number) => { const v = clamp(u, 0, 1); return v * v * (3 - 2 * v); };
@@ -573,11 +579,55 @@ export class Scene extends Picture {
   }
   private frame = (now: number) => {
     this.raf = 0;
-    const dt = Math.min(0.034, this.last ? (now - this.last) / 1000 : 0.016); this.last = now;
-    this.advance(dt); this.draw(dt);
+    const gap = this.last ? now - this.last : 16; this.last = now;
+    this.pace(gap);
+    // The film keeps to the clock, however few pictures there are. After a real pause it goes on where it was
+    const dt = gap > PAUSE ? LONGEST : gap / 1000;
+    for (let left = dt; left > 0; left -= LONGEST) this.advance(Math.min(left, LONGEST));
+    this.draw(dt);
     if (this.filming() || this.hold) this.awake = 2.5; else this.awake -= dt;
     if (this.awake > 0) this.raf = requestAnimationFrame(this.frame);
   };
+  /** How far apart the last pictures were, in ms */
+  private gaps: number[] = [];
+  private skip = 0;
+  /** The middle of the late pictures while something is tried against them */
+  private before = 0;
+  private tried = { memory: false, again: false };
+  /**
+   * Pictures that come late for half a second mean a weak device. Without a graphics chip the browser spends
+   * its time on moving the canvas back and forth, so first it is kept in main memory, which nobody can see.
+   * That only stays if it helps. If it doesn't, there is a chip, and it gets fewer pixels to fill. A device
+   * that suddenly has time to spare may only have been busy: it gets everything back, once.
+   */
+  private pace(gap: number) {
+    if (gap > PAUSE) { this.gaps = []; return; }
+    if (this.skip) { this.skip--; return; }
+    const { gaps, tried } = this; gaps.push(gap);
+    const time = gaps.reduce((a, g) => a + g, 0);
+    if (gaps.length < 6 || time < 500) return;
+    const middle = [...gaps].sort((a, b) => a - b)[gaps.length >> 1], spare = middle < SPARE && !tried.again;
+    if (this.before) {
+      const helped = middle < this.before * 0.85; this.before = 0;
+      if (spare) this.tried = { memory: false, again: true };
+      if (spare || !helped) this.keep(false, this.dpr);
+    } else if (middle > LATE && !tried.memory) {
+      tried.memory = true; this.before = middle; this.keep(true, this.dpr);
+    } else if (middle > LATE && !this.memory && this.dpr > 1) {
+      this.keep(false, Math.max(1, Math.floor(this.dpr * Math.sqrt(AIM / middle) * 20) / 20));
+    } else if (spare && this.dpr < this.wanted) {
+      if (time < 3000) return;
+      tried.again = true; this.keep(false, this.wanted);
+    }
+    this.gaps = [];
+  }
+  /** The device has shown that it can't keep up. Then nothing around the picture moves either */
+  get weak() { return this.memory || this.dpr < this.wanted; }
+  private keep(memory: boolean, dpr: number) {
+    if (memory !== this.memory) this.mount(memory);
+    this.dpr = dpr; this.most = dpr < this.wanted ? dpr : Infinity;
+    this.resize(); this.skip = 2; // making the change is not what is measured
+  }
   start(calm: boolean, from?: { month: string | null; day: number | null; round: number }) {
     this.round = from?.round ?? 0;
     calm ||= !this.g;
@@ -616,10 +666,19 @@ export class Scene extends Picture {
 
   // ---------- Layout ----------
 
+  /** Pixels for each CSS pixel: what the screen has, and the most this device can keep up with */
+  private wanted = 1;
+  private most = Infinity;
+  private resize() {
+    const { W, H, dpr } = this;
+    this.canvas.width = W * dpr; this.canvas.height = H * dpr;
+    this.pile.width = (this.pileW + 60) * dpr; this.pile.height = Math.max(1, this.ground * dpr);
+    this.pile.style.cssText = `left:${this.pileX - 30}px;width:${this.pileW + 60}px;height:${this.ground}px`;
+    this.fonts = new WeakMap();
+  }
   layout(W: number, H: number, dpr: number, inset: number, head: number) {
     if (!W || !H) return;
-    this.W = W; this.H = H; this.phone = W < 820; this.dpr = dpr; this.inset = inset; this.narrow = this.phone || W < 1160;
-    this.canvas.width = W * dpr; this.canvas.height = H * dpr;
+    this.W = W; this.H = H; this.phone = W < 820; this.wanted = dpr; this.dpr = Math.min(dpr, this.most); this.inset = inset; this.narrow = this.phone || W < 1160;
     this.ground = H - (this.inset || (this.phone ? 104 : 76));
     if (this.phone) {
       const tight = W < 360;
@@ -640,8 +699,7 @@ export class Scene extends Picture {
     this.room = Math.max(90, this.room);
     if (!this.inset && Math.abs(this.fullRoom - this.room) > 1) { this.fullRoom = this.room; if (this.month.bills.length) this.lay(); }
     this.prints.clear(); this.widths.clear(); this.fonts = new WeakMap();
-    this.pile.width = (this.pileW + 60) * dpr; this.pile.height = Math.max(1, this.ground * dpr);
-    this.pile.style.cssText = `left:${this.pileX - 30}px;width:${this.pileW + 60}px;height:${this.ground}px`;
+    this.resize();
     if (!this.started) this.scale = this.wantedScale();
     if (this.opts.calm) this.finish();
     this.awake = 2.5;
