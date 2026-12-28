@@ -8,15 +8,15 @@ import PaperWall from '../PaperWall';
 const day = (date: string, gain: number, spent: number): MonthDay => ({ date, close: null, gain, spent, arrived: 1, covered: 0 });
 
 it('does not invite a drag when the month only has one day', () => {
-  render(<DayStrip days={[day('2027-01-01', 0, 4500)]} index={0} onChange={vi.fn()} />);
+  render(<DayStrip days={[day('2027-01-01', 0, 4500)]} index={0} onChange={vi.fn()} hint />);
   expect(screen.getByRole('slider')).toBeDisabled();
   expect(screen.getByText('Fri Jan 1')).toBeVisible();
-  expect(screen.queryByText('Drag the date')).toBeNull();
+  expect(screen.queryByText('Drag to any day')).toBeNull();
 });
 
 it('counts a part in whole cents and describes it on a picture', () => {
   const expense = { id: 'a', amount: 1, category: 'food' as const, description: 'Gum', date: '2026-12-01' };
-  render(<PaperWall count={{ current: null }} items={[{ expense, cents: 100, before: 0 }]} days={[day('2026-12-01', 29, 100)]} index={0} />);
+  render(<PaperWall items={[{ expense, cents: 100, before: 0 }]} days={[day('2026-12-01', 29, 100)]} index={0} />);
   expect(screen.getByRole('img', { name: /Gum/ })).toHaveAccessibleName(/29% covered/);
   expect(document.querySelector('.wash')).toHaveStyle({ transform: 'scaleY(0.29)' });
 });
@@ -73,11 +73,11 @@ it('keeps keyboard focus and ends a pull when a released mouse returns to the wi
   expect(change).not.toHaveBeenCalled();
 });
 
-it('keeps an open corner on a nearly full bill until the last cent arrives', () => {
+it('keeps an open corner on a nearly full expense until the last cent arrives', () => {
   const expense = { id: 'p', amount: 100, category: 'other' as const, description: 'Rent', date: '2026-12-01' };
   const items = [{ expense, cents: 10000, before: 0 }];
   const days = [day(expense.date, 9999, 10000), { ...day('2026-12-02', 10000, 10000), covered: 1 }];
-  const props = { items, days, count: { current: null } };
+  const props = { items, days };
   const { rerender } = render(<PaperWall {...props} index={0} />);
   const fill = document.querySelector('.wash')!;
   expect(fill).toHaveStyle({ transform: 'scaleY(0.9999)' });

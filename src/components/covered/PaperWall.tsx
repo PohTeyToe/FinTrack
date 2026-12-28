@@ -1,14 +1,18 @@
-import { CSSProperties, useLayoutEffect, useRef } from 'react';
+import { CSSProperties, useLayoutEffect, useMemo, useRef } from 'react';
 import { formatCurrency } from '../../utils/formatters';
 import { coveredPercent, coveredShare, coveredSince, MonthDay, MonthItem } from '../../utils/coverage';
 import { shortDay } from '../../utils/shortDay';
 import { Engraving } from './Engraving';
+import { dayTimings, playbackLimit } from './pace';
+import { motionQuery } from './useMonthPlayback';
 
 interface PaperWallProps {
-  count: React.RefObject<HTMLSpanElement>;
   items: MonthItem[];
   days: MonthDay[];
   index: number;
+  onFrame?: (gain: number, full: number) => void;
+  paused?: boolean;
+  advance?: (finish: boolean) => void;
 }
 
 // The full description is still read aloud and shown in Spending.
@@ -43,51 +47,122 @@ function fitPapers(wall: HTMLElement, count: number) {
   wall.style.setProperty('--height', Math.min(height / rows, best * 1.52, 380) + 'px');
 }
 
-// The level counts full bills plus the fraction of the next one. On each frame,
-// update only the papers crossed since the previous frame.
-function useLevel(wall: React.RefObject<HTMLDivElement>, items: MonthItem[], day: MonthDay, count: PaperWallProps['count']) {
-  const target = day.covered + (day.covered < day.arrived ? coveredShare(items[day.covered], day) : 0);
-  const current = useRef({ items, level: target });
+// Both the button and the document can pause a half-filled receipt. Only
+// visible, running time counts toward the day's duration and the overall cap.
+function animate(draw: (elapsed: number) => boolean, deadline: React.MutableRefObject<number>) {
+  let frame: number;
+  let start = performance.now();
+  let stoppedAt: number | null = start;
+  let paused = false;
+
+  function tick(now: number) {
+    if (draw(Math.max(0, now - start))) frame = requestAnimationFrame(tick);
+    else dispose();
+  }
+  function update() {
+    const now = performance.now();
+    if (paused || document.hidden) {
+      if (stoppedAt === null) {
+        cancelAnimationFrame(frame);
+        stoppedAt = now;
+      }
+    } else if (stoppedAt !== null) {
+      start += now - stoppedAt;
+      deadline.current += now - stoppedAt;
+      stoppedAt = null;
+      frame = requestAnimationFrame(tick);
+    }
+  }
+  function dispose() {
+    cancelAnimationFrame(frame);
+    document.removeEventListener('visibilitychange', update);
+  }
+  document.addEventListener('visibilitychange', update);
+  update();
+  return { dispose, pause(value: boolean) { paused = value; update(); } };
+}
+
+// Drive the readout and the green edge from the same whole cents, including
+// the first frame after a reversal. Only the moving edge needs repainting.
+function useLevel(wall: React.RefObject<HTMLDivElement>, props: PaperWallProps) {
+  const { items, days, index, onFrame, advance } = props;
+  const timings = useMemo(() => dayTimings(days), [days]);
+  const deadline = useRef(0);
+  const clock = useRef<ReturnType<typeof animate>>();
+  const day = days[index];
+  const current = useRef({ items, cents: day.gain, full: day.covered, playing: false });
 
   useLayoutEffect(() => {
     const washes = wall.current!.querySelectorAll<HTMLElement>('.wash');
-    const start = Math.min(current.current.level, washes.length);
-    const sameBills = current.current.items === items;
-    current.current.items = items;
+    const state = current.current;
+    const start = advance && !index ? 0 : state.cents;
+    const sameBills = state.items === items;
+    const interrupted = state.playing && !advance;
+    state.items = items;
+    state.playing = !!advance;
 
-    function paint(level: number, initial = false) {
-      const previous = current.current.level;
-      const first = initial ? 0 : Math.floor(Math.min(previous, level));
-      const end = initial ? washes.length : Math.min(washes.length, Math.ceil(Math.max(previous, level)));
+    function paint(cents: number, initial = false) {
+      if (!initial && cents === state.cents) return;
+      const previous = state.full;
+      let full = Math.min(previous, washes.length);
+      while (full > 0 && items[full - 1].before + items[full - 1].cents > cents) full--;
+      while (full < washes.length && items[full].before + items[full].cents <= cents) full++;
+      const first = initial ? 0 : Math.min(previous, full);
+      const end = initial ? washes.length : Math.min(washes.length, Math.max(previous, full) + 1);
       for (let i = first; i < end; i++) {
-        const share = Math.max(0, Math.min(1, level - i));
+        const share = coveredShare(items[i], { gain: cents });
         washes[i].style.transform = `scaleY(${share})`;
         washes[i].toggleAttribute('data-full', share === 1);
-        washes[i].toggleAttribute('data-almost', level === target && share >= .85 && share < 1);
+        washes[i].toggleAttribute('data-almost', cents === day.gain && share >= .85 && share < 1);
       }
-      // Paint the number in the same frame as the ticks, even on a reversal.
-      const full = String(Math.floor(level));
-      if (count.current && count.current.textContent !== full) count.current.textContent = full;
-      current.current.level = level;
+      onFrame?.(cents, full);
+      state.full = full;
+      state.cents = cents;
     }
 
-    if (!sameBills || start === target || !window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) {
-      return paint(target, true);
+    if (!advance && (interrupted || !sameBills || start === day.gain || !window.matchMedia?.(motionQuery).matches)) {
+      return paint(day.gain, true);
     }
-    // Restart from the visible edge when the hand changes direction.
+    if (advance && !index) deadline.current = performance.now() + playbackLimit;
+    const { duration, move } = advance ? timings[index] : { duration: 300, move: 300 };
+    const arrivals = advance ? day.arrived - (days[index - 1]?.arrived ?? 0) : 0;
+    const sheets = arrivals ? Array.from(washes).slice(-arrivals).map(w => w.parentElement!) : [];
+    const landing = arrivals ? Math.min(150, move * .35) : 0;
+    const fill = move - landing;
     paint(start, true);
-    const began = performance.now();
-    function advance(now: number) {
-      const fraction = Math.max(0, Math.min(1, (now - began) / 300));
-      paint(fraction === 1 ? target : start + (target - start) * fraction);
-      if (fraction < 1) frame = requestAnimationFrame(advance);
+    function draw(elapsed: number) {
+      if (advance && performance.now() >= deadline.current) {
+        advance(true);
+        return false;
+      }
+      if (elapsed < landing) {
+        for (const sheet of sheets) sheet.style.translate = `0 ${-6 * (1 - elapsed / landing)}px`;
+      } else {
+        for (const sheet of sheets) sheet.style.removeProperty('translate');
+        const t = Math.min(1, (elapsed - landing) / fill);
+        const fraction = advance && day.gain < start ? t * t * (3 - 2 * t) : t;
+        paint(Math.round(start + (day.gain - start) * fraction));
+      }
+      if (elapsed < duration) return true;
+      advance?.(false);
+      return false;
     }
-    let frame = requestAnimationFrame(advance);
-    return () => cancelAnimationFrame(frame);
-  }, [items, target, day.arrived, wall, count]);
+    if (landing) draw(0);
+    clock.current = animate(draw, deadline);
+    return () => {
+      clock.current?.dispose();
+      clock.current = undefined;
+      for (const sheet of sheets) sheet.style.removeProperty('translate');
+    };
+  }, [items, days, index, day, timings, wall, onFrame, advance]);
+
+  useLayoutEffect(() => {
+    clock.current?.pause(!!props.paused);
+  }, [props.paused, items, index, advance]);
 }
 
-const PaperWall = ({ items, days, index, count }: PaperWallProps) => {
+const PaperWall = (props: PaperWallProps) => {
+  const { items, days, index } = props;
   const wall = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const node = wall.current!;
@@ -100,10 +175,10 @@ const PaperWall = ({ items, days, index, count }: PaperWallProps) => {
   }, [items.length]);
 
   const day = days[index];
-  useLevel(wall, items, day, count);
+  useLevel(wall, props);
 
   return (
-    <div className="paper-wall" ref={wall} role="group" aria-label="Bills, oldest first">
+    <div className="paper-wall" ref={wall} role="group" aria-label="Expenses, oldest first">
       {items.slice(0, day.arrived).map(item => {
         const { expense } = item;
         const amount = formatCurrency(expense.amount);

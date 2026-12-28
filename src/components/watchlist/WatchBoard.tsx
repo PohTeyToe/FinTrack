@@ -57,7 +57,6 @@ const WatchBoard = ({ onAddStock }: { onAddStock: () => void }) => {
   const announce = useNotice();
   const [symbolToAdd, setSymbolToAdd] = useState<string>();
   const [focused, setFocused] = useState<string | null>(null);
-  const [touched, setTouched] = useState(false);
   const today = useToday();
   const dates = useMemo(() => sampleDates(parseDay(today), '1M'), [today]);
 
@@ -190,7 +189,6 @@ const WatchBoard = ({ onAddStock }: { onAddStock: () => void }) => {
           <div className="hero-card no-play">
             <div className="worth">
               <p>{isLatest ? `Moves over the latest trading day, ${shortDay(latest)}.` : `Moves since the ${shortDay(dates[from])} close.`}</p>
-              <p className="hidden text-muted sm:block">Drag to count from another day.</p>
             </div>
             <dl className="sums">
               <div><dt>Watching</dt><dd>{ranked.length} {ranked.length === 1 ? 'stock' : 'stocks'}</dd></div>
@@ -202,12 +200,11 @@ const WatchBoard = ({ onAddStock }: { onAddStock: () => void }) => {
               beyond={1}
               labelRoom={62}
               index={from}
-              onChange={(next) => { setTouched(true); setChosen(next); }}
+              onChange={setChosen}
               label="Compare since"
               valueText={leader ? `${isToday ? 'Today' : isLatest ? 'Latest trading day' : `Since ${shortDay(dates[from])}`}: ${moved.map(({ item, move }) => `${item.symbol} ${formatPercent(move)}`).join(', ')}` : ''}
               knob={isToday ? 'Today' : isLatest ? 'Latest' : shortDay(dates[from])}
               ticks={dates.slice(0, -1).map((date, index) => ({ index, text: shortDay(date) })).filter(({ index }) => index % 5 === 0)}
-              hint={touched ? undefined : 'Drag back in time'}
               className="day-strip race-strip"
             >
               {({ x, width, floor }) => {

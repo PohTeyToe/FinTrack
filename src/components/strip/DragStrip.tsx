@@ -24,8 +24,6 @@ interface DragStripProps {
   /** Space before the first point. A knob wider than this stops at the edge while its line goes on */
   inset?: number;
   ticks: { index: number; text: string }[];
-  /** Shown beside the knob until it is first moved */
-  hint?: string;
   /** Points to the right that are drawn but can't be chosen, and pixels kept free after them */
   beyond?: number;
   labelRoom?: number;
@@ -58,7 +56,7 @@ interface Press {
  * carries the keyboard and screen readers.
  */
 const DragStrip = ({
-  count, index, onChange, label, valueText, knob, knobWidth = 80, inset = knobWidth / 2, ticks, hint, onHoverEnd, onPress, beyond = 0, labelRoom = 0,
+  count, index, onChange, label, valueText, knob, knobWidth = 80, inset = knobWidth / 2, ticks, onHoverEnd, onPress, beyond = 0, labelRoom = 0,
   className = '', children,
 }: DragStripProps) => {
   const [ref, { width, height }] = useSize<HTMLDivElement>({ width: 1000, height: 160 });
@@ -152,17 +150,14 @@ const DragStrip = ({
       <svg width={width} height={height} aria-hidden="true">
         {children({ x, width, step: last + beyond > 0 ? span / (last + beyond) : span, floor: height - AXIS })}
         {ticks.map(({ index: i, text }) =>
-          Math.abs(x(i) - knobLeft - knobWidth / 2) < knobWidth / 2 + TICK_ROOM / 2 || (hint && index === last && x(i) > x(last) - knobWidth / 2 - 175 && x(i) < x(last)) ? null : (
+          Math.abs(x(i) - knobLeft - knobWidth / 2) < knobWidth / 2 + TICK_ROOM / 2 ? null : (
             <text key={i} x={x(i)} y={height - 10} textAnchor="middle" className="strip-tick">{text}</text>
           )
         )}
         <line x1={x(index)} x2={x(index)} y1={0} y2={height - 28} className="strip-hand" />
       </svg>
-      {hint && index === last && width > 270 && (
-        <span className="strip-hint" style={{ right: width - x(last) + knobWidth / 2 + 10 }} aria-hidden="true">{hint} →</span>
-      )}
       <span
-        className={`strip-knob ${hint ? 'is-new' : ''}`}
+        className="strip-knob"
         style={{ transform: `translateX(${knobLeft}px)`, width: knobWidth }}
         aria-hidden="true"
       >

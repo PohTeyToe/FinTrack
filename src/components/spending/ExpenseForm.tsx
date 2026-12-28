@@ -108,7 +108,7 @@ const ExpenseForm = ({ initialDate, onSuccess }: ExpenseFormProps) => {
       </fieldset>
 
       <Button type="submit" size="lg" className="mt-6 w-full" disabled={!isValid}>
-        Add bill
+        Add expense
       </Button>
     </form>
   );
