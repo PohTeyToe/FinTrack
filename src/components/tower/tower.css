@@ -38,6 +38,13 @@
 
 .tower-add { padding: 0 14px 0 11px; border: 2px solid #6b679c; white-space: nowrap; }
 .tower-add i { margin-right: 1px; font-style: normal; font-weight: 800; color: #ffc928; }
+/* What to press next */
+.tower-add[data-next] { border-color: #ffc928; background: #ffc928; color: theme('colors.ink'); }
+.tower-add[data-next] i { color: inherit; }
+@media (prefers-reduced-motion: no-preference) {
+  .tower-add[data-next] { animation: next 0.5s 2.1s 2 cubic-bezier(0.3, 0, 0.3, 1); }
+  @keyframes next { 40% { transform: translateY(-9px) scale(1.06); } }
+}
 .tower-other { display: flex; align-items: center; gap: 7px; padding: 0 13px 0 10px; border: 2px solid #6b679c; }
 .tower-other svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 .tower-tools > :is(select, button):hover { border-color: theme('colors.paper'); }
@@ -75,6 +82,7 @@
 .tower-stepper input { min-width: 0; margin-left: 4px; max-width: 100%; padding: 0 2px; border-bottom: 2px solid theme('colors.ink'); background: none; text-align: center; font: inherit; letter-spacing: inherit; }
 .tower-row { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 
+.tower-missing { margin: 4px 0 8px; font-size: 17px; font-weight: 500; line-height: 1.35; }
 .tower-parts { display: grid; gap: 5px; margin-bottom: 12px; font-weight: 600; }
 .tower-parts li { display: flex; justify-content: space-between; gap: 12px; }
 .tower-days { display: block; width: 100%; height: 74px; cursor: ew-resize; touch-action: pan-y; }

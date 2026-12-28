@@ -75,15 +75,17 @@ export const gainFrom = (prices: number[], month: TowerMonth, shares: number, da
 export interface Band { stock: number; from: number; to: number }
 
 /**
- * Where each stock stands. A stock that is down digs a hole as deep as its loss, and the others
- * stand in it: a loss has to be made up before anything is paid.
+ * Where each stock stands. What others lost comes off the top of the stack, and only what is left
+ * below that pays: a loss has to be made up first.
  */
 export const bandsOf = (gains: number[]): Band[] => {
-  let from = gains.reduce((sum, gain) => sum + Math.min(0, gain), 0);
+  const reach = Math.max(0, sum(gains));
+  let top = 0;
   return gains.flatMap((gain, stock) => {
     if (gain <= 0) return [];
-    from += gain;
-    return [{ stock, from: from - gain, to: from }];
+    const from = top;
+    top += gain;
+    return from < reach ? [{ stock, from, to: Math.min(top, reach) }] : [];
   });
 };
 

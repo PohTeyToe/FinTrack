@@ -24,7 +24,7 @@ const DemoFooter = ({ since, ground = false }: { since?: string; ground?: boolea
       <Modal isOpen={showRule} onClose={() => setShowRule(false)} title="How it works">
         <div className="space-y-3">
           <p>Both towers have the same scale: a dollar is as tall on the left as on the right. Each stock is as tall as its gain since {since ? shortDay(since) : 'the last close of the previous month'}. Bills lie in the order they came.</p>
-          <p>The part of a bill beside a stock counts as paid by that stock. Stocks stand in the order you hold them. One that is down digs a hole, and the others have to fill it first.</p>
+          <p>The part of a bill beside a stock counts as paid by that stock. Stocks stand in the order you hold them. One that is down takes its loss off the top of the stack, and only what is left below pays.</p>
           <p>What you put in stays in this browser, apart from the example. Prices are made up, and this is on paper only. No shares are sold and no bills are paid.</p>
         </div>
       </Modal>

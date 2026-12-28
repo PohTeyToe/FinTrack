@@ -133,6 +133,9 @@ export const BillCard = ({ scene, expense, onClose, onHeight }: { scene: Scene; 
   for (const h of [...history].reverse().filter((d) => d.day <= scene.day)) { if (!h.full) break; since = h.day; }
   const on = (day: number) => shortDay(`${month.month}-${String(day).padStart(2, '0')}`);
   const wide = W / history.length;
+  const paying = history.some((h) => h.parts.length > 0);
+  // Nobody has paid a cent of it: say what is missing instead of drawing nothing
+  const missing = before + cents - Math.max(0, scene.reach());
   return (
     <Card title={bill.what} note={shortDay(bill.date)} onClose={onClose} onHeight={onHeight}>
       <Stepper label="Amount" prefix="$" value={cents / 100} step={cents >= 100_000 ? 100 : cents >= 10_000 ? 10 : cents >= 2_000 ? 5 : 1} min={0.01} max={MOST_AMOUNT}
@@ -142,24 +145,31 @@ export const BillCard = ({ scene, expense, onClose, onHeight }: { scene: Scene; 
           scene.draft(bill.id, null);
           if (Math.round(value * 100) !== bill.cents) announce(`${bill.what} is ${formatCurrency(value)} now.`, () => dispatch(updateExpense({ ...expense, amount: Math.round(value * 100) / 100 })));
         }} />
-      <ul className="tower-parts" aria-label="Who paid">
-        {payers.map((p) => (
-          <li key={p.stock}><Chip symbol={stocks[p.stock].symbol} name={stocks[p.stock].name} /><span>{usd(p.cents)}</span></li>
-        ))}
-        {here && paid < cents && <li><b className="tower-chip is-open">Not paid</b><span>{usd(cents - paid)}</span></li>}
-      </ul>
-      <Days scene={scene} from={bill.day} label={`Who paid on each day since ${on(bill.day)}`}>
-        <rect width={W} height={H} className="tower-unpaid" />
-        {history.map(({ day, parts }) => {
-          let top = H;
-          return parts.map((p) => {
-            const height = (p.cents / cents) * H; top -= height;
-            return <rect key={`${day}-${p.stock}`} x={(day - bill.day) * wide} y={top} width={wide + 0.3} height={height + 0.2} fill={paintOf(stocks[p.stock].symbol).fill} />;
-          });
-        })}
-      </Days>
+      {!paying ? (
+        <p className="tower-missing">{!stocks.length ? 'No stock pays for it yet. Add one.'
+          : <>No stock pays for it yet. <b>{usd(missing)}</b> more would.</>}</p>
+      ) : (
+        <>
+          <ul className="tower-parts" aria-label="Who paid">
+            {payers.map((p) => (
+              <li key={p.stock}><Chip symbol={stocks[p.stock].symbol} name={stocks[p.stock].name} /><span>{usd(p.cents)}</span></li>
+            ))}
+            {here && paid < cents && <li><b className="tower-chip is-open">Not paid</b><span>{usd(cents - paid)}</span></li>}
+          </ul>
+          <Days scene={scene} from={bill.day} label={`Who paid on each day since ${on(bill.day)}`}>
+            <rect width={W} height={H} className="tower-unpaid" />
+            {history.map(({ day, parts }) => {
+              let top = H;
+              return parts.map((p) => {
+                const height = (p.cents / cents) * H; top -= height;
+                return <rect key={`${day}-${p.stock}`} x={(day - bill.day) * wide} y={top} width={wide + 0.3} height={height + 0.2} fill={paintOf(stocks[p.stock].symbol).fill} />;
+              });
+            })}
+          </Days>
+        </>
+      )}
       <footer>
-        <span>{!here ? `Comes on ${on(bill.day)}` : since ? `Paid in full since ${on(since)}` : `Not paid in full on ${on(scene.day)}`}</span>
+        <span>{!paying ? '' : !here ? `Comes on ${on(bill.day)}` : since ? `Paid in full since ${on(since)}` : `Not paid in full on ${on(scene.day)}`}</span>
         <button type="button" className="link" onClick={() => { onClose(); announce(`Deleted ${bill.what}, ${usd(bill.cents)}.`, () => dispatch(removeExpense(bill.id))); }}>Delete</button>
       </footer>
     </Card>
@@ -230,8 +240,7 @@ export const AddBill = ({ today, onAdded, onClose, onHeight }: { today: string; 
     if (!good) return;
     const name = what.trim() || 'Bill', cents = Math.round(value * 100);
     own(`Added ${name}, ${usd(cents)}.`, () => dispatch(addExpense({ amount: cents / 100, category: kindOf(name), description: name, date })));
-    setWhat(''); setAmount(''); onAdded(date);
-    first.current?.focus({ preventScroll: true });
+    onAdded(date);
   };
   return (
     <Card title={example ? 'Your first bill' : 'Add a bill'} onClose={onClose} onHeight={onHeight}>
@@ -270,7 +279,7 @@ export const AddStock = ({ held, onAdded, onClose, onHeight }: { held: Holding[]
         if (!good || !stock) return;
         const count = Number(shares.toFixed(3));
         own(`Added ${count} ${count === 1 ? 'share' : 'shares'} of ${stock.symbol}.`, () => dispatch(addHolding({ ...quoteOf(stock), shares: count, avgCost: stock.price })));
-        setSymbol(null); onAdded();
+        onAdded();
       }}>
         <div className="tower-stocks" role="group" aria-label="Stocks">
           {names.map((s) => {

@@ -27,7 +27,7 @@ Take over at any moment. Pull a stock out sideways, stretch it upwards for more 
 
 ## What the live demo does
 
-- **The towers** use the shares you hold now. Each stock is as tall as its gain since the last close before the month, in the order you hold them. Bills lie oldest first. A stock that is down digs a hole, and the others have to fill it before anything is paid. The five starting stocks have made-up weekday price changes for each of the three sample months
+- **The towers** use the shares you hold now. Each stock is as tall as its gain since the last close before the month, in the order you hold them. Bills lie oldest first. A stock that is down takes its loss off the top of the stack, and only what is left below that pays. The five starting stocks have made-up weekday price changes for each of the three sample months
 - **Your own page:** the first bill or stock you add opens it. The example keeps its own data, and **See the example** and **See yours** switch between them
 - **Portfolio:** total value, gain, day change, and a chart of current shares at historical sample prices over a week, month, three months or 52 weeks
 - **Holdings:** add stocks from a built-in list of 12 at sample prices, remove them, and see the gain on each

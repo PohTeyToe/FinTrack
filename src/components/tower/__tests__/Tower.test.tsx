@@ -143,12 +143,18 @@ it('becomes your own page with the first bill, keeps it over a new start, and le
   type('Amount in $', '12900');
   click('Start my page with it');
   expect(value()).toBe('Sun Dec 27: stocks $0.00, spent $12,900.00, 0 of 1 expense paid');
-  expect(said()).toBe('Now add a stock that pays for it.');
-  click('Close');
+  expect(said()).toBe('Your December. Now add a stock that pays for it.');
+  // The form is gone, and the one thing to press is marked
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(document.querySelectorAll('[data-next]')).toHaveLength(1);
+  expect(document.querySelector('[data-next]')).toHaveTextContent('Stock');
   fireEvent.click(document.querySelectorAll('.tower-add')[0]);
   fireEvent.click(within(screen.getByRole('group', { name: 'Stocks' })).getByRole('button', { name: 'Nvidia' }));
   type('Shares', '100');
   click('Put it on the stack');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(document.querySelector('[data-next]')).toBeNull();
+  expect(said()).toMatch(/^Your December: \$[\d,.]+ is still open\.$/);
   expect(bill(/^Rent/)).toHaveTextContent('$2,693.00 paid by Nvidia $2,693.00');
   expect(store.getState().expenses.expenses).toMatchObject([{ description: 'Rent', amount: 12900, category: 'bills', date: '2026-12-27' }]);
 
@@ -166,8 +172,8 @@ it('does not carry what was tried on the example over to your own shares', () =>
   at(dec27);
   fireEvent.keyDown(stock(/^Nvidia/), { key: 'ArrowUp' });
   fireEvent.keyDown(stock(/^Apple/), { key: 'Delete' });
-  fireEvent.click(document.querySelectorAll('.tower-add')[0]);
   for (const name of ['Nvidia', 'Apple']) {
+    fireEvent.click(document.querySelectorAll('.tower-add')[0]);
     fireEvent.click(within(screen.getByRole('group', { name: 'Stocks' })).getByRole('button', { name }));
     type('Shares', '60');
     click(/Start my page|Put it on the stack/);
@@ -229,7 +235,7 @@ it('says what to do without stocks and without bills', () => {
   expect(said()).toBe('Now add a stock that pays for it.');
   expect(value()).toContain('0 of 16 expenses paid');
   act(() => { store.dispatch(setExpenses([])); });
-  expect(said()).toBe('Add a stock and a bill of your own.');
+  expect(said()).toBe('It starts with a bill.');
 });
 
 it('reaches back to an older month once it has a bill', () => {
@@ -331,4 +337,24 @@ it('has Holdings below the towers from the first moment of a direct visit', () =
   HTMLElement.prototype.focus = function focus(...args) { if (this.id === 'holdings') tall.push(this.textContent!.includes('Total Value')); original.apply(this, args); };
   try { at(dec27, '/#holdings'); } finally { HTMLElement.prototype.focus = original; }
   expect(tall[0]).toBe(true);
+});
+
+it('goes to the month of the bill that was added, and names it', () => {
+  at(dec27);
+  fireEvent.click(document.querySelectorAll('.tower-add')[1]);
+  type('What for', 'Gym'); type('Amount in $', '30'); type('Day', '2026-11-05');
+  click('Start my page with it');
+  expect(month()).toHaveValue('2026-11');
+  expect(said()).toBe('Your November. Now add a stock that pays for it.');
+});
+
+it('says in words what is missing when nobody pays for a bill, and who pays when somebody does', () => {
+  at(dec27);
+  fireEvent.click(bill(/^Lunch takeout/));
+  const card = within(screen.getByRole('dialog'));
+  expect(card.getByText(/No stock pays for it yet/)).toHaveTextContent('No stock pays for it yet. $71.38 more would.');
+  expect(card.queryByRole('list', { name: 'Who paid' })).toBeNull();
+  expect(card.queryByRole('img')).toBeNull();
+  fireEvent.click(bill(/^Coffee shop/));
+  expect(within(screen.getByRole('dialog')).getByRole('list', { name: 'Who paid' })).toHaveTextContent('$5.95');
 });

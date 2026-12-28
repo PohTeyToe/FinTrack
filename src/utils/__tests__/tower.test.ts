@@ -21,9 +21,9 @@ describe('who paid what', () => {
   });
 
   it('makes up a loss before anything is paid', () => {
-    expect(paidBy([-200, 500, 100], 1000)).toEqual([0, 300, 100]);
+    expect(paidBy([-200, 500, 100], 1000)).toEqual([0, 400, 0]);
     expect(paidBy([150, -200], 1000)).toEqual([0, 0]);
-    expect(paidBy([150, -200, 70], 1000)).toEqual([0, 0, 20]);
+    expect(paidBy([150, -200, 70], 1000)).toEqual([20, 0, 0]);
   });
 
   it('leaves what is over with the stock', () => {

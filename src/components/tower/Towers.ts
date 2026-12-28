@@ -3,7 +3,7 @@ import { bandsOf, gainFrom, payersOf, sum, TowerBill, TowerMonth, TowerStock } f
 import { Look } from './art';
 import { paintOf } from './colours';
 
-export interface Book { months: TowerMonth[]; stocks: TowerStock[]; today: string }
+export interface Book { months: TowerMonth[]; stocks: TowerStock[]; today: string; /** The visitor's, not the example */ own?: boolean }
 export type Target = { stock: string } | { bill: string };
 /** What stands out while the rest steps back: a stock with all it paid, or some of the bills */
 export type Spot = { stock: string } | { bills: string[] };
@@ -126,21 +126,31 @@ export abstract class Towers {
 
   // ---------- Physics ----------
 
-  protected pit() { return this.blocks.reduce((s, b, i) => s - (this.isOut(i) ? 0 : Math.max(0, -b.h)), 0); }
-  protected top() {
-    let t = Math.min(0, this.pit());
+  /** How high the gains stand, before anything is taken off them */
+  protected full() {
+    let t = 0;
     this.blocks.forEach((b, i) => { if (!this.isOut(i) && !(this.hold?.stock === i && this.hold.mode === 'carry') && b.h > 0) t = Math.max(t, b.y + b.h); });
     return t;
   }
+  /** What the stocks that are down take off the top, from the reach upwards */
+  protected losses() {
+    const down = this.blocks.flatMap((b, stock) => (b.h < -0.001 && !this.isOut(stock) && !(this.hold?.stock === stock && this.hold.mode === 'carry') ? [{ stock, lost: -b.h }] : []));
+    let from = this.full() - sum(down.map((d) => d.lost));
+    return down.map(({ stock, lost }) => ({ stock, lost, from, to: (from += lost) }));
+  }
+  /** How far the money reaches */
+  protected top() { return Math.max(0, this.losses()[0]?.from ?? this.full()); }
   protected wantedScale() {
     // Looks two days ahead, so nothing has to chase it out of the picture
     const soon = sum(this.month.bills.filter((b) => b.day <= this.day + 2).map((b) => this.centsOf(b))) / 100;
     const next = Math.min(this.month.days, this.day + 2);
     const climb = this.filming() ? sum(this.book.stocks.map((_, i) => (this.isOut(i) ? 0 : this.gainAt(i, next)))) / 100 : 0;
-    const tallest = Math.max(1, this.reach() / 100, climb, soon * 1.015);
+    const gains = this.gains(), down = gains.filter((g) => g < 0).length;
+    const tallest = Math.max(1, sum(gains.map((g) => Math.max(0, g))) / 100, climb, soon * 1.015);
+    const room = this.room - (down ? down * 15 + 12 : 0); // the names of those that lost stand on top
     // While the film builds a month the camera hardly moves: one thing at a time
     const whole = this.filming() ? Math.max(sum(this.month.bills.map((b) => b.cents)), sum(this.book.stocks.map((_, i) => Math.max(0, this.gainAt(i, this.month.days))))) / 100 : 0;
-    return Math.min(this.room / (tallest * 1.05), this.pileW / (this.phone ? 140 : 190), whole ? (this.room * 1.2) / (whole * 1.05) : Infinity);
+    return Math.min(room / (tallest * 1.05), this.pileW / (this.phone ? 140 : 190), whole ? (this.room * 1.2) / (whole * 1.05) : Infinity);
   }
 
   protected step(dt: number) {
@@ -149,12 +159,12 @@ export abstract class Towers {
     if (!hold || w < this.scale) {
       this.vscale += ((w - this.scale) * 45 - this.vscale * 13.5) * dt;
       this.scale = Math.max(w * 0.2, this.scale + this.vscale * dt);
-      const top = this.top(), most = this.room + 20;
+      const top = this.full(), most = this.room + 20;
       if (top * this.scale > most) { this.scale = most / top; this.vscale = Math.min(0, this.vscale); }
     } else this.vscale = 0;
     if (this.hang > 0) this.hang -= dt;
 
-    let support = this.pit(), shelf = 0, moving = false;
+    let support = 0, shelf = 0, moving = false;
     this.blocks.forEach((b, i) => {
       const target = this.gain(i) / 100, held = hold?.stock === i, out = this.isOut(i);
       const k = held ? 900 : 300, c = held ? 52 : 25;
@@ -163,10 +173,11 @@ export abstract class Towers {
       b.press += ((held ? 1 : 0) - b.press) * Math.min(1, dt * 14);
       b.peek += ((this.hover === i || held ? 1 : 0) - b.peek) * Math.min(1, dt * 16);
       b.vs += (-b.sink * 500 - b.vs * 20) * dt; b.sink += b.vs * dt;
-      const tall = Math.max(0, b.h);
+      const tall = out ? Math.abs(b.h) : Math.max(0, b.h);
       if (held && hold!.mode === 'carry') {
         b.x = Math.max(26 - this.stackX, hold!.x - hold!.gx); b.y = Math.max(0, hold!.gy + (hold!.y0 - hold!.y) * px); b.vx = b.vy = 0; b.inn = 0; return;
       }
+      if (!out && b.h < 0) { b.x = b.vx = b.vy = 0; b.inn = 1; return; } // a loss has its place on top, see losses
       const wantX = out ? this.shelfX - this.stackX : 0;
       b.vx += ((wantX - b.x) * 190 - b.vx * 23) * dt; b.x += b.vx * dt;
       const away = clamp(Math.abs(b.x) / (this.stackW * 0.8), 0, 1);
@@ -189,6 +200,7 @@ export abstract class Towers {
       if (out) shelf += tall; else support = Math.max(support, support + tall * b.inn);
     });
     if (this.hang <= 0 && !moving) this.sliding = false;
+    for (const l of this.losses()) this.blocks[l.stock].y = l.from;
 
     const R = this.top(), total = this.reach();
     let under = 0, bottom = 0;

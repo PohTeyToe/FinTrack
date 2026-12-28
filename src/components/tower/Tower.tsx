@@ -83,10 +83,11 @@ const Tower = ({ calendar, still, onDate }: TowerProps) => {
     const last = names.reduce((at, month, i) => (expenses.some((e) => e.date.startsWith(month)) ? i : at), 0);
     return {
       today,
+      own: !example,
       stocks: towerStocks(holdings),
       months: names.slice(0, Math.max(FEWEST_MONTHS, last + 1)).map((month) => towerMonth(expenses, month, today)),
     };
-  }, [expenses, holdings, today]);
+  }, [expenses, holdings, today, example]);
 
   const speak = useCallback((words: Words, how: Said) => {
     const box = say.current;
@@ -100,7 +101,7 @@ const Tower = ({ calendar, still, onDate }: TowerProps) => {
       next.append(name);
     }
     const old = [...box.children];
-    const settings = { duration: 520, easing: 'cubic-bezier(.19,1,.22,1)', fill: 'both' as const };
+    const settings = { duration: 340, easing: 'cubic-bezier(.19,1,.22,1)', fill: 'both' as const };
     // Under a hand the words keep up with it, and that is read out. Only the film turns the page
     // What follows is for whoever hears the page: each conclusion once, and after a hand only the last word
     const text = next.textContent ?? '';
@@ -114,10 +115,11 @@ const Tower = ({ calendar, still, onDate }: TowerProps) => {
     box.append(next);
     old.forEach((gone, i) => {
       if (i < old.length - 1) { gone.remove(); return; }
-      const leave = gone.animate([{ transform: 'translateY(-115%)' }], { ...settings, duration: 310 });
+      const leave = gone.animate([{ transform: 'translateY(-115%)' }], { ...settings, duration: 170 });
       leave.finished.then(() => gone.remove(), () => gone.remove());
     });
-    next.animate([{ transform: 'translateY(115%)' }, { transform: 'none' }], settings);
+    // The old sentence is gone before the new one stands
+    next.animate([{ transform: 'translateY(115%)' }, { transform: 'none' }], { ...settings, delay: 110 });
   }, []);
 
   // The scene lives as long as the page, whatever changes in the book
@@ -159,10 +161,12 @@ const Tower = ({ calendar, still, onDate }: TowerProps) => {
   }, []);
   const first = useRef(true);
   const wasExample = useRef(example);
+  /** The month of a bill that was just added */
+  const shows = useRef<string>();
   useLayoutEffect(() => {
     if (first.current) { first.current = false; return; }
     if (wasExample.current !== example) { stepAside(canvas.current!, pile.current!); wasExample.current = example; }
-    scene.current!.setBook(book); follow();
+    scene.current!.setBook(book, shows.current); shows.current = undefined; follow();
   }, [book, example]);
   useEffect(() => {
     const view = typeof IntersectionObserver === 'undefined' ? null
@@ -183,6 +187,9 @@ const Tower = ({ calendar, still, onDate }: TowerProps) => {
   const holding = open && typeof open === 'object' && 'stock' in open ? holdings.find((h) => h.symbol === open.stock) : undefined;
   const expense = open && typeof open === 'object' && 'bill' in open ? expenses.find((e) => e.id === open.bill) : undefined;
   useEffect(() => { if (open && typeof open === 'object' && !holding && !expense) setOpen(null); }, [open, holding, expense]);
+
+  // The one thing an own page needs before it can show anything
+  const next = example || open ? null : !expenses.length ? 'bill' : !holdings.length ? 'stock' : null;
 
   const s = scene.current;
   const gone = Boolean(expense) && s !== null && !s.month.bills.some((b) => b.id === expense!.id);
@@ -244,8 +251,8 @@ const Tower = ({ calendar, still, onDate }: TowerProps) => {
         <select aria-label="Month" value={month.month} onChange={(event) => scene.current!.go(event.target.value)}>
           {shown.months.map((m) => <option key={m.month} value={m.month}>{monthName(m.month, m.month.slice(0, 4) !== today.slice(0, 4))}</option>)}
         </select>
-        <button type="button" className="tower-add" onClick={() => setOpen('stock')}><i aria-hidden="true">+</i> Stock</button>
-        <button type="button" className="tower-add" onClick={() => setOpen('bill')}><i aria-hidden="true">+</i> Bill</button>
+        <button type="button" className="tower-add" data-next={next === 'stock' || undefined} onClick={() => setOpen('stock')}><i aria-hidden="true">+</i> Stock</button>
+        <button type="button" className="tower-add" data-next={next === 'bill' || undefined} onClick={() => setOpen('bill')}><i aria-hidden="true">+</i> Bill</button>
         {other && (
           <button type="button" className="tower-other" data-other-page aria-label={example ? 'See yours' : 'See the example'} title={example ? 'See yours' : 'See the example'}
             onClick={() => books.turnTo(example ? 'mine' : 'example')}>
@@ -260,8 +267,8 @@ const Tower = ({ calendar, still, onDate }: TowerProps) => {
 
       {s && holding && <StockCard key={holding.id} scene={s} holding={holding} onClose={close} onHeight={cover} />}
       {s && expense && <BillCard key={expense.id} scene={s} expense={expense} onClose={close} onHeight={cover} />}
-      {open === 'bill' && <AddBill today={today} onClose={close} onHeight={cover} onAdded={(date) => scene.current!.go(date.slice(0, 7))} />}
-      {open === 'stock' && <AddStock held={example ? books.mine().holdings : holdings} onClose={close} onHeight={cover} onAdded={() => {}} />}
+      {open === 'bill' && <AddBill today={today} onClose={close} onHeight={cover} onAdded={(date) => { close(); shows.current = date.slice(0, 7); }} />}
+      {open === 'stock' && <AddStock held={example ? books.mine().holdings : holdings} onClose={close} onHeight={cover} onAdded={close} />}
 
       <div className="sr-only">
         <p>{formatChange(reach / 100)} gained since {shortDay(month.base)}, {formatCurrency(sum(bills.map((b) => b.cents)) / 100)} in bills.</p>

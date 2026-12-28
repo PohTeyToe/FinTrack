@@ -52,7 +52,7 @@ it('tells a different true thing every round, each in at most twelve seconds, an
   const texts = said.filter((s) => s.how === 'film').map((s) => s.text);
   expect(texts).toEqual([
     'Your stocks just paid the phone bill.', '$53.77 is still open.', 'Microsoft’s gain paid the most: $301.08.',
-    'Without Microsoft, $354.85 is open.', '15 more Nvidia shares would make up for it.', 'October came $219.85 short.',
+    'Without Microsoft, $354.85 is open.', 'With 15 more Nvidia shares, all of December is paid.', 'October came $219.85 short.',
     'Dec 17: Apple takes $38.55 back.', 'Nvidia steps in for the groceries.', 'Without the supplies, all of December is paid.',
     'November’s groceries cost the most: $317.18.',
   ]);
@@ -71,7 +71,9 @@ it('never leaves a sentence standing that is no longer true', () => {
     if (open) { expect(look.left, now.text).toBe(Math.round(Number(open[2]) * 100)); checked++; }
     const count = now.text.match(/^(\w+): (\d+) of (\d+) bills? paid/);
     if (count) { expect(look.month, now.text).toBe({ December: '2026-12', November: '2026-11', October: '2026-10' }[count[1]]); expect(Number(count[2])).toBe(look.tight); checked++; }
-    if (now.text.includes('make up for it')) { expect(look.out, now.text).toHaveLength(1); checked++; }
+    if (/, all of December is paid/.test(now.text)) { expect(look.left, now.text).toBe(0); checked++; }
+    const pulled = now.text.match(/^(\d+) \w+ shares: \$([\d.]+) open/);
+    if (pulled) { expect(look.left, now.text).toBe(Math.round(Number(pulled[2]) * 100)); expect(look.shares).toContain(Number(pulled[1])); checked++; }
     if (/short|cost the most|paid the most/.test(now.text)) { expect(look.day, now.text).toBeGreaterThanOrEqual(28); checked++; }
     // The phone gets two seconds, not eight
     if (now.text.includes('phone')) expect(time - now.at).toBeLessThan(3);
@@ -195,14 +197,39 @@ it('comes to rest on the latest day for Holdings, not on one it was passing', ()
   expect(scene.bookmark()).toMatchObject({ month: null, day: null });
 });
 
-it('has nothing to play without stocks, and tells one story only once', () => {
+it('has nothing to play without stocks', () => {
   start({ ...book, stocks: [] });
   pass(8);
   expect(scene.look()).toMatchObject({ film: false, reach: 0 });
+});
+
+it('keeps a page with one bill and one stock alive, with something else that is true every round', () => {
   const [december] = book.months;
-  start({ ...book, stocks: book.stocks.slice(0, 1), months: [{ ...december, bills: december.bills.slice(0, 1) }] });
-  pass(40);
-  expect(said.filter((s) => s.text.startsWith('Apple’s gain paid the most'))).toHaveLength(1);
+  const own = (shares: number): Book => ({
+    ...book, own: true, stocks: [{ ...book.stocks[4], id: 'mine', shares }],
+    months: [{ ...december, bills: [{ ...december.bills[0], id: 'rent', what: 'Rent', day: 28, date: '2026-12-28', cents: 145_000 }] }],
+  });
+  const told = (shares: number) => { start(own(shares)); pass(32); return said.filter((x) => x.how === 'film').map((x) => x.text); };
+  const enough = told(80);
+  expect(enough.slice(0, 2)).toEqual(['Your December: everything is paid.', 'Nvidia’s gain paid $1,450.00.']);
+  expect(enough).toContain('61 Nvidia shares would have been enough.');
+  expect(enough.some((x) => /^Dec \d+: Nvidia gains \$[\d,.]+, the best day\.$/.test(x))).toBe(true);
+  const short = told(40);
+  expect(short[0]).toBe('Your December: $492.00 is still open.');
+  expect(short).toContain('With 21 more Nvidia shares, all of December is paid.');
+  let still = 0, longest = 0, last = '';
+  pass(30, () => { const now = JSON.stringify(scene.look()); still = now === last ? still + 1 / 60 : 0; last = now; longest = Math.max(longest, still); });
+  expect(longest).toBeLessThan(2);
+});
+
+it('lets losses bite off the top, so that what is left is what pays', () => {
+  scene.go('2026-10', 1);
+  pass(3);
+  const gains = scene.gains();
+  expect(gains.filter((g) => g < 0).length).toBeGreaterThan(0);
+  expect(scene.look().reach).toBe(gains.reduce((a, g) => a + g, 0));
+  // Everything that can be taken hold of is above the bar with the days
+  scene.look().y.forEach((y) => expect(y).toBeLessThanOrEqual(scene.look().ground));
 });
 
 it('keeps the top of the stack in the picture however fast it climbs', () => {
@@ -222,7 +249,7 @@ it('starts its film on a page that became your own', () => {
   scene.setBook({ ...book, stocks: mine, months: [{ ...december, bills: [{ ...december.bills[0], id: 'rent', what: 'Rent' }] }] });
   said = [];
   pass(18);
-  expect(said.map((s) => s.text)).toContain('Nvidia’s gain paid the most: $45.00.');
+  expect(said.map((s) => s.text)).toContain('Nvidia’s gain paid $45.00.');
 });
 
 it('follows a bill or a stock that is added, changed or taken away while it runs', () => {

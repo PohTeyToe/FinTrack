@@ -123,26 +123,14 @@ export abstract class Picture extends Towers {
 
   protected drawBlock(g: CanvasRenderingContext2D, i: number) {
     const b = this.blocks[i], s = this.book.stocks[i], { text } = paintOf(s.symbol), fill = this.colour(i), out = this.isOut(i), held = this.hold?.stock === i;
-    if (b.h < -0.01) {
-      if (out) return;
-      const deep = -b.h * this.scale; let from = 0;
-      for (let j = 0; j < i; j++) if (this.blocks[j].h < 0 && !this.isOut(j)) from += -this.blocks[j].h * this.scale;
-      const lip = this.phone ? 10 : 16, px = this.stackX - lip, pw = this.stackW + 2 * lip;
-      g.fillStyle = SKY; g.fillRect(px, this.ground + from - 1, pw, deep + 1);
-      g.save(); g.beginPath(); g.rect(px, this.ground + from, pw, deep); g.clip(); g.strokeStyle = fill; g.lineWidth = 5; g.beginPath();
-      for (let q = -deep; q < pw; q += 13) { g.moveTo(px + q, this.ground + from + deep); g.lineTo(px + q + deep, this.ground + from); }
-      g.stroke(); g.restore();
-      const row = this.blocks.slice(0, i).filter((o, j) => o.h < -0.01 && !this.isOut(j)).length, size = this.phone ? 11.5 : 14;
-      this.font(g, size, 700); g.fillStyle = PAPER; g.textAlign = 'right'; g.textBaseline = 'middle';
-      if (!this.phone && row < 4) g.fillText(`${s.name} ${usd(this.gain(i))}`, px - 8, this.ground + 12 + row * (size + 2));
-      if (this.phone && !row) g.fillText(usd(-this.pit() * -100), this.stackX + this.stackW, this.ground - 9);
-      return;
-    }
+    if (b.h < 0) { if (out || held) this.stripes(g, i, this.stackX + b.x, this.Y(b.y - b.h), out && !held ? this.shelfW : this.stackW, -b.h * this.scale); return; }
     const h = b.h * this.scale; if (h < 0.4) return;
     const w = this.stackW + (this.shelfW - this.stackW) * clamp(out && !held ? b.x / (this.shelfX - this.stackX) : 0, 0, 1);
     const y = this.Y(b.y), sq = 1 - clamp(b.sink, -0.05, 0.09), H1 = h * sq, bulge = (1 - sq) * 26, x = this.stackX + b.x - b.peek * 5;
-    // A tab you can take hold of
-    if (H1 > 15) {
+    // What the losses of others leave of it carries its name
+    const seen = out || held ? H1 : Math.min(H1, Math.max(0, y - this.Y(this.top())));
+    // A tab you can take hold of. On a phone there is no room for one at the edge of the screen
+    if (H1 > 15 && !(out && this.phone)) {
       const tw = (this.phone ? 8 : 12) + b.peek * 5, th = Math.min(this.phone ? 30 : 42, H1 * 0.62), ty = y - H1 / 2;
       g.fillStyle = fill; g.beginPath(); g.roundRect(x - tw, ty - th / 2, tw + 6, th, [5, 0, 0, 5]); g.fill();
       g.fillStyle = text; const n = th > 26 ? 3 : 2;
@@ -151,21 +139,49 @@ export abstract class Picture extends Towers {
     g.fillStyle = fill; g.beginPath(); g.roundRect(x - bulge, y - H1, w + 2 * bulge, H1, Math.min(4, H1 / 2)); g.fill();
     const focus = this.focused && this.focused !== 'day' && 'stock' in this.focused && this.focused.stock === s.symbol;
     if (b.press > 0.02 || focus) { g.strokeStyle = INK; g.lineWidth = focus ? 4 : 3 * b.press; g.strokeRect(x + 1.5, y - H1 + 1.5, w - 3, Math.max(0, H1 - 3)); }
-    const size = this.phone ? 13 : this.stackW < 150 ? 15 : 18, small = w < 74;
-    if (H1 < size + 1) return;
-    g.fillStyle = this.dim > 0.5 && !this.isLit(i) && this.spot && 'stock' in this.spot ? INK : text; g.textBaseline = 'middle'; g.textAlign = 'left';
-    const money = usd(this.gain(i)), pad = small ? 4 : this.phone ? 8 : 16, n = this.sharesOf(i), share = `${n} ${n === 1 ? 'share' : 'shares'}`;
-    const changed = held || n !== s.shares, two = H1 > size * (this.phone ? 2.5 : 2.9);
+    this.nameOn(g, i, x, y - seen, w, seen);
+  }
+  /** Name and amount on a stock: beside each other or on two lines, smaller before anything is left out */
+  protected nameOn(g: CanvasRenderingContext2D, i: number, x: number, top: number, w: number, h: number) {
+    const s = this.book.stocks[i], out = this.isOut(i), n = this.sharesOf(i), base = this.phone ? 13 : this.stackW < 150 ? 15 : 18, pad = this.phone ? (w < 74 ? 4 : 8) : 16;
+    if (h < 11) return;
+    const money = usd(this.gain(i)), share = `${n} ${n === 1 ? 'share' : 'shares'}`, changed = this.hold?.stock === i || n !== s.shares, max = w - 2 * pad;
+    const need = this.wide(g, s.name, base, 800) + this.wide(g, money, base, 600) + base * 0.5;
     // In whole steps: a size that is new in every frame makes the browser draw every letter anew
-    const fit = (t: string, at: number, weight: number) => { const wide = this.wide(g, t, at, weight), max = w - 2 * pad, by = wide > max ? Math.max(8, Math.floor((at * max) / wide)) : at; this.font(g, by, weight); return (wide * by) / at; };
-    if (!two) {
-      const used = fit(s.name, small ? 11.5 : size, 800); g.fillText(s.name, x + pad, y - H1 / 2 + 1);
-      const right = changed ? share : money, by = this.phone ? 12 : size - 1, rw = this.wide(g, right, by, 600); this.font(g, by, 600);
-      if (!small && used + rw + 2 * pad + 4 < w) { g.textAlign = 'right'; g.fillText(right, x + w - pad, y - H1 / 2 + 1); }
-    } else {
-      const lines = [s.name, money, ...(changed && !small && H1 > size * 4 ? [share] : [])], lh = size * 1.3; let ty = y - H1 / 2 - ((lines.length - 1) * lh) / 2 + 1;
-      lines.forEach((l, k) => { fit(l, small ? 11.5 : k ? size - 1 : size, k ? 600 : 800); g.fillText(l, x + pad, ty); ty += lh; });
+    const one = Math.min(base, Math.floor((base * max) / need), Math.floor(h - 1)), widest = Math.max(this.wide(g, s.name, base, 800), this.wide(g, money, base, 600));
+    const two = Math.min(base, Math.floor((base * max) / widest), Math.floor(h / 2.5));
+    g.fillStyle = this.dim > 0.5 && !this.isLit(i) && this.spot && 'stock' in this.spot ? INK : paintOf(s.symbol).text; g.textBaseline = 'middle';
+    if (two >= base - 2 || two > one) {
+      if (two < 8) return;
+      const lines = [s.name, money, ...(changed && !out && h > two * 4 ? [share] : [])], lh = two * 1.3; let ty = top + h / 2 - ((lines.length - 1) * lh) / 2 + 1;
+      g.textAlign = 'left'; lines.forEach((l, k) => { this.font(g, two, k ? 600 : 800); g.fillText(l, x + pad, ty); ty += lh; });
+    } else if (one >= 8) {
+      this.font(g, one, 800); g.textAlign = 'left'; g.fillText(s.name, x + pad, top + h / 2 + 1);
+      this.font(g, one, 600); g.textAlign = 'right'; g.fillText(money, x + w - pad, top + h / 2 + 1);
     }
+  }
+  /** A loss: striped in the colour of the stock that is down */
+  protected stripes(g: CanvasRenderingContext2D, i: number, x: number, y: number, w: number, h: number) {
+    if (h < 0.5) return;
+    g.fillStyle = '#e6f1fd'; g.fillRect(x, y, w, h);
+    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.strokeStyle = this.colour(i); g.lineWidth = 4; g.beginPath();
+    for (let q = -h; q < w; q += 11) { g.moveTo(x + q, y + h); g.lineTo(x + q + h, y); }
+    g.stroke(); g.restore(); this.fonts.delete(g);
+  }
+  /** What some lost comes off the top of the others, with their names above it */
+  protected drawLosses(g: CanvasRenderingContext2D) {
+    const losses = this.losses(); if (!losses.length) return;
+    let edge = this.Y(this.full());
+    for (const l of losses) { const from = Math.max(0, l.from); if (l.to > from) this.stripes(g, l.stock, this.stackX, this.Y(l.to), this.stackW, (l.to - from) * this.scale); }
+    if (this.gapOpen > 0.05) edge = Math.min(edge, this.Y(this.spent() / 100));
+    const size = this.phone ? 11.5 : 15, wide = this.stackW + this.gap - 2;
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    losses.filter((l) => this.gain(l.stock) < 0).forEach((l, k) => {
+      const { symbol, name } = this.book.stocks[l.stock], text = `${name} ${usd(this.gain(l.stock)).replace('-', '−')}`, y = edge - 7 - k * (size + 3.5);
+      const w = this.wide(g, text, size, 700) + size, at = w > wide ? Math.floor((size * wide) / w) : size;
+      g.fillStyle = paintOf(symbol).fill; g.fillRect(this.stackX, y - at * 0.72, at * 0.7, at * 0.7);
+      this.font(g, at, 700); g.fillStyle = INK; g.fillText(text, this.stackX + at, y);
+    });
   }
 
   protected labels(g: CanvasRenderingContext2D) {
@@ -215,7 +231,9 @@ export abstract class Picture extends Towers {
 
   /** The piece that is missing: as tall as what is still open, and as white as the bills it would pay */
   protected drawOpen(g: CanvasRenderingContext2D, R: number) {
-    const left = this.left(), h = (left / 100) * this.scale * this.gapOpen; if (!left || h < 3) return;
+    // On top of what stands there, also of what the losses took
+    const left = this.left(), stands = this.full(), h = Math.max(0, this.spent() / 100 - Math.max(stands, 0)) * this.scale * this.gapOpen; if (!left || h < 3) return;
+    R = this.Y(stands);
     const x = this.stackX, w = this.stackW, size = this.phone ? 12.5 : this.stackW < 150 ? 14 : 17;
     g.globalAlpha = Math.min(1, this.gapOpen * 1.4);
     g.fillStyle = PAPER; g.strokeStyle = INK; g.lineWidth = 2;
@@ -226,26 +244,33 @@ export abstract class Picture extends Towers {
     g.globalAlpha = 1;
   }
 
-  /** What the stocks gained, left of the stack where no hand and no missing piece covers it. Returns where its line starts */
+  /**
+   * What the stocks gained, left of the stack where no hand and no missing piece covers it. If some lost,
+   * the sum stands there as a sum. Returns where its line starts
+   */
   protected drawTotal(g: CanvasRenderingContext2D, R: number) {
     const right = this.stackX - (this.phone ? 10 : 20), room = right - (this.phone ? 4 : this.shelfX - 34);
-    const text = formatCurrency(Math.round(this.shown) / 100), big = this.phone ? 19 : 34;
+    const text = formatCurrency(Math.round(this.shown) / 100).replace('-', '−'), big = this.phone ? 19 : 34, note = this.phone ? 12 : 15;
+    const gains = this.gains(), up = gains.filter((v) => v > 0).reduce((a, v) => a + v, 0), lost = up - gains.reduce((a, v) => a + v, 0);
+    const words = !this.phone && room >= 150, sums = lost ? [`+${usd(up)}${words ? ' gained' : ''}`, `−${usd(lost)}${words ? ' lost' : ''}`] : [words ? `gained in ${monthName(this.month.month)}` : 'gained'];
     // Sized for the length of the text, not for its digits, so that it stands still while it counts
-    const size = Math.max(10, Math.min(big, Math.floor(room / (text.length * 0.585)))), note = this.phone ? 12 : 15;
+    const size = Math.max(10, Math.min(big, Math.floor(room / (text.length * 0.585))));
+    g.fillStyle = INK; g.textBaseline = 'alphabetic';
     if (this.phone && size < 13) {
       // Too long to stand beside the stack, so it stands on top of what is there
-      const open = this.left() ? (this.left() / 100) * this.scale * this.gapOpen : 0;
-      const over = open >= 3 && open < 18 ? open + 14 : open, label = this.shown < 0 ? 'lost' : 'gained';
-      g.fillStyle = INK; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-      const wide = this.wide(g, text, 17, 800);
-      this.font(g, 17, 800); g.fillText(text, 6, R - over - 8); this.font(g, note, 600); g.fillText(label, wide + 11, R - over - 8);
+      const open = this.left() ? Math.max(0, this.spent() / 100 - this.full()) * this.scale * this.gapOpen : 0, names = gains.filter((v) => v < 0).length * 15;
+      const y = Math.min(R, this.Y(this.full())) - (open >= 3 && open < 18 ? open + 14 : open) - names - 8, wide = this.wide(g, text, 17, 800);
+      g.textAlign = 'left'; this.font(g, 17, 800); g.fillText(text, 6, y);
+      this.font(g, note, 600); g.fillText(sums.join(' '), wide + 11, y);
       return 4;
     }
-    let shelf = 0; this.blocks.forEach((b, i) => { if (this.isOut(i)) shelf = Math.max(shelf, b.y + Math.max(0, b.h)); });
-    const y = Math.min(R, shelf ? this.Y(shelf) - note * 1.5 : R);
-    g.fillStyle = INK; g.textAlign = 'right'; g.textBaseline = 'alphabetic';
-    this.font(g, size, 800); g.fillText(text, right, y - 8);
-    this.font(g, note, 600); g.fillText(this.shown < 0 ? 'lost' : this.phone || room < 150 ? 'gained' : `gained in ${monthName(this.month.month)}`, right, y + note * 1.15);
+    let shelf = 0; this.blocks.forEach((b, i) => { if (this.isOut(i)) shelf = Math.max(shelf, b.y + Math.abs(b.h)); });
+    const y = Math.min(R, shelf ? this.Y(shelf) - 4 : R) - 8;
+    g.textAlign = 'right'; this.font(g, size, 800); g.fillText(text, right, y);
+    [...sums].reverse().forEach((line, k) => {
+      const at = Math.min(note, Math.floor((note * room) / this.wide(g, line, note, 600)));
+      this.font(g, at, 600); g.fillText(line, right, y - size * 0.86 - 3 - k * (note + 3));
+    });
     return this.phone ? 4 : right - room;
   }
 
@@ -290,8 +315,7 @@ export abstract class Picture extends Towers {
     if (carried) { this.drawThing(pg, carried, dx, true); this.drawThing(pg, carried, dx, false); }
     pg.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    this.blocks.forEach((b, i) => { if (b.h < 0) this.drawBlock(g, i); });
-    this.blocks.forEach((b, i) => { if (b.h >= 0 && this.hold?.stock !== i) this.drawBlock(g, i); });
+    this.blocks.forEach((_, i) => { if (this.hold?.stock !== i) this.drawBlock(g, i); });
     for (const s of this.slabs) {
       g.save(); g.translate(s.x + s.w / 2, s.y + s.h / 2); g.rotate(s.turn); g.fillStyle = s.fill; g.beginPath(); g.roundRect(-s.w / 2, -s.h / 2, s.w, s.h, Math.min(4, s.h / 2)); g.fill();
       if (s.h > 13) { this.font(g, Math.min(this.phone ? 13 : 18, s.h * 0.8), 800); g.fillStyle = s.ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s.text, 0, 1); }
@@ -300,6 +324,7 @@ export abstract class Picture extends Towers {
 
     if (this.day > 0 && this.book.stocks.length) {
       const R = this.Y(this.top());
+      this.drawLosses(g);
       this.drawOpen(g, R);
       g.fillStyle = pg.fillStyle = INK; pg.fillRect(0, R - 1.5, this.pileW + 36, 3);
       const from = this.drawTotal(g, R);
