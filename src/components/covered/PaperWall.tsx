@@ -1,82 +1,128 @@
-import { memo, CSSProperties, ReactNode, useState } from 'react';
+import { CSSProperties, useLayoutEffect, useRef } from 'react';
 import { formatCurrency } from '../../utils/formatters';
 import { coveredPercent, coveredShare, coveredSince, MonthDay, MonthItem } from '../../utils/coverage';
 import { shortDay } from '../../utils/shortDay';
-import { Stamp } from '../common';
 import { Engraving } from './Engraving';
 
 interface PaperWallProps {
+  count: React.RefObject<HTMLSpanElement>;
   items: MonthItem[];
-  children?: ReactNode;
   days: MonthDay[];
   index: number;
-  picked: string | null;
-  showBills: () => void;
-  onPick: (id: string) => void;
 }
 
-const Paper = memo(({ item, slot, here, share, percent, since, picked, onPick }: {
-  item: MonthItem;
-  slot: number;
-  here: boolean;
-  share: number;
-  percent: number;
-  since: string | null;
-  picked: boolean;
-  onPick: (id: string) => void;
-}) => {
-  const { expense } = item;
-  const amount = formatCurrency(expense.amount);
-  const status = !here ? 'Still to come' : since ? `covered since ${shortDay(since)}` : share > 0 ? `${percent}% covered` : 'not covered';
-  const hidden = slot < -1 || slot > 1;
-  return (
-    <button
-      type="button" data-bill={expense.id} data-slot={slot} aria-hidden={hidden} tabIndex={hidden ? -1 : 0}
-      aria-pressed={picked} onClick={() => onPick(expense.id)}
-      className={`paper tone-${expense.category}${since ? ' is-covered' : ''}`}
-    >
-      <span className="paper-face">
-        <span className="paper-sheet">
-          <span className="wash" style={{ transform: `scaleY(${share})` }} />
-          <span className="paper-date">{shortDay(expense.date)}</span>
-          <Engraving expense={expense} />
-          <span className="paper-name">{expense.description}</span>
-          <b className="paper-amount" style={{ '--digits': amount.length } as CSSProperties}>{amount}</b>
-          <strong className="paper-part">{!here || (share > 0 && !since) ? status : <span className="sr-only">{status}</span>}</strong>
-        </span>
-        <Stamp />
-      </span>
-    </button>
-  );
-});
+// The full description is still read aloud and shown in Spending.
+const shortNames = new Map(Object.entries({
+  'Phone bill': 'Phone', 'Grocery shopping': 'Groceries', 'Monthly transit pass': 'Transit',
+  'Streaming subscription': 'Streaming', 'Restaurant dinner': 'Dinner', 'Internet bill': 'Internet',
+  'Video game': 'Game', 'Electric bill': 'Power', 'Coffee shop': 'Coffee', 'Home supplies': 'Supplies',
+  'Water bill': 'Water', 'Lunch takeout': 'Lunch', 'Concert tickets': 'Concert', 'Movie tickets': 'Movies',
+  'Personal care': 'Care',
+}));
 
-/** Keep the same sheet mounted as it moves between the open bills and the stack. */
-const PaperWall = ({ items, days, index, picked, onPick, showBills, children }: PaperWallProps) => {
+// Choose the largest slips that fit the whole month. Changing the day never changes the grid.
+function fitPapers(wall: HTMLElement, count: number) {
+  const { clientWidth: width, clientHeight: height } = wall;
+  let bestScore = 0;
+  let columns = 1;
+  for (let n = 1; n <= count; n++) {
+    const rows = Math.ceil(count / n);
+    const side = Math.min(width / n, height / rows);
+    // Prefer full rows when both layouts give the bills about the same space.
+    const score = side * count / (n * rows);
+    if (score > bestScore) {
+      columns = n;
+      bestScore = score;
+    }
+  }
+  const rows = Math.ceil(count / columns);
+  const best = Math.min(width / columns, height / rows);
+  wall.style.setProperty('--rows', String(rows));
+  wall.style.setProperty('--columns', String(columns));
+  wall.style.setProperty('--width', Math.min(width / columns, best * 1.32, 300) + 'px');
+  wall.style.setProperty('--height', Math.min(height / rows, best * 1.52, 380) + 'px');
+}
+
+// The level counts full bills plus the fraction of the next one. On each frame,
+// update only the papers crossed since the previous frame.
+function useLevel(wall: React.RefObject<HTMLDivElement>, items: MonthItem[], day: MonthDay, count: PaperWallProps['count']) {
+  const target = day.covered + (day.covered < day.arrived ? coveredShare(items[day.covered], day) : 0);
+  const current = useRef({ items, level: target });
+
+  useLayoutEffect(() => {
+    const washes = wall.current!.querySelectorAll<HTMLElement>('.wash');
+    const start = Math.min(current.current.level, washes.length);
+    const sameBills = current.current.items === items;
+    current.current.items = items;
+
+    function paint(level: number, initial = false) {
+      const previous = current.current.level;
+      const first = initial ? 0 : Math.floor(Math.min(previous, level));
+      const end = initial ? washes.length : Math.min(washes.length, Math.ceil(Math.max(previous, level)));
+      for (let i = first; i < end; i++) {
+        const share = Math.max(0, Math.min(1, level - i));
+        washes[i].style.transform = `scaleY(${share})`;
+        washes[i].toggleAttribute('data-full', share === 1);
+        washes[i].toggleAttribute('data-almost', level === target && share >= .85 && share < 1);
+      }
+      // Paint the number in the same frame as the ticks, even on a reversal.
+      const full = String(Math.floor(level));
+      if (count.current && count.current.textContent !== full) count.current.textContent = full;
+      current.current.level = level;
+    }
+
+    if (!sameBills || start === target || !window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) {
+      return paint(target, true);
+    }
+    // Restart from the visible edge when the hand changes direction.
+    paint(start, true);
+    const began = performance.now();
+    function advance(now: number) {
+      const fraction = Math.max(0, Math.min(1, (now - began) / 300));
+      paint(fraction === 1 ? target : start + (target - start) * fraction);
+      if (fraction < 1) frame = requestAnimationFrame(advance);
+    }
+    let frame = requestAnimationFrame(advance);
+    return () => cancelAnimationFrame(frame);
+  }, [items, target, day.arrived, wall, count]);
+}
+
+const PaperWall = ({ items, days, index, count }: PaperWallProps) => {
+  const wall = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const node = wall.current!;
+    const fit = () => fitPapers(node, items.length);
+    fit();
+    if (!window.ResizeObserver) return;
+    const observer = new ResizeObserver(fit);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [items.length]);
+
   const day = days[index];
-  const open = day.arrived - day.covered;
-  // Keep the last grabbed sheet mounted through release, even beyond a long list's window.
-  const [grabbed, setGrabbed] = useState<string>();
-  const windowed = items.length > 32;
+  useLevel(wall, items, day, count);
+
   return (
-    <div className="paper-wall" data-open={Math.min(2, open)} data-stack={Math.min(day.covered, 3)}
-      role="group" aria-label="Bills, oldest first"
-      onPointerDownCapture={windowed ? event => {
-        if (event.isPrimary) setGrabbed((event.target as HTMLElement).closest<HTMLElement>('.paper')?.dataset.bill);
-      } : undefined}>
-      {children}
-      <div className="backing is-covered" aria-hidden="true" />
-      {items.map((item, i) => {
-        if (windowed && (i < day.covered - 4 || i >= day.covered + 4) && item.expense.id !== grabbed) return null;
-        const slot = Math.max(-3, Math.min(2, i - day.covered));
-        const here = i < day.arrived;
+    <div className="paper-wall" ref={wall} role="group" aria-label="Bills, oldest first">
+      {items.slice(0, day.arrived).map(item => {
+        const { expense } = item;
+        const amount = formatCurrency(expense.amount);
+        const since = coveredSince(item, days, index);
+        const percent = coveredPercent(item, day);
+        const status = since ? `covered since ${shortDay(since)}` : percent ? `${percent}% covered` : 'not covered';
         return (
-          <Paper key={item.expense.id} item={item} here={here} slot={here ? slot : 2}
-            share={here ? coveredShare(item, day) : 0} percent={here ? coveredPercent(item, day) : 0}
-            since={here ? coveredSince(item, days, index) : null}
-            picked={picked === item.expense.id} onPick={onPick} />
+          <div key={expense.id} className="paper" role="img"
+            aria-label={`${shortDay(expense.date)} ${expense.description} ${amount}, ${status}`}
+            style={{ '--digits': amount.length } as CSSProperties}>
+            <div className="paper-sheet">
+              <div className="wash" />
+              <Engraving expense={expense} />
+              <span className="paper-name">{shortNames.get(expense.description) ?? expense.description}</span>
+              <b className="paper-amount">{amount}</b>
+            </div>
+          </div>
         );
       })}
-      {open > 2 && <button className="extra" onClick={showBills}>+{open - 2} open</button>}
     </div>
   );
 };

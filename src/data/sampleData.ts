@@ -1,6 +1,6 @@
-// The demo's made-up data. Everything here is fixed, so the same figures show on every load:
-// only the dates move, so that the sample always ends at the current day.
+// The demo ends today. Prices are made up, with the latest price and year-ago price fixed.
 import { ChartDataPoint, Expense, ExpenseCategory, Holding, TimeRange, WatchlistItem } from '../types';
+import { sampleMoves } from './sampleMoves';
 import { monthsBefore, toDayString } from '../utils/formatters';
 
 export interface SampleStock {
@@ -8,25 +8,25 @@ export interface SampleStock {
   name: string;
   /** Latest sample price */
   price: number;
-  /** Change from the sample price one trading day earlier */
-  change: number;
+  /** Weekday moves in cents for the starter stocks, or just the last move for the rest. */
+  moves: number[][] | number;
   /** Sample price at the start of the year of history */
   yearAgo: number;
 }
 
 export const SAMPLE_STOCKS: SampleStock[] = [
-  { symbol: 'AAPL', name: 'Apple Inc.', price: 178.72, change: 2.34, yearAgo: 142.5 },
-  { symbol: 'GOOGL', name: 'Alphabet Inc.', price: 141.8, change: -1.25, yearAgo: 98.2 },
-  { symbol: 'MSFT', name: 'Microsoft Corp.', price: 378.91, change: 4.56, yearAgo: 285 },
-  { symbol: 'TSLA', name: 'Tesla Inc.', price: 251.28, change: -8.42, yearAgo: 210 },
-  { symbol: 'NVDA', name: 'NVIDIA Corp.', price: 495.22, change: 12.85, yearAgo: 420 },
-  { symbol: 'AMD', name: 'Advanced Micro Devices', price: 145.67, change: 3.21, yearAgo: 118.4 },
-  { symbol: 'META', name: 'Meta Platforms Inc.', price: 505.42, change: -8.15, yearAgo: 421.1 },
-  { symbol: 'AMZN', name: 'Amazon.com Inc.', price: 185.3, change: 2.45, yearAgo: 151.8 },
-  { symbol: 'NFLX', name: 'Netflix Inc.', price: 478.92, change: 11.23, yearAgo: 402.55 },
-  { symbol: 'DIS', name: 'The Walt Disney Company', price: 112.35, change: -0.68, yearAgo: 104.2 },
-  { symbol: 'JPM', name: 'JPMorgan Chase & Co.', price: 198.47, change: 1.12, yearAgo: 171.3 },
-  { symbol: 'V', name: 'Visa Inc.', price: 276.04, change: -0.45, yearAgo: 258.9 },
+  { symbol: 'AAPL', name: 'Apple Inc.', price: 178.72, moves: sampleMoves.AAPL, yearAgo: 142.5 },
+  { symbol: 'GOOGL', name: 'Alphabet Inc.', price: 141.8, moves: sampleMoves.GOOGL, yearAgo: 98.2 },
+  { symbol: 'MSFT', name: 'Microsoft Corp.', price: 378.91, moves: sampleMoves.MSFT, yearAgo: 285 },
+  { symbol: 'TSLA', name: 'Tesla Inc.', price: 251.28, moves: sampleMoves.TSLA, yearAgo: 210 },
+  { symbol: 'NVDA', name: 'NVIDIA Corp.', price: 495.22, moves: sampleMoves.NVDA, yearAgo: 420 },
+  { symbol: 'AMD', name: 'Advanced Micro Devices', price: 145.67, moves: 321, yearAgo: 118.4 },
+  { symbol: 'META', name: 'Meta Platforms Inc.', price: 505.42, moves: -815, yearAgo: 421.1 },
+  { symbol: 'AMZN', name: 'Amazon.com Inc.', price: 185.3, moves: 245, yearAgo: 151.8 },
+  { symbol: 'NFLX', name: 'Netflix Inc.', price: 478.92, moves: 1123, yearAgo: 402.55 },
+  { symbol: 'DIS', name: 'The Walt Disney Company', price: 112.35, moves: -68, yearAgo: 104.2 },
+  { symbol: 'JPM', name: 'JPMorgan Chase & Co.', price: 198.47, moves: 112, yearAgo: 171.3 },
+  { symbol: 'V', name: 'Visa Inc.', price: 276.04, moves: -45, yearAgo: 258.9 },
 ];
 
 const stockBySymbol = new Map(SAMPLE_STOCKS.map((stock) => [stock.symbol, stock]));
@@ -37,15 +37,6 @@ export const searchStocks = (query: string): SampleStock[] => {
     ({ symbol, name }) => symbol.toLowerCase().includes(text) || name.toLowerCase().includes(text)
   );
 };
-
-/** The price fields a holding or watchlist entry carries */
-export const quoteOf = ({ symbol, name, price, change }: SampleStock): Omit<WatchlistItem, 'id'> => ({
-  symbol,
-  name,
-  currentPrice: price,
-  dailyChange: change,
-  dailyChangePercent: (change / (price - change)) * 100,
-});
 
 // ---------- Price history ----------
 
@@ -67,27 +58,36 @@ const dailyMoves = (seed: number, size: number): number[] => {
 // Shared by every stock, so the portfolio moves as a market does instead of averaging out
 const marketMoves = dailyMoves(2026, 0.014);
 
-const buildHistory = ({ symbol, price, change, yearAgo }: SampleStock): number[] => {
-  const seed = [...symbol].reduce((sum, letter) => sum * 31 + letter.charCodeAt(0), 7);
-  const ownMoves = dailyMoves(seed, 0.024);
-  const drift = [0];
-  ownMoves.forEach((move, i) => drift.push(drift[i] + move + marketMoves[i]));
-
-  // Bend the walk so it starts at yearAgo and reaches yesterday's price, then add today's
-  const last = drift.length - 1;
-  const yesterday = price - change;
-  const prices = drift.map((value, i) => {
-    const share = i / last;
-    return yearAgo * Math.pow(yesterday / yearAgo, share) * Math.exp(value - share * drift[last]);
+// Work back from the current price. Use the same weekday sequence for a month
+// whether it is in progress or complete, even when the first falls on a weekend.
+function recentMoves(moves: number[][], dates: string[], today: Date): number[] {
+  const first = toDayString(new Date(today.getFullYear(), today.getMonth() - 2, 1));
+  const recent = dates.filter(date => date >= first);
+  let weekday = 0;
+  return recent.map((date, i) => {
+    const month = Number(date.slice(5, 7));
+    if (!i || date.slice(0, 7) !== recent[i - 1].slice(0, 7)) weekday = 0;
+    return moves[(month - 1) % moves.length][weekday++];
   });
-  // Prices are quoted in cents
-  return [...prices.map((value) => Math.round(value * 100) / 100), price];
+}
+
+const buildHistory = ({ symbol, price, moves, yearAgo }: SampleStock, dates: string[], today: Date): number[] => {
+  const changes = typeof moves === 'number' ? [moves] : recentMoves(moves, dates, today);
+  const closes = [Math.round(price * 100)];
+  for (let i = changes.length - 1; i >= 0; i--) closes.push(closes[closes.length - 1] - changes[i]);
+
+  // Join the older random walk to the close just before the sample moves.
+  const seed = [...symbol].reduce((sum, letter) => sum * 31 + letter.charCodeAt(0), 7);
+  const last = HISTORY_LENGTH - closes.length;
+  const drift = [0];
+  dailyMoves(seed, 0.024).slice(0, last).forEach((move, i) => drift.push(drift[i] + move + marketMoves[i]));
+  const end = closes[closes.length - 1] / 100;
+  const older = drift.slice(0, last).map((value, i) => {
+    const share = i / last;
+    return yearAgo * Math.pow(end / yearAgo, share) * Math.exp(value - share * drift[last]);
+  });
+  return [...older.map(value => Math.round(value * 100) / 100), ...closes.reverse().map(cents => cents / 100)];
 };
-
-const histories = new Map(SAMPLE_STOCKS.map((stock) => [stock.symbol, buildHistory(stock)]));
-
-/** Sample prices for the last 52 weeks, oldest first */
-export const priceHistory = (symbol: string): number[] => histories.get(symbol) ?? [];
 
 /** All charts end at the same weekday and start at the same calendar boundary. */
 export const sampleDates = (today: Date, range: TimeRange): string[] => {
@@ -105,6 +105,34 @@ export const sampleDates = (today: Date, range: TimeRange): string[] => {
   }
   return days.reverse();
 };
+
+// Keep just one calendar day's prices. Every chart and quote reads the same closes.
+let asOf = '';
+const histories = new Map<string, number[]>();
+
+export const priceHistory = (symbol: string, today = new Date()): number[] => {
+  const key = toDayString(today);
+  if (asOf !== key) {
+    const dates = sampleDates(today, '1Y');
+    for (const stock of SAMPLE_STOCKS) histories.set(stock.symbol, buildHistory(stock, dates, today));
+    asOf = key;
+  }
+  return histories.get(symbol) ?? [];
+};
+
+export const quoteOf = ({ symbol, name, price }: SampleStock, today = new Date()): Omit<WatchlistItem, 'id'> => {
+  const previous = priceHistory(symbol, today)[HISTORY_LENGTH - 2];
+  const dailyChange = Math.round((price - previous) * 100) / 100;
+  return { symbol, name, currentPrice: price, dailyChange, dailyChangePercent: (dailyChange / previous) * 100 };
+};
+
+/** A saved lot can still carry yesterday's change. Never alter the visitor's shares, cost or IDs. */
+export function refreshQuote<T extends WatchlistItem>(row: T, today: Date): T {
+  const stock = stockBySymbol.get(row.symbol);
+  if (!stock || stock.price !== row.currentPrice) return row;
+  const { dailyChange, dailyChangePercent } = quoteOf(stock, today);
+  return { ...row, dailyChange, dailyChangePercent };
+}
 
 /**
  * A purchase has thousandths of a share and a price in cents. Recover that
@@ -134,11 +162,12 @@ export const holdingTotals = ({ shares, avgCost, currentPrice, dailyChange }: Om
 export const holdingsHistory = (holdings: Holding[], today: Date, range: TimeRange = '1Y'): ChartDataPoint[] => {
   const dates = sampleDates(today, range);
   const offset = HISTORY_LENGTH - dates.length;
+  const prices = holdings.map(({ symbol }) => priceHistory(symbol, today));
   return dates.map((date, i) => ({
     date,
     value: holdings.reduce(
-      (sum, { symbol, shares, currentPrice }) =>
-        sum + positionCents(shares, priceHistory(symbol)[offset + i] ?? currentPrice),
+      (sum, { shares, currentPrice }, h) =>
+        sum + positionCents(shares, prices[h][offset + i] ?? currentPrice),
       0
     ) / 100,
   }));
@@ -161,7 +190,7 @@ export const holdingsCloses = (holdings: Holding[], today: Date): Close[] => {
   const dates = sampleDates(today, '1Y');
   const offset = HISTORY_LENGTH - dates.length;
   const worth = holdings.map(({ symbol, shares, currentPrice }) => {
-    const prices = priceHistory(symbol);
+    const prices = priceHistory(symbol, today);
     return dates.map((_, i) => positionCents(shares, prices[offset + i] ?? currentPrice));
   });
 
@@ -182,10 +211,10 @@ export const holdingsCloses = (holdings: Holding[], today: Date): Close[] => {
 // ---------- Starting state ----------
 
 /** Bought at the first price in the history, so the gain equals the chart's change over the year */
-export const sampleHoldings = (): Holding[] =>
+export const sampleHoldings = (today = new Date()): Holding[] =>
   Object.entries({ AAPL: 15, GOOGL: 8, MSFT: 12, TSLA: 5, NVDA: 10 }).map(([symbol, shares], i) => {
     const stock = stockBySymbol.get(symbol)!;
-    return { id: String(i + 1), shares, avgCost: stock.yearAgo, ...quoteOf(stock) };
+    return { id: String(i + 1), shares, avgCost: stock.yearAgo, ...quoteOf(stock, today) };
   });
 
 export const sampleWatchlist = (): WatchlistItem[] =>

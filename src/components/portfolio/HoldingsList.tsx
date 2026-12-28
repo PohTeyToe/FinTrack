@@ -1,3 +1,4 @@
+import { useLatestQuotes } from '../../hooks/usePortfolio';
 import { useSelector, useDispatch } from 'react-redux';
 import { RootState } from '../../store/store';
 import { removeHolding } from '../../store/portfolioSlice';
@@ -65,7 +66,7 @@ const HoldingRow = ({ holding, widest, onRemove }: { holding: Holding; widest: n
 };
 
 const HoldingsList = ({ onAddStock }: HoldingsListProps) => {
-  const holdings = useSelector((state: RootState) => state.portfolio.holdings);
+  const holdings = useLatestQuotes(useSelector((state: RootState) => state.portfolio.holdings));
   const dispatch = useDispatch();
   const announce = useNotice();
   const widest = Math.max(...holdings.map((h) => Math.max(holdingTotals(h).value, holdingTotals(h).cost)));

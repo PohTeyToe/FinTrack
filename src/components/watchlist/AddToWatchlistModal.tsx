@@ -25,7 +25,7 @@ const AddToWatchlistForm = ({ onClose }: { onClose: () => void }) => {
 
   return (
     <form onSubmit={handleSubmit}>
-      <div className={`form-slip ${stock ? (stock.change < 0 ? 'tone-bills' : 'tone-other') : ''}`}>
+      <div className={`form-slip ${stock ? (quoteOf(stock).dailyChange < 0 ? 'tone-bills' : 'tone-other') : ''}`}>
         <StockPicker
           selected={stock}
           onSelect={setStock}

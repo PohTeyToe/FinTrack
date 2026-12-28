@@ -104,12 +104,79 @@ const sandwich = (
     <path d="M58 30l4-2m14 12 4-2m13-9 4 2m-51 7 4-2m60 4 4-2M34 11l6 11m80-13-5 10" />
   </>
 );
+const bus = (
+  <>
+    <path fill={ink} stroke="none" d="M22 96l44-6 69 1-12 6-70 4z" />
+    <path d="M42 85l-1-60q0-14 12-14l57 2q9 1 9 12l2 56-13 6z" />
+    <path d="M43 30l74 1 1 30-74-1zM50 84v8q1 6 10 4l3-11m37 0v9q3 3 11 0l1-10M61 17h35v7H61z" fill={ink} />
+    <path d="M50 35h27l-9 18H50zm33 0l29 1v18l-36-1z" />
+    <path d="M42 37l-10-3 1 14m88-12 9-1v13M42 67l77 2m-49 8h22M24 52l-8-7m7 16h-9m124-7 9-5" />
+    <circle cx="55" cy="76" r="4" fill={ink}/><circle cx="108" cy="77" r="4" fill={ink}/>
+  </>
+);
+const television = (
+  <>
+    <path fill={ink} stroke="none" d="M25 96l107-7 12 6-21 2-82 4z"/>
+    <path d="M48 96l9-15 8 1-12 14zm56-15 6 13 7-1-7-14zM59 9l18 18 22-20M18 25l121-3-2 59-114 5z" />
+    <path d="M28 31l87-2-1 46-82 4zM122 63h9m-9 6h8" fill={ink}/>
+    <path d="M61 38l26 14-25 16z" stroke="none"/>
+    <circle cx="126" cy="38" r="5"/><circle cx="126" cy="52" r="3" fill={ink}/>
+    <path d="M145 28l9-6m-8 14 8 1M9 37l-5-6" strokeWidth="2.5"/>
+  </>
+);
+const router = (
+  <>
+    <path fill={ink} stroke="none" d="M11 94l108-5 32 4-49 7-64-1z"/>
+    <path d="M34 72l-5-46 6-1 5 46zm85 2 5-52 6 2-4 50z" fill={ink}/>
+    <path d="M16 75l26-15 78 1 20 13-2 16-118 1z"/>
+    <path d="M16 75l124-1-2 16-118 1z" fill={ink}/>
+    <path d="M33 83h4m7 0h4m8 0h4m44-1h20" stroke={paper}/>
+    <path d="M50 23q27-28 57 0M61 34q18-18 35 0M71 44q8-8 15 0" fill="none" strokeWidth="6" />
+    <circle cx="79" cy="53" r="2" fill={ink} />
+  </>
+);
+const dinner = (
+  <>
+    <path fill={ink} stroke="none" d="M19 91l123-6 6 5-49 10z" />
+    <circle cx="80" cy="53" r="42"/><circle cx="80" cy="53" r="31"/>
+    <path d="M25 17l2 20m-9-19 2 24q1 6 8 7l1 38m4-70 2 25q0 6-7 7M136 15q-13 11-12 40l8 1-2 33 5-2z" />
+    <path d="M57 51q0-16 20-15 18 1 14 17-2 7-12 6-22 7-22-8z" fill={ink}/>
+    <path d="M72 45q9-4 11 4" stroke={paper} fill="none"/>
+    <path d="M70 68l20-3m-11 10 17-4m-6-11 12-7m-7-3 5-6"/>
+  </>
+);
+const book = (
+  <g transform="rotate(-6 80 53)">
+    <path d="M14 20h132v67q-33-8-66 6-32-14-66-6z" fill={ink}/>
+    <path d="M20 12q24-7 60 9 28-14 60-9v67q-35-4-60 9-26-13-60-9zM80 21v67"/>
+    <path d="M31 28q21-2 36 5M31 41q20-2 36 5M31 54q20-2 28 2M93 33q15-7 36-5M93 46q14-6 36-5M93 59q13-6 26-5"/>
+  </g>
+);
 const motifs: Record<string, JSX.Element> = {
-  'Ride share': cab, 'Home supplies': cleaning, 'Grocery shopping': groceries,
+  'Books': book, 'Ride share': cab, 'Home supplies': cleaning, 'Grocery shopping': groceries,
   'Phone bill': phone, 'Electric bill': bolt, 'Water bill': tap, 'Coffee shop': cup,
-  'Video game': game,
+  'Video game': game, 'Monthly transit pass': bus, 'Internet bill': router,
+  'Streaming subscription': television, 'Restaurant dinner': dinner,
 };
-const category = { bills: bolt, transport: cab, food: sandwich, entertainment: game, other: groceries };
+const ticket = (
+  <g transform="rotate(-12 80 53)">
+    <path fill={ink} d="M15 28h126v18q-16 13 0 26v17H15V72q16-13 0-26z"/>
+    <path d="M19 21h126v18q-16 13 0 26v17H19V65q16-13 0-26z"/>
+    <path d="M109 23v57" strokeDasharray="5 6"/>
+    <path d="M66 31l6 14 16 1-12 10 4 15-14-8-14 8 4-15-12-10 16-1z" fill={ink}/>
+    <path d="M119 33v37m7-37v37" strokeWidth="2"/>
+  </g>
+);
+const tag = (
+  <>
+    <path d="M26 60l60-42 37 7 6 38-60 40z" fill={ink}/>
+    <path d="M23 52l60-42 37 7 6 38-60 41z"/>
+    <path d="M44 54l37-26m-27 36 27-19m-19 28 36-26"/>
+    <circle cx="105" cy="32" r="6"/>
+    <path d="M105 32q29-43 43-20 12 23-24 24" fill="none"/>
+  </>
+);
+const category = { bills: bolt, transport: cab, food: sandwich, entertainment: ticket, other: tag };
 
 export const Engraving = memo(({ expense }: { expense: Expense }) => (
   <svg viewBox="0 0 160 106" aria-hidden="true" className="engraving" stroke={ink} strokeLinejoin="round"

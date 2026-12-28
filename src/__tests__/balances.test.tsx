@@ -22,15 +22,15 @@ it('reconciles the sample cards, chart, category totals and monthly filter', () 
   render(<App />);
   const slider = screen.getByRole('slider', { name: 'Day of the month' });
   fireEvent.change(slider, { target: { value: '26' } });
-  fireEvent.click(screen.getByRole('link', { name: '5 holdings' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Holdings' }));
   const totals = within(screen.getByRole('region', { name: 'Portfolio totals' }));
   expect(totals.getByText('Total Value').nextElementSibling).toHaveTextContent('$14,570.72');
   expect(totals.getByText('Total Invested').nextElementSibling).toHaveTextContent('$11,593.10');
   expect(screen.getAllByText('$14,570.72')).toHaveLength(1);
-  expect(screen.getAllByText('+$166.22')).toHaveLength(1);
+  expect(screen.getAllByText('+$58.63')).toHaveLength(1);
   expect(screen.getByText('$2,977.62')).toBeVisible();
-  expect(screen.getByText('+$166.22')).toBeVisible();
-  expect(screen.getByText('+1.15%')).toBeVisible();
+  expect(screen.getByText('+$58.63')).toBeVisible();
+  expect(screen.getByText('+0.40%')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: '1Y' }));
   expect(screen.getByText(/past year/)).toHaveTextContent('+25.68%');
   expect(screen.getByText(/past sample prices/)).toHaveTextContent('$11,593.10');
@@ -42,9 +42,9 @@ it('reconciles the sample cards, chart, category totals and monthly filter', () 
   };
   expect(screen.queryByRole('list', { name: 'Spending by category in December' })).toBeNull();
   const billTotals = within(screen.getByRole('region', { name: 'Bill coverage' }));
-  expect(billTotals.getByText('Still to cover').nextElementSibling).toHaveTextContent('$21.07');
+  expect(billTotals.getByText('Still to cover').nextElementSibling).toHaveTextContent('$71.38');
   expect(billTotals.getByText('Spent').nextElementSibling).toHaveTextContent('$927.47');
-  expect(billTotals.getByText('Stock change since Nov 30').nextElementSibling).toHaveTextContent('+$906.40');
+  expect(billTotals.getByText('Stock change since Nov 30').nextElementSibling).toHaveTextContent('+$856.09');
   fireEvent.click(screen.getAllByText('View all →')[1]);
   checkCategories();
   expect(screen.getAllByText('$927.47')).toHaveLength(2);
@@ -78,10 +78,11 @@ it('reconciles every displayed day against closing values and the individual bil
   const closes = holdingsCloses(portfolio.holdings, new Date(2026, 11, 27, 10));
   const closeAt = (date: string) => closes.slice().reverse().find(close => close.date <= date)!.value;
   for (const [month, last] of [['12', 27], ['11', 30], ['10', 31]] as const) {
-    if (month !== '12') fireEvent.click(screen.getByRole('button', { name: 'Earlier month' }));
+    if (month !== '12') fireEvent.change(screen.getByRole('combobox'), { target: { value: `2026-${month}` } });
     const slider = screen.getByRole('slider', { name: 'Day of the month' });
     const start = `2026-${month}`;
     const before = closeAt(start);
+    const wall = screen.getByRole('group', { name: 'Bills, oldest first' });
     for (let d = 1; d <= last; d++) {
       fireEvent.change(slider, { target: { value: String(d - 1) } });
       const date = `${start}-${String(d).padStart(2, '0')}`;
@@ -89,15 +90,33 @@ it('reconciles every displayed day against closing values and the individual bil
       const bills = expenses.expenses.filter(b => b.date.startsWith(start) && b.date <= date).reverse();
       let spent = 0;
       let covered = 0;
+      let fraction = 0;
       for (const bill of bills) {
-        spent += Math.round(bill.amount * 100);
-        if (spent <= gain) covered++;
+        const cents = Math.round(bill.amount * 100);
+        const available = gain - spent;
+        if (available >= cents) covered++;
+        else if (available > 0) fraction = available / cents;
+        spent += cents;
       }
       const count = `${covered} of ${bills.length} ${bills.length === 1 ? 'bill' : 'bills'}`;
       expect(slider.getAttribute('aria-valuetext'), date).toContain(
         `stocks ${formatChange(gain / 100)}, spent ${formatCurrency(spent / 100)}, ${count} covered`);
       expect(document.querySelector('.desk-head h2'), date).toHaveTextContent(`Stocks covered ${count}`);
-      expect(document.querySelector('.paper[data-slot="0"] .paper-name')?.textContent, date).toBe(bills[covered]?.description);
+      const amounts = document.querySelectorAll('.amounts b');
+      expect(amounts[0].textContent, date).toBe(formatChange(gain / 100));
+      expect(amounts[1].textContent, date).toBe(formatCurrency(spent / 100));
+      const fills = wall.querySelectorAll<HTMLElement>('.wash');
+      expect(fills, date).toHaveLength(bills.length);
+      fills.forEach((fill, i) => {
+        const share = Number(fill.style.transform.slice('scaleY('.length, -1));
+        expect(share, date).toBeCloseTo(i < covered ? 1 : i === covered ? fraction : 0, 10);
+        expect(fill.hasAttribute('data-full'), date).toBe(i < covered);
+      });
+      expect(wall.children, date).toHaveLength(bills.length);
+      bills.forEach((bill, i) => {
+        expect(wall.children[i].getAttribute('aria-label'), date).toContain(bill.description);
+        expect(wall.children[i].querySelector('.paper-name')?.textContent, date).toBeTruthy();
+      });
     }
   }
 });
@@ -109,9 +128,9 @@ it('shows bills only through the snapshot date and recomputes their coverage', (
   fireEvent.change(slider, { target: { value: '0' } });
   const holdings = within(document.getElementById('holdings')!);
   expect(holdings.getByText('Dec 1 snapshot')).toBeVisible();
-  expect(holdings.queryByText('98% covered')).toBeNull();
+  expect(holdings.queryByText('42% covered')).toBeNull();
   expect(holdings.queryByText('Dec 23, 2026')).toBeNull();
-  fireEvent.change(slider, { target: { value: '22' } });
-  expect(holdings.getByText('49% covered')).toBeVisible();
-  expect(holdings.queryByText('98% covered')).toBeNull();
+  fireEvent.change(slider, { target: { value: '23' } });
+  expect(holdings.getByText('52% covered')).toBeVisible();
+  expect(holdings.queryByText('42% covered')).toBeNull();
 });

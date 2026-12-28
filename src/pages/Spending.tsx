@@ -67,7 +67,7 @@ const Spending = () => {
             {total ? `You spent ${formatCurrency(total)}` : 'You spent nothing'}{' '}
             <span className="whitespace-nowrap">{selectedMonth === 'all' ? 'in all.' : `in ${monthLabel}.`}</span>
           </h2>
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 lg:shrink-0">
             <select
               aria-label="Month"
               value={selectedMonth}
