@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { BrowserRouter as Router, Routes, Route, NavLink, useLocation, useNavigationType } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { resetDemoData, saving, store } from './store/store';
@@ -98,6 +98,8 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
 function App() {
   // Only a dashboard mounted with the app can introduce the date control.
   const [opening, setOpening] = useState(true);
+  // Retain a chosen date across routes, but always start a new visit on today.
+  const calendar = useRef({ month: null, day: null });
   useEffect(() => setOpening(false), []);
   return (
     <Provider store={store}>
@@ -105,7 +107,7 @@ function App() {
         <NoticeProvider>
           <Layout>
             <Routes>
-              <Route path="/" element={<Dashboard opening={opening} />} />
+              <Route path="/" element={<Dashboard opening={opening} calendar={calendar} />} />
               <Route path="/spending" element={<Spending />} />
               <Route path="/watchlist" element={<Watchlist />} />
               <Route path="*" element={<NotFound />} />

@@ -1,6 +1,45 @@
 import { MouseEvent, PointerEvent, useEffect, useRef } from 'react';
 import { useSize } from '../../hooks/useSize';
 
+interface HeldPaper {
+  node: HTMLElement;
+  transform: string;
+  scale: number;
+}
+
+// A paper can be midway between slots when caught. Freeze its entire current pose,
+// including the separate translate and scale used for small screens and short stacks.
+function holdPaper(node: HTMLElement): HeldPaper {
+  const style = getComputedStyle(node);
+  const transform = style.transform === 'none' ? '' : style.transform;
+  const scale = parseFloat(style.scale) || 1;
+  const translate = style.translate;
+  node.removeAttribute('data-dropping');
+  node.setAttribute('data-held', '');
+  node.style.translate = translate || 'none';
+  node.style.scale = String(scale);
+  node.style.transform = transform || 'none';
+  return { node, transform, scale };
+}
+
+function follow({ node, transform, scale }: HeldPaper, dx: number, dy: number) {
+  // Scale is applied outside the transform. Compensate so a pixel always moves a pixel.
+  node.style.transform = `translate3d(${dx / scale}px,${dy / scale}px,0) ${transform}`;
+  node.style.setProperty('--lean', `${2.5 * Math.tanh(dx / 42)}deg`);
+}
+
+const drops = new WeakMap<HTMLElement, number>();
+
+function dropPaper({ node }: HeldPaper) {
+  node.removeAttribute('data-held');
+  node.setAttribute('data-dropping', '');
+  for (const prop of ['translate', 'scale', 'transform', '--lean']) node.style.removeProperty(prop);
+  // Once back at its slot it should use the regular stamp and travel delays again.
+  // A tap or reduced motion can leave no transitionend event.
+  window.clearTimeout(drops.get(node));
+  drops.set(node, window.setTimeout(() => node.removeAttribute('data-dropping'), 280));
+}
+
 interface Pull {
   id: number;
   x: number;
@@ -13,11 +52,12 @@ interface Pull {
   step: number;
   chart: boolean;
   active: boolean;
-  paper: HTMLElement | null;
+  paper: HeldPaper | null;
+  undoPress: (() => void) | void;
 }
 
 /** Grabbing paper or the date moves it by the distance dragged. A tap on the graph seeks. */
-export function useScrub(index: number, last: number, change: (day: number) => void, stop?: () => void) {
+export function useScrub(index: number, last: number, change: (day: number) => void, stop?: () => (() => void) | void) {
   const [track, { width: trackWidth }] = useSize<HTMLDivElement>({ width: 320, height: 100 });
   const cursor = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -27,8 +67,7 @@ export function useScrub(index: number, last: number, change: (day: number) => v
   function release() {
     if (!pull.current) return;
     pull.current.surface.removeAttribute('data-fast');
-    pull.current.paper?.removeAttribute('data-held');
-    pull.current.paper?.style.removeProperty('transform');
+    if (pull.current.paper) dropPaper(pull.current.paper);
     cursor.current?.style.removeProperty('transform');
     pull.current = null;
   }
@@ -50,6 +89,12 @@ export function useScrub(index: number, last: number, change: (day: number) => v
     p.lastTurn = e.timeStamp;
     p.day = day;
     change(day);
+  }
+
+  function cancel(p: Pull) {
+    if (p.undoPress) p.undoPress();
+    else if (p.active) change(p.start);
+    release();
   }
 
   function take(e: PointerEvent, p: Pull) {
@@ -78,20 +123,20 @@ export function useScrub(index: number, last: number, change: (day: number) => v
         const target = e.target as HTMLElement;
         if (!last || e.button !== 0 || pull.current || e.isPrimary === false ||
           !target.closest('.paper-wall, .time-chart')) return;
+        const undoPress = stop?.();
         const { left, width } = track.current!.getBoundingClientRect();
         const step = width / last;
         if (!step) return;
-        stop?.();
         dragged.current = false;
         const chart = !!target.closest('.time-chart');
         const relative = !chart || cursor.current!.contains(target);
         e.currentTarget.setAttribute('data-pointer', '');
-        const paper = target.closest('.paper')?.querySelector<HTMLElement>('.paper-face') ?? null;
-        paper?.setAttribute('data-held', '');
+        const node = target.closest<HTMLElement>('.paper');
+        const paper = node ? holdPaper(node) : null;
         const p = pull.current = {
           id: e.pointerId, x: e.clientX, y: e.clientY, start: index,
           day: index, lastTurn: -Infinity, surface: e.currentTarget, paper,
-          left: relative ? e.clientX - index * step : left, step, chart, active: false,
+          left: relative ? e.clientX - index * step : left, step, chart, active: false, undoPress,
         };
         if (chart && e.pointerType === 'mouse') take(e, p);
         else if (!chart && e.pointerType === 'mouse') {
@@ -104,14 +149,15 @@ export function useScrub(index: number, last: number, change: (day: number) => v
         if (p?.id !== e.pointerId) return;
         // A mouse released outside the window may return without a pointerup.
         if (e.pointerType === 'mouse' && !e.buttons) return release();
-        if (p.paper) {
-          // Give immediately under the finger, with resistance before a long pull leaves the desk.
-          const dx = 44 * Math.tanh((e.clientX - p.x) / 44);
-          p.paper.style.transform = `translate3d(${dx}px,-4px,0) rotate(${dx / 9}deg)`;
+        const dx = e.clientX - p.x;
+        const dy = e.clientY - p.y;
+        // Let the browser own a vertical gesture, even if the thumb wanders sideways later.
+        if (!p.active && e.pointerType === 'touch' && Math.abs(dy) > 6 && Math.abs(dy) >= Math.abs(dx)) {
+          return cancel(p);
         }
+        if (p.paper) follow(p.paper, dx, dy);
         if (p.active) return move(e, p);
-        const distance = Math.abs(e.clientX - p.x);
-        if (distance > 6 && distance > Math.abs(e.clientY - p.y)) take(e, p);
+        if (Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy)) take(e, p);
       },
       onPointerUp(e: PointerEvent) {
         const p = pull.current;
@@ -127,8 +173,7 @@ export function useScrub(index: number, last: number, change: (day: number) => v
       onPointerCancel(e: PointerEvent) {
         const p = pull.current;
         if (p?.id !== e.pointerId) return;
-        if (p.active) change(p.start);
-        release();
+        cancel(p);
       },
       onLostPointerCapture(e: PointerEvent) {
         if (e.target === e.currentTarget && e.pointerId === pull.current?.id) release();

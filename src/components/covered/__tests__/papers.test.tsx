@@ -59,25 +59,27 @@ it('tracks a pull from the paper or grip without jumping, and lets the browser c
   const send = (target: Element, type: string, x: number, y = 40, id = 1) =>
     fireEvent(target, new PointerEvent(type, { clientX: x, clientY: y, pointerId: id, pointerType: 'touch', isPrimary: id === 1, bubbles: true }));
 
-  const sheet = receipt.querySelector<HTMLElement>('.paper-face')!;
   send(receipt, 'pointerdown', 118);
   send(receipt, 'pointermove', 122);
-  expect(sheet).toHaveAttribute('data-held');
-  expect(sheet.style.transform).toMatch(/translate3d\(3\..*rotate\(0\./);
+  expect(receipt).toHaveAttribute('data-held');
+  expect(receipt.style.transform).toContain('translate3d(4px,0px,0)');
+  expect(receipt.style.getPropertyValue('--lean')).toContain('deg');
   expect(slider).toHaveValue('5');
   send(receipt, 'pointermove', 119, 100);
   send(receipt, 'pointercancel', 119);
-  expect(sheet).not.toHaveAttribute('data-held');
-  expect(sheet.style.transform).toBe('');
+  expect(receipt).not.toHaveAttribute('data-held');
+  expect(receipt.style.transform).toBe('');
   expect(slider).toHaveValue('5');
   send(receipt, 'pointerdown', 118);
   send(receipt, 'pointermove', 178);
+  expect(receipt.style.transform).toContain('translate3d(60px,0px,0)');
   expect(slider).toHaveValue('7');
   send(receipt, 'pointerdown', 40, 40, 2);
   send(receipt, 'pointermove', 200, 40, 2);
   send(receipt, 'pointerup', 200, 40, 2);
   expect(slider).toHaveValue('7');
-  send(receipt, 'pointermove', 88);
+  send(receipt, 'pointermove', 88, 48);
+  expect(receipt.style.transform).toContain('translate3d(-30px,8px,0)');
   expect(slider).toHaveValue('4');
   send(receipt, 'pointercancel', 88);
   expect(slider).toHaveValue('5');

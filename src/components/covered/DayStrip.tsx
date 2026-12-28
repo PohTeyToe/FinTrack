@@ -8,7 +8,7 @@ interface DayStripProps {
   days: MonthDay[];
   index: number;
   onChange: (index: number) => void;
-  onPress?: () => void;
+  onPress?: () => (() => void) | void;
   marked?: string;
   rolling?: boolean;
   children?: ReactNode;
@@ -25,7 +25,7 @@ const DayStrip = ({ days, index, onChange, marked, onPress, rolling, children }:
   const last = days.length - 1;
   const { track, trackWidth, input, cursor, handlers } = useScrub(index, last, onChange, () => {
     setPulled(true);
-    onPress?.();
+    return onPress?.();
   });
   const billMask = useId();
   // The month stays fixed during a drag. Only the split between past and future changes.

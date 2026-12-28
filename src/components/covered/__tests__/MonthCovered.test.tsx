@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import App from '../../../App';
 import { addExpense, removeExpense, setExpenses } from '../../../store/expensesSlice';
+import { setHoldings } from '../../../store/portfolioSlice';
 import { resetDemoData, store } from '../../../store/store';
 
 const at = (date: Date) => {
@@ -182,7 +183,7 @@ it('hands the date to the first touch and leaves it there', () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
   at(dec27);
   const day = slider().getAttribute('aria-valuetext');
-  fireEvent.pointerDown(document.querySelector('.grip')!, { pointerType: 'touch', pointerId: 3 });
+  fireEvent.pointerDown(document.querySelector('.grip')!, { pointerType: 'touch', pointerId: 3, isPrimary: true });
   act(() => vi.advanceTimersByTime(2000));
   expect(slider()).toHaveAttribute('aria-valuetext', day);
 });
@@ -271,4 +272,106 @@ it.each([
   while (!(earlier as HTMLButtonElement).disabled) fireEvent.click(earlier);
   fireEvent.click(screen.getByRole('button', { name: 'How it works' }));
   expect(screen.getByText(/^Gains since/)).toHaveTextContent(`Gains since ${close}`);
+});
+
+it('keeps the chosen date across a visit to Spending', () => {
+  at(dec27);
+  fireEvent.click(screen.getByRole('button', { name: 'Earlier month' }));
+  goTo(14);
+  const snapshot = slider().getAttribute('aria-valuetext');
+  expect(snapshot).toMatch(/^Nov 14:/);
+  fireEvent.click(screen.getByRole('link', { name: 'Spending' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Dashboard' }));
+  expect(slider()).toHaveAttribute('aria-valuetext', snapshot);
+});
+
+const hold = (paper: Element) => {
+  vi.spyOn(document.querySelector('.time-track')!, 'getBoundingClientRect')
+    .mockReturnValue({ left: 40, width: 260 } as DOMRect);
+  const send = (type: string, dx: number, dy = 0) => fireEvent(paper, new PointerEvent(type, {
+    pointerType: 'touch', isPrimary: true, pointerId: 7, bubbles: true, clientX: 120 + dx, clientY: 305 + dy,
+  }));
+  send('pointerdown', 0);
+  return send;
+};
+
+it('holds the same grocery bill through slot changes and days before it arrived', () => {
+  at(dec27);
+  const grocery = screen.getByRole('button', { name: /Grocery shopping.*98%/ });
+  const send = hold(grocery);
+  for (const dx of [-8, -16, -32, -60, -100, -32, -16, -60]) {
+    send('pointermove', dx);
+    expect(grocery).toHaveAttribute('data-held');
+    expect(grocery.style.transform).toContain(`translate3d(${dx}px,0px,0)`);
+    expect(slider()).toHaveValue(String(Math.round(26 + dx / 10)));
+  }
+  expect(grocery).toHaveTextContent('Still to come');
+  send('pointerup', -60);
+  expect(grocery).not.toHaveAttribute('data-held');
+  expect(grocery).toHaveAttribute('data-dropping');
+  expect(grocery.style.transform).toBe('');
+  expect(grocery).toHaveAttribute('data-slot', '2');
+});
+
+it('stamps a held bill and lifts the stamp on reversal before releasing it onto the pile', () => {
+  at(dec27);
+  goTo(14);
+  const bill = document.querySelector<HTMLElement>('.paper[data-slot="0"]')!;
+  const send = hold(bill);
+  send('pointermove', 30);
+  expect(bill).toHaveClass('is-covered');
+  expect(bill).toHaveAttribute('data-held');
+  send('pointermove', 0);
+  expect(bill).not.toHaveClass('is-covered');
+  expect(bill).toHaveAttribute('data-held');
+  send('pointermove', 90);
+  send('pointerup', 90);
+  expect(bill).not.toHaveAttribute('data-held');
+  expect(bill).toHaveClass('is-covered');
+});
+
+it('keeps the held sheet mounted outside a long list window and before its first bill', () => {
+  at(dec27);
+  const bills = Array.from({ length: 50 }, (_, i) => ({
+    id: String(i), description: `Lunch ${i}`, category: 'food' as const, date: '2026-12-14', amount: 20,
+  }));
+  act(() => { store.dispatch(setExpenses(bills)); });
+  const bill = document.querySelector<HTMLElement>('.paper[data-slot="0"]')!;
+  const send = hold(bill);
+  send('pointermove', -160);
+  expect(headline()).toHaveTextContent('No bills yet');
+  expect(bill).toBeInTheDocument();
+  expect(bill).toHaveAttribute('data-held');
+  expect(bill).toHaveTextContent('Still to come');
+  send('pointermove', 0);
+  expect(bill).toHaveAttribute('data-slot', '0');
+  send('pointerup', 0);
+  expect(bill).not.toHaveAttribute('data-held');
+});
+
+it('does not keep a preview date when a thumb turns a press into a scroll', () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  at(dec27);
+  expect(slider()).toHaveValue('23');
+  const bill = document.querySelector('.paper[data-slot="0"]')!;
+  const send = hold(bill);
+  send('pointermove', -10, -50);
+  send('pointercancel', -20, -70);
+  act(() => vi.advanceTimersByTime(1500));
+  expect(bill).not.toHaveAttribute('data-held');
+  expect(slider()).toHaveValue('26');
+});
+
+it('keeps the live region silent while rolling to today', () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  at(dec27);
+  const apple = store.getState().portfolio.holdings.filter(h => h.symbol === 'AAPL');
+  act(() => { store.dispatch(setHoldings(apple)); });
+  const reading = document.querySelector('.reading');
+  expect(reading).toHaveTextContent('to cover all bills');
+  expect(reading).toHaveAttribute('aria-live', 'off');
+  for (let i = 0; i < 4; i++) act(() => vi.advanceTimersByTime(300));
+  expect(reading).toHaveAttribute('aria-live', 'polite');
 });

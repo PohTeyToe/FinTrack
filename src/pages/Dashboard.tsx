@@ -9,7 +9,7 @@ import { PortfolioChart } from '../components/charts';
 import { PortfolioSummary, HoldingsList, AddStockModal } from '../components/portfolio';
 import { WatchPreview } from '../components/watchlist';
 import { ExpenseList } from '../components/spending';
-import MonthCovered from '../components/covered/MonthCovered';
+import MonthCovered, { DashboardProps } from '../components/covered/MonthCovered';
 
 const Portfolio = ({ through }: { through: string }) => {
   const [timeRange, setTimeRange] = useState<TimeRange>('1Y');
@@ -55,10 +55,10 @@ const Portfolio = ({ through }: { through: string }) => {
   );
 };
 
-const Dashboard = ({ opening }: { opening: boolean }) => (
+const Dashboard = (props: DashboardProps) => (
   <>
     <h1 className="sr-only">Dashboard</h1>
-    <MonthCovered opening={opening}>{date => <Portfolio through={date} />}</MonthCovered>
+    <MonthCovered {...props}>{date => <Portfolio through={date} />}</MonthCovered>
   </>
 );
 

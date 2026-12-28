@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, ReactNode, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, MutableRefObject, ReactNode, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useLocation } from 'react-router-dom';
 import { RootState } from '../../store/store';
@@ -23,8 +23,13 @@ const Arrow = ({ back = false }) => (
   </svg>
 );
 
-/** Drag through a month to see which expenses the holdings' gain covers */
-const MonthCovered = ({ opening, children }: { opening: boolean; children: (date: string) => ReactNode }) => {
+export interface DashboardProps {
+  opening: boolean;
+  calendar: MutableRefObject<{ month: string | null; day: number | null }>;
+}
+
+/** Drag through a month to see which bills the holdings' gain covers */
+const MonthCovered = ({ opening, calendar, children }: DashboardProps & { children: (date: string) => ReactNode }) => {
   const { hash } = useLocation();
   const portfolio = hash === '#holdings';
   const holdingsLink = useRef<HTMLAnchorElement>(null);
@@ -44,7 +49,7 @@ const MonthCovered = ({ opening, children }: { opening: boolean; children: (date
     return all.slice(0, Math.max(FEWEST_MONTHS, oldest + 1));
   }, [today, expenses, closes]);
 
-  const [chosenMonth, setChosenMonth] = useState<string | null>(null);
+  const [chosenMonth, setChosenMonth] = useState(calendar.current.month);
   const back = chosenMonth && months.includes(chosenMonth) ? months.indexOf(chosenMonth) : 0;
   const month = months[back];
   const { items, days, base } = useMemo(
@@ -52,7 +57,10 @@ const MonthCovered = ({ opening, children }: { opening: boolean; children: (date
     [expenses, closes, month, today]
   );
 
-  const [chosenDay, setChosenDay] = useState<number | null>(null);
+  const [chosenDay, setChosenDay] = useState(calendar.current.day);
+  useEffect(() => {
+    calendar.current = { month: chosenMonth, day: chosenDay };
+  }, [calendar, chosenMonth, chosenDay]);
   const [picked, setPicked] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const [panel, setPanel] = useState<'bills' | 'rule' | null>(null);
@@ -70,11 +78,10 @@ const MonthCovered = ({ opening, children }: { opening: boolean; children: (date
     if (preview === null) return;
     const timer = setTimeout(() => setPreview(preview < last ? preview + 1 : null), 300);
     const interrupt = (event: Event) => {
+      // The scrubber resolves a press into a pull, tap or vertical scroll.
+      if (event.type === 'pointerdown' && event.target instanceof Element &&
+          event.target.closest('.paper-wall, .time-chart')) return;
       clearTimeout(timer);
-      // A grab continues from the day under the hand. Other actions use today's data.
-      if (event.target instanceof Element && event.target.closest('.paper-wall, .time-chart')) {
-        setChosenDay(preview);
-      }
       setPreview(null);
     };
     const events = ['pointerdown', 'keydown', 'wheel', 'click'];
@@ -110,6 +117,14 @@ const MonthCovered = ({ opening, children }: { opening: boolean; children: (date
     if (portfolio) return enterHoldings();
   }, [portfolio]);
 
+  const press = () => {
+    setPlaying(false);
+    if (preview === null) return;
+    setChosenDay(preview);
+    setPreview(null);
+    // A canceled touch was a scroll. It must not select a historical date.
+    return () => setChosenDay(null);
+  };
   const goToDay = (next: number) => {
     setPreview(null);
     setPlaying(false);
@@ -164,16 +179,16 @@ const MonthCovered = ({ opening, children }: { opening: boolean; children: (date
             </Link>
           </div>
 
-          <DayStrip key={month} rolling={preview !== null} days={days} index={index} onChange={goToDay} onPress={() => setPlaying(false)} marked={selection?.expense.date}>
-            {day.arrived > 0 ? (
-              <PaperWall items={items} days={days} index={index} picked={picked} onPick={pick} showBills={showBills} />
-            ) : (
-              <div className="empty-slip">
-                {items.length > 0 && <p>First bill on {shortDay(items[0].expense.date)}</p>}
-                <Link to={`/spending?month=${month}`} className="link">Add a bill</Link>
-              </div>
-            )}
-            <div className="reading" aria-live="polite">
+          <DayStrip key={month} rolling={preview !== null} days={days} index={index} onChange={goToDay} onPress={press} marked={selection?.expense.date}>
+            <PaperWall items={items} days={days} index={index} picked={picked} onPick={pick} showBills={showBills}>
+              {!day.arrived && (
+                <div className="empty-slip">
+                  {items.length > 0 && <p>First bill on {shortDay(items[0].expense.date)}</p>}
+                  <Link to={`/spending?month=${month}`} className="link">Add a bill</Link>
+                </div>
+              )}
+            </PaperWall>
+            <div className="reading" aria-live={preview === null ? 'polite' : 'off'}>
               {selection ? (
                 <button onClick={() => {
                   setPicked(null);
