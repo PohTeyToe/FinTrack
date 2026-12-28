@@ -41,7 +41,7 @@ describe('Spending month selector', () => {
     vi.setSystemTime(new Date(2024, 2, 31, 10));
     renderSpending([]);
     selectMonth('2024-02');
-    fireEvent.click(screen.getByText(/Add your first expense/));
+    fireEvent.click(screen.getByText(/Add your first bill/));
     expect(screen.getByLabelText('Date')).toHaveValue('2024-02-29');
   });
 
@@ -58,12 +58,12 @@ describe('Spending month selector', () => {
 
   it('lists only the selected month, matching the count', () => {
     renderSpending(expenses);
-    expect(screen.getByText('1 transaction')).toBeInTheDocument();
+    expect(screen.getByText('1 bill')).toBeInTheDocument();
     expect(screen.getByText('December lunch')).toBeInTheDocument();
     expect(screen.queryByText('November power')).toBeNull();
 
     selectMonth('2026-11');
-    expect(screen.getByText('1 transaction')).toBeInTheDocument();
+    expect(screen.getByText('1 bill')).toBeInTheDocument();
     expect(screen.getByText('November power')).toBeInTheDocument();
     expect(screen.queryByText('December lunch')).toBeNull();
   });
@@ -71,14 +71,14 @@ describe('Spending month selector', () => {
   it('says so when the selected month is empty', () => {
     renderSpending(expenses);
     selectMonth('2026-10');
-    expect(screen.getByText('0 transactions')).toBeInTheDocument();
-    expect(screen.getByText('No expenses in the selected month')).toBeInTheDocument();
+    expect(screen.getByText('0 bills')).toBeInTheDocument();
+    expect(screen.getByText('No bills in the selected month')).toBeInTheDocument();
   });
 
   it('lists every expense under all months, including older ones', () => {
     renderSpending(expenses);
     selectMonth('all');
-    expect(screen.getByText('3 transactions')).toBeInTheDocument();
+    expect(screen.getByText('3 bills')).toBeInTheDocument();
     expect(screen.getByText('December lunch')).toBeInTheDocument();
     expect(screen.getByText('Old dinner')).toBeInTheDocument();
   });
@@ -90,7 +90,7 @@ describe('Spending month selector', () => {
   ])('with %s selected, an expense added for %s is shown under %s', (selected, date, shown) => {
     renderSpending(expenses);
     selectMonth(selected);
-    fireEvent.click(screen.getByRole('button', { name: 'Add Expense' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add bill' }));
     fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '5' } });
     fireEvent.change(screen.getByPlaceholderText(/^e\.g\./), { target: { value: 'New one' } });
     fireEvent.change(document.querySelector('input[type="date"]')!, { target: { value: date } });
@@ -116,7 +116,7 @@ describe('Spending month selector', () => {
 
 it('keeps keyboard focus inside the expense dialog', () => {
   renderSpending(expenses);
-  const open = screen.getByRole('button', { name: 'Add Expense' });
+  const open = screen.getByRole('button', { name: 'Add bill' });
   open.focus();
   // Only a modal dialog keeps focus inside, and jsdom can't tell the two apart
   const showModal = vi.spyOn(HTMLDialogElement.prototype, 'showModal');
@@ -133,7 +133,7 @@ it('keeps keyboard focus inside the expense dialog', () => {
 
 it('keeps the form open when a text selection ends outside it', () => {
   renderSpending(expenses);
-  fireEvent.click(screen.getByRole('button', { name: 'Add Expense' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add bill' }));
   const dialog = screen.getByRole('dialog');
 
   // The browser reports the click on the dialog when the press and release are on different elements

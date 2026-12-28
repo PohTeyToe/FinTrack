@@ -18,12 +18,12 @@ describe('PortfolioChart', () => {
     expect(container).toBeTruthy();
   });
 
-  it('displays the current portfolio value', () => {
+  it('keeps the latest value available on the slider without repeating the totals', () => {
     render(
       <PortfolioChart data={mockData} timeRange="1M" onTimeRangeChange={vi.fn()} />
     );
-    // Last value in the data set is $10,300
-    expect(screen.getByText('$10,300.00')).toBeInTheDocument();
+    expect(screen.queryByText('$10,300.00')).toBeNull();
+    expect(screen.getByRole('slider')).toHaveAttribute('aria-valuetext', 'Dec 5, 2025: $10,300.00');
   });
 
   it('renders all time range buttons', () => {
@@ -105,5 +105,7 @@ it('uses the same calendar month for the mini chart as the portfolio', async () 
 
 it('names the year of the day it shows', () => {
   const { container } = render(<PortfolioChart data={mockData} timeRange="1Y" onTimeRangeChange={vi.fn()} />);
-  expect(container.querySelector('.strip-knob')).toHaveTextContent('Dec 5, 2025 $10,300.00');
+  expect(container.querySelector('.strip-knob')).toHaveTextContent('Dec 5, 2025');
+  fireEvent.change(screen.getByRole('slider'), { target: { value: '2' } });
+  expect(container.querySelector('.strip-knob')).toHaveTextContent('Dec 3, 2025 $10,200.00');
 });

@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { useSelector } from 'react-redux';
+import { RootState } from '../store/store';
+import { shortDay } from '../utils/shortDay';
 import { Link } from 'react-router-dom';
 import { TimeRange } from '../types';
 import { useCovers, usePortfolioHistory } from '../hooks/usePortfolio';
@@ -6,24 +9,19 @@ import { PortfolioChart } from '../components/charts';
 import { PortfolioSummary, HoldingsList, AddStockModal } from '../components/portfolio';
 import { WatchPreview } from '../components/watchlist';
 import { ExpenseList } from '../components/spending';
-import MonthCovered from '../components/covered/MonthCovered';
+import MonthCovered, { DashboardProps } from '../components/covered/MonthCovered';
 
-const Dashboard = () => {
+const Portfolio = ({ through }: { through: string }) => {
   const [timeRange, setTimeRange] = useState<TimeRange>('1Y');
   const [isAddStockModalOpen, setIsAddStockModalOpen] = useState(false);
   const historicalData = usePortfolioHistory(timeRange);
-  const covers = useCovers();
+  const expenses = useSelector((state: RootState) => state.expenses.expenses);
+  const recent = expenses.filter(bill => bill.date <= through);
+  const covers = useCovers(through);
 
   return (
     <>
-      <h1 className="sr-only">Dashboard</h1>
-      <div className="bg-table">
-        <div className="page">
-          <MonthCovered />
-        </div>
-      </div>
-
-      <div className="page space-y-14 pb-20 pt-12">
+      <div className="space-y-12">
         <PortfolioSummary />
 
         <HoldingsList onAddStock={() => setIsAddStockModalOpen(true)} />
@@ -44,10 +42,10 @@ const Dashboard = () => {
           </section>
           <section>
             <div className="mb-3 flex items-baseline justify-between">
-              <h2 className="display text-2xl sm:text-3xl">Recent expenses</h2>
+              <h2 className="display text-2xl sm:text-3xl">Bills through {shortDay(through)}</h2>
               <Link to="/spending" className="link shrink-0 whitespace-nowrap text-sm">View all →</Link>
             </div>
-            <ExpenseList limit={2} showDelete={false} covers={covers} />
+            <ExpenseList expenses={recent} limit={2} showDelete={false} covers={covers} />
           </section>
         </div>
       </div>
@@ -56,5 +54,12 @@ const Dashboard = () => {
     </>
   );
 };
+
+const Dashboard = (props: DashboardProps) => (
+  <>
+    <h1 className="sr-only">Dashboard</h1>
+    <MonthCovered {...props}>{date => <Portfolio through={date} />}</MonthCovered>
+  </>
+);
 
 export default Dashboard;

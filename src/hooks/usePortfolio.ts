@@ -71,11 +71,12 @@ export function useCloses() {
 }
 
 /** Which expenses the holdings' gain covered, by id */
-export function useCovers() {
+export function useCovers(through?: string) {
   const expenses = useSelector((state: RootState) => state.expenses.expenses);
   const closes = useCloses();
   const today = useToday();
-  return useMemo(() => coverEach(expenses, closes, today), [expenses, closes, today]);
+  const end = through ?? today;
+  return useMemo(() => coverEach(expenses, closes, end), [expenses, closes, end]);
 }
 
 /**

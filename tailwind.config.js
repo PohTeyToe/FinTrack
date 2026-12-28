@@ -7,14 +7,13 @@ export default {
       colors: {
         ink: '#1a1446',
         muted: '#5b5680',
-        rule: '#e6d8d0',
-        wash: '#fbeee4',
-        page: '#fff5ec',
+        rule: '#cfdbec',
+        wash: '#e2edfa',
+        page: '#eff6ff',
         paper: '#ffffff',
-        table: '#ff6a3d',
+        table: '#b1d9ff',
         gain: '#0a7446',
         loss: '#c1261b',
-        stamp: '#900b05',
       },
       fontFamily: {
         sans: ['Archivo', 'Arial', 'sans-serif'],

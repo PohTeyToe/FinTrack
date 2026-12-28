@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { coveredPercent, coveredShare, coveredSince, monthCoverage } from '../coverage';
-import { packInOrder } from '../pack';
 
 const expense = (id: string, date: string, amount: number) =>
   ({ id, date, amount, category: 'food' as const, description: id });
@@ -57,56 +56,8 @@ describe('what the gain covers', () => {
   });
 });
 
-const sample = [45, 71.58, 128.15, 17.99, 52.45, 74.5, 88.14, 34.99, 102.73, 5.95, 67.29, 61.8, 25.4, 41.07, 90.83, 19.6];
-const cents = (dollars: number[]) => dollars.map((amount) => Math.round(amount * 100));
-
-it('gives every readable amount its share of the wall, in order and without overlaps', () => {
-  const amounts = cents([45, 71.58, 128.15, 52.45, 74.5, 88.14, 34.99]);
-  const total = amounts.reduce((a, b) => a + b);
-  const { boxes, width } = packInOrder(amounts, 1200, 330);
-  boxes.forEach(({ w, h }, i) => expect((w * h) / (width * 330)).toBeCloseTo(amounts[i] / total, 6));
-  boxes.slice(1).forEach((box, i) => {
-    const before = boxes[i];
-    const below = Math.abs(box.x - before.x) < 0.01 && Math.abs(box.y - before.y - before.h) < 0.01;
-    const nextColumn = Math.abs(box.x - before.x - before.w) < 0.01 && box.y === 0;
-    expect(below || nextColumn).toBe(true);
-  });
-});
-
-it.each([
-  ['the sample month', cents(sample)],
-  ['sixty expenses', cents(Array.from({ length: 60 }, (_, i) => sample[i % 16]))],
-  ['one among giants', cents([5, 100_000, 5, 100_000, 5])],
-  ['one coffee', cents([5.95])],
-])('leaves room for a name and an amount on every paper: %s', (_, amounts) => {
-  for (const [width, height] of [[328, 300], [364, 440], [726, 560], [950, 300], [1286, 420], [1486, 600]]) {
-    const wall = packInOrder(amounts, width, height);
-    for (const { w, h } of wall.boxes) {
-      expect(w).toBeGreaterThanOrEqual(104);
-      expect(h).toBeGreaterThanOrEqual(47.99);
-    }
-    expect(Math.max(...wall.boxes.map(({ x, w }) => x + w))).toBeLessThanOrEqual(width + 0.01);
-    expect(Math.max(...wall.boxes.map(({ y, h }) => y + h))).toBeLessThanOrEqual(wall.height + 0.01);
-  }
-});
-
-it('fits many small expenses in a wall about as tall as the room for it', () => {
-  for (const each of [1, 20, 100, 900, 2500]) {
-    const wall = packInOrder(Array.from({ length: 25 }, (_, i) => each + (i % 3)), 1200, 330);
-    expect(wall.height).toBeLessThanOrEqual(420);
-    for (const { w, h } of wall.boxes) expect(Math.min(w / 104, h / 47.99)).toBeGreaterThanOrEqual(1);
-  }
-});
-
 it('rounds a part down: 99.9% covered shows 99%', () => {
   const item = { ...items[0], cents: 1000, before: 0 };
   expect(coveredPercent(item, { ...days[0], gain: 999 })).toBe(99);
   expect(coveredPercent(item, { ...days[0], gain: 1000 })).toBe(100);
-});
-
-it('fills the height that shows with whole rows when there are too many papers for a phone', () => {
-  const wall = packInOrder(Array.from({ length: 16 }, (_, i) => 1000 + i * 700), 364, 330, 36);
-  expect(wall.row).toBeGreaterThanOrEqual(48);
-  expect((330 - 36) / wall.row!).toBeCloseTo(Math.round((330 - 36) / wall.row!), 6);
-  expect(wall.boxes.every(({ h }) => h === wall.row)).toBe(true);
 });

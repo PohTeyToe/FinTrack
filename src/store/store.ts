@@ -29,9 +29,6 @@ let month = currentMonth();
 // Day its sample expenses run to
 let sampleDay = toDayString(new Date());
 
-/** The day the sample expenses on screen run to, to tell them from the visitor's own changes */
-export const sampledUntil = () => sampleDay;
-
 // ---------- Steps ----------
 
 /** Puts the sample data back */

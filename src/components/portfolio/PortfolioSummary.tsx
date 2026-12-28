@@ -1,10 +1,13 @@
 import { CSSProperties } from 'react';
+import { useTradingDay } from '../../hooks/useTradingDay';
+import { shortDay } from '../../utils/shortDay';
 import { usePortfolioSummary } from '../../hooks/usePortfolio';
 import { formatCurrency, formatPercent, formatChange, getChangeColor } from '../../utils/formatters';
 
 /** The four totals, with a bar that shows how the first is made of the other two */
 const PortfolioSummary = () => {
   const { totalValue, totalCost, totalGain, totalGainPercent, dailyChange, dailyChangePercent } = usePortfolioSummary();
+  const { date } = useTradingDay();
   const widest = Math.max(totalValue, totalCost) || 1;
   const kept = (Math.min(totalValue, totalCost) / widest) * 100;
 
@@ -12,6 +15,7 @@ const PortfolioSummary = () => {
   const figure = 'mt-1 text-xl font-extrabold narrow sm:text-3xl';
   return (
     <section aria-label="Portfolio totals" className="receipt">
+      <h2 className="display mb-4 text-2xl">Latest prices · {shortDay(date)}</h2>
       <div className="totals">
         <div style={{ '--chars': value.length } as CSSProperties}>
           <p className="text-sm font-semibold text-muted sm:text-base">Total Value</p>

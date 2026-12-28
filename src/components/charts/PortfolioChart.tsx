@@ -45,7 +45,7 @@ const PortfolioChart = ({ data, timeRange, onTimeRangeChange }: PortfolioChartPr
   const low = Math.min(...values) - room;
   const high = Math.max(...values) + room;
 
-  const knob = `${formatDate(point.date)}  ${formatCurrency(point.value)}`;
+  const knob = chosen === null ? formatDate(point.date) : `${formatDate(point.date)}  ${formatCurrency(point.value)}`;
 
   // As many dates as fit a phone, both ends included
   const marks = Math.min(5, data.length);
@@ -56,12 +56,9 @@ const PortfolioChart = ({ data, timeRange, onTimeRangeChange }: PortfolioChartPr
     <div>
       <div className="mb-5 mt-2 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div>
-          <div className="flex flex-wrap items-baseline gap-x-3">
-            <p className="narrow text-3xl font-extrabold">{formatCurrency(last.value)}</p>
-            <p className={`font-bold ${percentChange >= 0 ? 'text-gain' : 'text-loss'}`}>
-              {formatPercent(percentChange)} {RANGE_LABELS[timeRange]}
-            </p>
-          </div>
+          <p className={`font-bold ${percentChange >= 0 ? 'text-gain' : 'text-loss'}`}>
+            {formatPercent(percentChange)} {RANGE_LABELS[timeRange]}
+          </p>
           <p className="mt-1 text-muted">
             {formatCurrency(first.value)} on {formatDate(first.date)}. Current shares at past sample prices.
           </p>

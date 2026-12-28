@@ -88,7 +88,7 @@ describe('expense dates in Toronto', () => {
     expect(dateInput.value).toBe('2026-12-25');
     expect(dateInput.max).toBe('2026-12-25');
     fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '10' } });
-    fireEvent.click(screen.getByText('Add Expense'));
+    fireEvent.click(screen.getByText('Add bill'));
     expect(store.getState().expenses.expenses[0].date).toBe('2026-12-25');
     expect(dateInput.value).toBe('2026-12-25');
   });
@@ -116,11 +116,11 @@ describe('expense date box', () => {
 
     // Clicked, because fireEvent.submit would skip the form's own checks
     fireEvent.change(dateInput, { target: { value: badDate } });
-    fireEvent.click(screen.getByText('Add Expense'));
+    fireEvent.click(screen.getByText('Add bill'));
     expect(store.getState().expenses.expenses).toEqual([]);
 
     fireEvent.change(dateInput, { target: { value: '2024-02-10' } });
-    fireEvent.click(screen.getByText('Add Expense'));
+    fireEvent.click(screen.getByText('Add bill'));
     expect(store.getState().expenses.expenses.map((e) => e.date)).toEqual(['2024-02-10']);
   });
 });
