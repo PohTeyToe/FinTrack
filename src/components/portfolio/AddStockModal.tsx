@@ -4,7 +4,7 @@ import { addHolding } from '../../store/portfolioSlice';
 import { books, RootState } from '../../store/store';
 import { holdingTotals, quoteOf, SAMPLE_STOCKS, SampleStock } from '../../data/sampleData';
 import { formatChange, formatCurrency } from '../../utils/formatters';
-import { Modal, Input, Button, StockPicker } from '../common';
+import { Modal, Input, Button, StartsOwn, StockPicker } from '../common';
 import { addToWatchlist } from '../../store/watchlistSlice';
 import { useBook, useOwn } from '../../hooks/useOwn';
 
@@ -61,6 +61,7 @@ const AddStockForm = ({ onClose, symbol }: Omit<AddStockModalProps, 'isOpen'>) =
 
   return (
     <form onSubmit={handleSubmit}>
+      {example && <StartsOwn />}
       <div className={`form-slip ${tone ?? ''}`}>
         <StockPicker selected={stock} onSelect={handleSelect} />
 

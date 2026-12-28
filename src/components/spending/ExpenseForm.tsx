@@ -3,8 +3,8 @@ import { useDispatch } from 'react-redux';
 import { addExpense } from '../../store/expensesSlice';
 import { ExpenseCategory, CATEGORY_CONFIG } from '../../types';
 import { formatCurrency, toDayString } from '../../utils/formatters';
-import { Input, Button, Slip } from '../common';
-import { useOwn } from '../../hooks/useOwn';
+import { Input, Button, Slip, StartsOwn } from '../common';
+import { useBook, useOwn } from '../../hooks/useOwn';
 
 interface ExpenseFormProps {
   initialDate?: string;
@@ -17,6 +17,7 @@ const MAX_AMOUNT = 100_000;
 const ExpenseForm = ({ initialDate, onSuccess }: ExpenseFormProps) => {
   const dispatch = useDispatch();
   const own = useOwn();
+  const example = useBook() === 'example';
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState<ExpenseCategory>('other');
   const [description, setDescription] = useState('');
@@ -51,6 +52,7 @@ const ExpenseForm = ({ initialDate, onSuccess }: ExpenseFormProps) => {
 
   return (
     <form onSubmit={handleSubmit}>
+      {example && <StartsOwn />}
       {/* The slip being filled in turns into the paper of its category */}
       <div className={`form-slip tone-${category}`}>
         <Input

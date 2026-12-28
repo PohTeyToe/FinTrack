@@ -52,26 +52,33 @@ export const Card = ({ title, note, onClose, onHeight, children }: {
 };
 
 /** A number you can type or step, answered while it changes and kept when it is done */
-const Stepper = ({ label, value, step, min, max, prefix, onTry, onKeep }: {
+const Stepper = ({ label, value, step, min, max, prefix, onTry, onKeep, onDrop }: {
   label: string; value: number; step: number; min: number; max: number; prefix?: string; onTry: (value: number) => void; onKeep: (value: number) => void;
+  /** Typing ended without a number to keep: back to what it was before */
+  onDrop: (before: number) => void;
 }) => {
   const [text, setText] = useState<string | null>(null);
+  // Closing in the middle of typing drops what was typed
+  const before = useRef<number | null>(null);
+  const drop = useRef(onDrop);
+  drop.current = onDrop;
+  useEffect(() => () => { if (before.current !== null) drop.current(before.current); }, []);
   const read = (t: string) => { const n = Number(t); return t.trim() && n >= min && n <= max ? n : null; };
   const shown = text ?? (prefix ? value.toFixed(2) : String(value));
   const keep = () => {
     if (text === null) return;
-    const next = read(text);
-    setText(null);
-    if (next !== null) onKeep(next); else onTry(value);
+    const next = read(text), was = before.current ?? value;
+    setText(null); before.current = null;
+    if (next !== null) onKeep(next); else onDrop(was);
   };
-  const by = (sign: number) => { setText(null); onKeep(Math.min(max, Number((value + sign * step).toFixed(3)))); };
+  const by = (sign: number) => { setText(null); before.current = null; onKeep(Math.min(max, Number((value + sign * step).toFixed(3)))); };
   return (
     <div className="tower-stepper">
       <button type="button" aria-label={`Less, ${label}`} onClick={() => by(-1)} disabled={value - step < min}>−</button>
       <label>
         {prefix && <span aria-hidden="true">{prefix}</span>}
         <input aria-label={label} inputMode="decimal" value={shown} style={{ width: `${Math.max(2, shown.length) + 0.4}ch` }}
-          onChange={(event) => { setText(event.target.value); const next = read(event.target.value); if (next !== null) onTry(next); }}
+          onChange={(event) => { before.current ??= value; setText(event.target.value); const next = read(event.target.value); if (next !== null) onTry(next); }}
           onFocus={(event) => event.target.select()} onBlur={keep}
           onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); keep(); } }} />
       </label>
@@ -130,6 +137,7 @@ export const BillCard = ({ scene, expense, onClose, onHeight }: { scene: Scene; 
     <Card title={bill.what} note={shortDay(bill.date)} onClose={onClose} onHeight={onHeight}>
       <Stepper label="Amount" prefix="$" value={cents / 100} step={cents >= 100_000 ? 100 : cents >= 10_000 ? 10 : cents >= 2_000 ? 5 : 1} min={0.01} max={MOST_AMOUNT}
         onTry={(value) => scene.draft(bill.id, Math.round(value * 100))}
+        onDrop={() => scene.draft(bill.id, null)}
         onKeep={(value) => {
           scene.draft(bill.id, null);
           if (Math.round(value * 100) !== bill.cents) announce(`${bill.what} is ${formatCurrency(value)} now.`, () => dispatch(updateExpense({ ...expense, amount: Math.round(value * 100) / 100 })));
@@ -177,10 +185,11 @@ export const StockCard = ({ scene, holding, onClose, onHeight }: { scene: Scene;
       <div className="tower-row">
         <Stepper label="Shares" value={scene.sharesOf(i)} step={1} min={0.001} max={MOST_SHARES}
           onTry={(value) => scene.tryShares(stock.symbol, value)}
+          onDrop={(before) => scene.tryShares(stock.symbol, before)}
           onKeep={(value) => {
             const shares = Number(value.toFixed(3));
-            if (shares === holding.shares) scene.tryShares(stock.symbol, shares);
-            else announce(`${shares} ${stock.name} ${shares === 1 ? 'share' : 'shares'} now.`, () => dispatch(updateHolding({ ...holding, shares })));
+            scene.tryShares(stock.symbol, shares);
+            if (shares !== holding.shares) announce(`${shares} ${stock.name} ${shares === 1 ? 'share' : 'shares'} now.`, () => dispatch(updateHolding({ ...holding, shares })));
           }} />
         <span>shares</span>
       </div>
@@ -199,12 +208,16 @@ export const StockCard = ({ scene, holding, onClose, onHeight }: { scene: Scene;
   );
 };
 
-const Fresh = () => (useBook() === 'example' ? <p className="tower-fresh">Starts a page of your own. The example stays.</p> : null);
+/** Before the first thing of one's own: what happens to the example, and that nobody has to */
+const Fresh = () => (
+  <p className="tower-fresh"><b>This starts your own page.</b> The example steps aside and stays. You can go back to it at any time.</p>
+);
 const USUAL = ['Rent', 'Groceries', 'Phone', 'Internet', 'Gym'];
 
 export const AddBill = ({ today, onAdded, onClose, onHeight }: { today: string; onAdded: (date: string) => void; onClose: () => void; onHeight: (h: number) => void }) => {
   const dispatch = useDispatch();
   const own = useOwn();
+  const example = useBook() === 'example';
   const [what, setWhat] = useState('');
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(today);
@@ -221,8 +234,8 @@ export const AddBill = ({ today, onAdded, onClose, onHeight }: { today: string; 
     first.current?.focus({ preventScroll: true });
   };
   return (
-    <Card title="Add a bill" onClose={onClose} onHeight={onHeight}>
-      <Fresh />
+    <Card title={example ? 'Your first bill' : 'Add a bill'} onClose={onClose} onHeight={onHeight}>
+      {example && <Fresh />}
       <form onSubmit={submit}>
         <div className="tower-picks">
           {USUAL.map((name) => <button type="button" key={name} aria-pressed={what === name} onClick={() => setWhat(name)}>{name}</button>)}
@@ -233,7 +246,7 @@ export const AddBill = ({ today, onAdded, onClose, onHeight }: { today: string; 
           <label>Day<input type="date" min="2000-01-01" max={today} value={date} onChange={(event) => setDate(event.target.value)} required /></label>
         </div>
         {high && <p role="alert">Up to {formatCurrency(MOST_AMOUNT)}.</p>}
-        <button className="tower-go" disabled={!good}>Drop it on the pile</button>
+        <button className="tower-go" disabled={!good}>{example ? 'Start my page with it' : 'Drop it on the pile'}</button>
       </form>
     </Card>
   );
@@ -242,6 +255,7 @@ export const AddBill = ({ today, onAdded, onClose, onHeight }: { today: string; 
 export const AddStock = ({ held, onAdded, onClose, onHeight }: { held: Holding[]; onAdded: () => void; onClose: () => void; onHeight: (h: number) => void }) => {
   const dispatch = useDispatch();
   const own = useOwn();
+  const example = useBook() === 'example';
   const [symbol, setSymbol] = useState<string | null>(null);
   const [text, setText] = useState('10');
   const stock = SAMPLE_STOCKS.find((s) => s.symbol === symbol);
@@ -249,8 +263,8 @@ export const AddStock = ({ held, onAdded, onClose, onHeight }: { held: Holding[]
   const good = Boolean(stock) && shares >= 0.001 && shares + had <= MOST_SHARES;
   const names = towerStocks(SAMPLE_STOCKS.map((s) => ({ ...quoteOf(s), id: s.symbol, shares: 0, avgCost: 0 })));
   return (
-    <Card title="Add a stock" onClose={onClose} onHeight={onHeight}>
-      <Fresh />
+    <Card title={example ? 'Your first stock' : 'Add a stock'} onClose={onClose} onHeight={onHeight}>
+      {example && <Fresh />}
       <form onSubmit={(event) => {
         event.preventDefault();
         if (!good || !stock) return;
@@ -266,7 +280,7 @@ export const AddStock = ({ held, onAdded, onClose, onHeight }: { held: Holding[]
         </div>
         <div className="tower-fields">
           <label>Shares<input type="number" inputMode="decimal" min="0.001" step="0.001" max={MOST_SHARES - had} value={text} onChange={(event) => setText(event.target.value)} /></label>
-          <button className="tower-go" disabled={!good}>Put it on the stack</button>
+          <button className="tower-go" disabled={!good}>{example ? 'Start my page' : 'Put it on the stack'}</button>
         </div>
       </form>
     </Card>

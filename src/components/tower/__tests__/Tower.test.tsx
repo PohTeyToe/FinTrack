@@ -53,7 +53,7 @@ it('says who paid what on any day, gains and losses included', () => {
   expect(said()).toBe('Everything so far is paid.');
   goToMonth('2026-10');
   expect(value()).toBe('Sat Oct 31: stocks +$750.62, spent $970.47, 12 of 18 expenses paid');
-  expect(said()).toBe('$219.85 is left to pay.');
+  expect(said()).toBe('$219.85 is still open.');
 });
 
 it('has to make up a loss before anything is paid', () => {
@@ -63,7 +63,7 @@ it('has to make up a loss before anything is paid', () => {
   goToMonth('2026-10');
   goTo(1);
   expect(value()).toBe('Thu Oct 1: stocks -$108.05, spent $45.00, 0 of 1 expense paid');
-  expect(said()).toBe('$153.05 is left to pay.');
+  expect(said()).toBe('$153.05 is still open.');
   fireEvent.click(screen.getByRole('link', { name: 'Holdings' }));
   expect(screen.getByText('Still to cover').nextElementSibling).toHaveTextContent('$153.05');
 });
@@ -79,7 +79,7 @@ it('lets the keyboard add shares, take a stock out and put it back', () => {
   at(dec27);
   fireEvent.keyDown(stock(/^Microsoft/), { key: 'Delete' });
   expect(stock(/^Microsoft/)).toHaveTextContent('taken out');
-  expect(said()).toBe('Without Microsoft: $380.50 left to pay.');
+  expect(said()).toBe('Without Microsoft: $380.50 open.');
   fireEvent.keyDown(stock(/^Microsoft/), { key: 'Delete' });
   fireEvent.keyDown(stock(/^Apple/), { key: 'ArrowUp' });
   expect(stock(/^Apple/)).toHaveTextContent('Apple, 16 shares');
@@ -137,10 +137,11 @@ it('becomes your own page with the first bill, keeps it over a new start, and le
   at(dec27);
   const example = store.getState().expenses.expenses;
   fireEvent.click(document.querySelectorAll('.tower-add')[1]);
-  expect(screen.getByText('Starts a page of your own. The example stays.')).toBeVisible();
+  // It says what happens to the example before anything happens
+  expect(within(screen.getByRole('dialog', { name: 'Your first bill' })).getByText(/The example steps aside and stays/)).toBeVisible();
   click('Rent');
   type('Amount in $', '12900');
-  click('Drop it on the pile');
+  click('Start my page with it');
   expect(value()).toBe('Sun Dec 27: stocks $0.00, spent $12,900.00, 0 of 1 expense paid');
   expect(said()).toBe('Now add a stock that pays for it.');
   click('Close');
@@ -169,7 +170,7 @@ it('does not carry what was tried on the example over to your own shares', () =>
   for (const name of ['Nvidia', 'Apple']) {
     fireEvent.click(within(screen.getByRole('group', { name: 'Stocks' })).getByRole('button', { name }));
     type('Shares', '60');
-    click('Put it on the stack');
+    click(/Start my page|Put it on the stack/);
   }
   expect(stock(/^Nvidia/)).toHaveTextContent('Nvidia, 60 shares, +$1,615.80');
   expect(stock(/^Apple/)).toHaveTextContent('Apple, 60 shares, +$');
@@ -179,8 +180,8 @@ it('takes the first own bill back together with the page it opened', () => {
   at(dec27);
   fireEvent.click(document.querySelectorAll('.tower-add')[1]);
   type('What for', 'Gym'); type('Amount in $', '30');
-  click('Drop it on the pile');
-  expect(screen.getByRole('status')).toHaveTextContent('Added Gym, $30.00. This is your own page now.');
+  click('Start my page with it');
+  expect(screen.getByRole('status')).toHaveTextContent('Added Gym, $30.00. The example is kept.');
   click('Undo');
   expect(books.open()).toBe('example');
   expect(value()).toContain('spent $927.47');
@@ -257,4 +258,77 @@ it.each([
   goToMonth(Array.from((month() as HTMLSelectElement).options).at(-1)!.value);
   click('How it works');
   expect(screen.getByText(/as tall as its gain since/)).toHaveTextContent(`since ${close}`);
+});
+
+it('keeps an undo on the page it belongs to', () => {
+  at(dec27);
+  fireEvent.click(document.querySelectorAll('.tower-add')[1]);
+  type('What for', 'Rent'); type('Amount in $', '900');
+  click('Start my page with it');
+  fireEvent.click(bill(/^Rent/));
+  click('Delete');
+  expect(screen.getByRole('status')).toHaveTextContent('Deleted Rent');
+  click('See the example');
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  expect(value()).toContain('spent $927.47');
+});
+
+it('drops an amount that was only typed when the card closes', () => {
+  at(dec27);
+  fireEvent.click(bill(/^Phone bill/));
+  const amount = screen.getByRole('textbox', { name: 'Amount' });
+  fireEvent.change(amount, { target: { value: '79' } });
+  expect(value()).toContain('spent $961.47');
+  fireEvent.keyDown(amount, { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(value()).toContain('spent $927.47');
+  fireEvent.click(stock(/^Apple/));
+  const shares = screen.getByRole('textbox', { name: 'Shares' });
+  fireEvent.change(shares, { target: { value: '99' } });
+  fireEvent.change(shares, { target: { value: 'abc' } });
+  fireEvent.blur(shares);
+  expect(stock(/^Apple/)).toHaveTextContent('Apple, 15 shares');
+});
+
+it('closes the card of a bill when the month it belongs to is left', () => {
+  at(dec27);
+  fireEvent.click(bill(/^Phone bill/));
+  goToMonth('2026-11');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(page()).not.toHaveAttribute('data-open');
+});
+
+it('puts a stock watched from the example on your own page, which then counts as yours', () => {
+  at(dec27, '/watchlist');
+  const example = store.getState().watchlist.items;
+  click('Add to Watchlist');
+  const form = within(screen.getByRole('dialog'));
+  expect(form.getByText(/The example steps aside and stays/)).toBeVisible();
+  fireEvent.change(form.getByLabelText('Search Stock'), { target: { value: 'jpm' } });
+  fireEvent.click(form.getByText('JPM'));
+  fireEvent.click(form.getByRole('button', { name: 'Add to Watchlist' }));
+  expect(books.open()).toBe('mine');
+  expect(store.getState().watchlist.items.map((i) => i.symbol)).toEqual(['JPM']);
+  click('See the example');
+  expect(store.getState().watchlist.items).toEqual(example);
+  expect(screen.getByRole('button', { name: 'See yours' })).toBeVisible();
+});
+
+it('reads out only the last word after a row of steps', () => {
+  vi.useFakeTimers();
+  at(dec27);
+  const heard = page().querySelector('[aria-live]')!;
+  act(() => { vi.advanceTimersByTime(1000); });
+  goTo(20); goTo(19); goTo(18);
+  expect(heard).toHaveTextContent('$71.38 is still open.');
+  act(() => { vi.advanceTimersByTime(700); });
+  expect(heard).toHaveTextContent('$132.19 is still open.');
+});
+
+it('has Holdings below the towers from the first moment of a direct visit', () => {
+  const tall: boolean[] = [];
+  const original = HTMLElement.prototype.focus;
+  HTMLElement.prototype.focus = function focus(...args) { if (this.id === 'holdings') tall.push(this.textContent!.includes('Total Value')); original.apply(this, args); };
+  try { at(dec27, '/#holdings'); } finally { HTMLElement.prototype.focus = original; }
+  expect(tall[0]).toBe(true);
 });

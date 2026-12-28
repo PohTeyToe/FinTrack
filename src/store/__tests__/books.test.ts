@@ -1,4 +1,8 @@
 import { beforeEach, expect, it, vi } from 'vitest';
+// Written by the version that was live before (bc5ac15), in a browser: rent, gym and Disney added, five Apple
+// shares bought on top, JPMorgan watched, Tesla and one expense removed
+import lastMonth from './copies/last-month.json';
+import thisMonth from './copies/this-month.json';
 
 // Every visit loads the page anew, as a reload does
 const visit = async () => {
@@ -101,4 +105,66 @@ it('loses nothing on a change of books while the browser refuses to save', async
   books.turnTo('mine');
   expect(bills()).toHaveLength(1);
   set.mockRestore();
+});
+
+const rows = ({ holdings, items, expenses }: { holdings: { symbol: string }[]; items: { symbol: string }[]; expenses: { description: string }[] }) =>
+  [holdings.map((h) => h.symbol), items.map((i) => i.symbol), expenses.map((e) => e.description)];
+const added = [['DIS'], ['JPM'], ['My gym', 'My rent']];
+
+it('moves what was added in the version before to your own page, once, and opens on the example', async () => {
+  localStorage.setItem('fintrack-demo', JSON.stringify(thisMonth));
+  const { books, store, bills } = await visit();
+  expect(books.open()).toBe('example');
+  expect(rows(books.mine())).toEqual(added);
+  // What was changed or removed in the sample stays so
+  expect(store.getState().portfolio.holdings.map((h) => h.symbol + h.shares)).toEqual(['AAPL20', 'GOOGL8', 'MSFT12', 'NVDA10']);
+  expect(store.getState().watchlist.items).toHaveLength(4);
+  expect(bills()).toHaveLength(47);
+  expect(bills().every((e) => e.id.startsWith('sample-'))).toBe(true);
+
+  books.turnTo('mine');
+  store.dispatch({ type: 'expenses/removeExpense', payload: bills()[0].id });
+  // A copy of the old kind that turns up later is not taken over again
+  localStorage.setItem('fintrack-demo', JSON.stringify(thisMonth));
+  expect(rows((await visit()).books.mine())).toEqual([['DIS'], ['JPM'], ['My rent']]);
+});
+
+it('saves them from last month too, before the example starts fresh', async () => {
+  localStorage.setItem('fintrack-demo', JSON.stringify(lastMonth));
+  const { books, bills } = await visit();
+  expect(rows(books.mine())).toEqual(added);
+  expect(books.mine().expenses[0].date.slice(0, 7)).toBe('2026-11');
+  expect(bills()).toHaveLength(51); // the example of this month, untouched
+  expect(rows((await visit()).books.mine())).toEqual(added);
+});
+
+it('leaves the old copy alone when the browser has no room, and tries again next time', async () => {
+  const old = JSON.stringify(thisMonth);
+  localStorage.setItem('fintrack-demo', old);
+  const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+  const { bills } = await visit();
+  expect(localStorage.getItem('fintrack-demo')).toBe(old);
+  expect(bills()).toHaveLength(49);
+  set.mockRestore();
+  expect(rows((await visit()).books.mine())).toEqual(added);
+});
+
+it('does not double them when the page was closed halfway', async () => {
+  const old = JSON.stringify(thisMonth);
+  localStorage.setItem('fintrack-demo', old);
+  const original = Storage.prototype.setItem;
+  const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function setItem(this: Storage, key: string, value: string) {
+    if (key !== 'fintrack-mine') throw new Error('closed');
+    original.call(this, key, value);
+  });
+  await visit();
+  set.mockRestore();
+  expect(localStorage.getItem('fintrack-demo')).toBe(old);
+  expect(rows((await visit()).books.mine())).toEqual(added);
+});
+
+it('has nothing to move for somebody new', async () => {
+  const { books } = await visit();
+  expect(rows(books.mine())).toEqual([[], [], []]);
+  expect(localStorage.getItem('fintrack-mine')).toBeNull();
 });

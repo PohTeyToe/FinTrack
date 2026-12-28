@@ -5,6 +5,8 @@ import { paintOf } from './colours';
 
 export interface Book { months: TowerMonth[]; stocks: TowerStock[]; today: string }
 export type Target = { stock: string } | { bill: string };
+/** What stands out while the rest steps back: a stock with all it paid, or some of the bills */
+export type Spot = { stock: string } | { bills: string[] };
 
 export const ROWS = 460;
 export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -56,14 +58,16 @@ export abstract class Towers {
   protected hang = 0;
   protected sliding = false;
   protected dim = 0;
-  protected spot: Target | null = null;
-  protected lastSpot: Target | null = null;
+  protected spot: Spot | null = null;
+  protected lastSpot: Spot | null = null;
+  /** How far the piece that is missing on top of the stack is there, from 0 to 1 */
+  protected gapOpen = 0;
   protected W = 0; protected H = 0; protected dpr = 1; protected phone = false; protected narrow = false;
   protected ground = 0; protected stackX = 0; protected stackW = 0; protected gap = 0; protected pileX = 0; protected pileW = 0;
   protected shelfX = 0; protected shelfW = 0; protected room = 0; protected trackA = 0; protected trackB = 0; protected trackY = 0;
   protected hold: Hold | null = null;
   protected hover = -1;
-  protected glove = { x: 0, y: 0, shut: 0, seen: 0 };
+  protected glove = { x: 0, y: 0, shut: 0, seen: 0, off: 0 };
   focused: Target | 'day' | null = null;
   /** Height of the sheet that covers the bottom of the picture on a phone */
   protected inset = 0;
@@ -71,7 +75,6 @@ export abstract class Towers {
 
   /** Whether the film moves things now */
   protected abstract filming(): boolean;
-
 
   gainAt(i: number, day: number, shares = this.sharesOf(i)) { return gainFrom(this.prices[i] ?? [], this.month, shares, day); }
   sharesOf(i: number) { const s = this.book.stocks[i]; return this.shares.get(s.symbol) ?? s.shares; }
@@ -94,6 +97,8 @@ export abstract class Towers {
     return [];
   }
 
+  /** How far a thing leans: a tall house hardly, a small one a lot */
+  protected sway(t: Thing) { return clamp(200 / Math.max(this.widthOf(t), (this.centsOf(t) / 100) * this.scale * 1.4), 0.16, 1); }
   protected Y(dollars: number) { return this.ground - dollars * this.scale; }
   protected widthOf(t: Thing) { return Math.min(this.pileW * t.look.wide, Math.max(26, t.look.aspect * (this.centsOf(t) / 100) * this.scale)); }
 
@@ -133,7 +138,9 @@ export abstract class Towers {
     const next = Math.min(this.month.days, this.day + 2);
     const climb = this.filming() ? sum(this.book.stocks.map((_, i) => (this.isOut(i) ? 0 : this.gainAt(i, next)))) / 100 : 0;
     const tallest = Math.max(1, this.reach() / 100, climb, soon * 1.015);
-    return Math.min(this.room / (tallest * 1.05), this.pileW / (this.phone ? 140 : 190));
+    // While the film builds a month the camera hardly moves: one thing at a time
+    const whole = this.filming() ? Math.max(sum(this.month.bills.map((b) => b.cents)), sum(this.book.stocks.map((_, i) => Math.max(0, this.gainAt(i, this.month.days))))) / 100 : 0;
+    return Math.min(this.room / (tallest * 1.05), this.pileW / (this.phone ? 140 : 190), whole ? (this.room * 1.2) / (whole * 1.05) : Infinity);
   }
 
   protected step(dt: number) {
@@ -158,7 +165,7 @@ export abstract class Towers {
       b.vs += (-b.sink * 500 - b.vs * 20) * dt; b.sink += b.vs * dt;
       const tall = Math.max(0, b.h);
       if (held && hold!.mode === 'carry') {
-        b.x = hold!.x - hold!.gx; b.y = Math.max(0, hold!.gy + (hold!.y0 - hold!.y) * px); b.vx = b.vy = 0; b.inn = 0; return;
+        b.x = Math.max(26 - this.stackX, hold!.x - hold!.gx); b.y = Math.max(0, hold!.gy + (hold!.y0 - hold!.y) * px); b.vx = b.vy = 0; b.inn = 0; return;
       }
       const wantX = out ? this.shelfX - this.stackX : 0;
       b.vx += ((wantX - b.x) * 190 - b.vx * 23) * dt; b.x += b.vx * dt;
@@ -188,7 +195,7 @@ export abstract class Towers {
     this.things.forEach((t, i) => {
       const on = t.day <= this.day, cents = this.centsOf(t);
       if (on && !t.on) {
-        if (t.gone) { t.y = Math.max(under, (this.ground + 90) * px); t.turn = t.lean * 0.1; t.x = t.lean * 10; t.gone = false; t.label = 0; }
+        if (t.gone) { t.y = Math.max(under, (this.ground + 90) * px); t.turn = t.lean * 0.1 * this.sway(t); t.x = t.lean * 10; t.gone = false; t.label = 0; }
         t.vy = Math.min(t.vy, -1500 * px); t.on = true; t.tight = false;
       }
       if (!on && t.on) { t.on = false; t.vy = 700 * px; t.tight = false; }
@@ -204,7 +211,7 @@ export abstract class Towers {
           const hit = -t.vy / px, weight = clamp((size * this.scale) / 60, 0.35, 1.5);
           t.y = under; t.vy = hit > 500 ? hit * 0.13 * px : 0;
           if (hit > 200) {
-            t.vq += clamp(hit / 350, 0, 4.5); t.vt += t.lean * hit * 0.0012;
+            t.vq += clamp(hit / 350, 0, 4.5); t.vt += t.lean * hit * 0.0012 * this.sway(t);
             for (let j = i - 1, f = 0.6; j >= 0 && f > 0.04; j--) if (this.things[j].on) {
               const o = this.things[j]; o.vq += clamp(hit / 500, 0, 3) * f * weight; if (!o.tight) o.vt += o.lean * f * weight; f *= 0.55;
             }
@@ -217,7 +224,7 @@ export abstract class Towers {
       for (let r = a; through && r < z; r++) if (this.front[clamp(r, 0, ROWS - 1)] < 0.97) through = false;
       if (through && !t.tight) { t.tight = true; t.vq += 1.7; }
       if (t.tight && total < bottom && R < under - 0.02) { t.tight = false; t.vt += t.lean * 1.6; t.vx += t.lean * 70; t.vq -= 1.5; }
-      const loose = clamp(15 / Math.max(this.widthOf(t), size * this.scale * 1.4), 0.012, 0.075);
+      const loose = this.sway(t) * 0.075;
       t.vt += (((t.tight ? 0 : t.lean * loose) - t.turn) * (t.tight ? 420 : 170) - t.vt * (t.tight ? 30 : 9)) * dt; t.turn += t.vt * dt;
       t.vx += (((t.tight ? 0 : t.lean * 9) - t.x) * (t.tight ? 420 : 170) - t.vx * (t.tight ? 32 : 14)) * dt; t.x += t.vx * dt;
       t.vq += (-t.squash * 620 - t.vq * 21) * dt; t.squash = clamp(t.squash + t.vq * dt, -0.16, 0.22);

@@ -1,4 +1,4 @@
-import { gainOn, paidBy, sum, TowerMonth, TowerStock } from '../../utils/tower';
+import { bandsOf, gainOn, paidBy, payersOf, sum, TowerMonth, TowerStock } from '../../utils/tower';
 import { monthName } from '../../utils/shortDay';
 
 /** What the film can tell about a month. Everything is worked out from the figures on screen. */
@@ -6,7 +6,8 @@ export type Story =
   | { kind: 'month'; month: string; most: number; paid: number; short: number }
   | { kind: 'without'; month: string; stock: number; left: number; helper: number; more: number }
   | { kind: 'fall'; month: string; day: number; stock: number; lost: number; bill: string; back?: { day: number; stock: number } }
-  | { kind: 'bill'; month: string; bill: string };
+  | { kind: 'bill'; month: string; bill: string }
+  | { kind: 'cost'; month: string; bills: string[]; cents: number };
 
 const MOST_EXTRA = 60;
 
@@ -24,12 +25,12 @@ const teller = (stocks: TowerStock[], today: string) => {
   };
 
   /** Take a stock out, then see how many more of another would make up for it */
-  const without = (m: TowerMonth, rank: number): Story | undefined => {
+  const without = (m: TowerMonth): Story | undefined => {
     const now = gains(m, m.days);
     const all = spent(m, m.days);
     const paid = paidBy(now, all);
     const order = paid.map((_, i) => i).sort((a, b) => paid[b] - paid[a]);
-    const stock = order[rank];
+    const [stock] = order;
     if (stock === undefined || stocks.length < 2 || paid[stock] <= 0) return undefined;
     const rest = sum(now) - now[stock];
     const left = Math.max(0, all - rest);
@@ -61,9 +62,9 @@ const teller = (stocks: TowerStock[], today: string) => {
       let back: { day: number; stock: number } | undefined;
       for (let d = day + 1; d <= m.days && !back; d++) {
         if (sum(gains(m, d)) < loose.top) continue;
-        const from = gains(m, d - 1);
-        const rises = gains(m, d).map((g, i) => g - from[i]);
-        back = { day: d, stock: rises.indexOf(Math.max(...rises)) };
+        // Whoever pays most of the bill that day, as its card says too
+        const payers = payersOf(bandsOf(gains(m, d)), loose.top - loose.bill.cents, loose.bill.cents);
+        back = { day: d, stock: payers.sort((a, b) => b.cents - a.cents)[0].stock };
       }
       worst = { kind: 'fall', month: m.month, day, stock, lost: -moves[stock], bill: loose.bill.id, back };
     }
@@ -76,7 +77,18 @@ const teller = (stocks: TowerStock[], today: string) => {
     const bill = short > 0 ? [...m.bills].sort((a, b) => a.cents - b.cents).find((b) => b.cents >= short && b.day <= m.days) : undefined;
     return bill && m.bills.length > 1 ? { kind: 'bill', month: m.month, bill: bill.id } : undefined;
   };
-  return { asItWas, without, fall, oneBill };
+  /** What the month spent the most on, all bills of a name together */
+  const cost = (m: TowerMonth): Story | undefined => {
+    const kinds = new Map<string, { bills: string[]; cents: number }>();
+    for (const b of m.bills) {
+      if (b.day > m.days) continue;
+      const kind = kinds.get(b.what) ?? { bills: [], cents: 0 };
+      kind.bills.push(b.id); kind.cents += b.cents; kinds.set(b.what, kind);
+    }
+    const [most] = [...kinds.values()].sort((a, b) => b.cents - a.cents);
+    return most && kinds.size > 1 ? { kind: 'cost', month: m.month, ...most } : undefined;
+  };
+  return { asItWas, without, fall, oneBill, cost };
 };
 
 /** A month that has only just begun has little to show, so the film starts with the one before */
@@ -86,21 +98,26 @@ export const mainMonth = (months: TowerMonth[]) =>
 /** Every round tells something else. `months` comes newest first */
 export const storiesOf = (months: TowerMonth[], stocks: TowerStock[], today: string): Story[] => {
   if (!stocks.length || !months.some((m) => m.bills.length)) return [];
-  const { asItWas, without, fall, oneBill } = teller(stocks, today);
+  const { asItWas, without, fall, oneBill, cost } = teller(stocks, today);
   const main = mainMonth(months);
-  const others = months.filter((m) => m !== main && m.bills.length);
+  // A month that has only just begun is no round of its own
+  const others = months.filter((m) => m !== main && m.bills.length >= Math.min(6, main.bills.length));
   const shortest = others
     .map((m) => ({ m, story: asItWas(m) }))
     .filter(({ story }) => story?.kind === 'month' && story.short > 0)
     .sort((a, b) => (b.story as { short: number }).short - (a.story as { short: number }).short)
     .map(({ m }) => m);
   const [hard, next] = [...shortest, ...others.filter((m) => !shortest.includes(m))];
-  return [
-    asItWas(main), without(main, 0),
-    hard && asItWas(hard), hard && without(hard, 0),
-    fall(main), oneBill(main),
-    next && asItWas(next), next && fall(next),
+  // The month itself comes first. One that has little to tell gets help from the others
+  const first = (tell: (m: TowerMonth) => Story | undefined) => [main, hard, next].reduce<Story | undefined>((found, m) => found ?? (m && tell(m)), undefined);
+  const stories = [
+    asItWas(main), without(main),
+    hard && asItWas(hard),
+    first(fall), first(oneBill),
+    cost(next ?? main),
   ].filter((story): story is Story => Boolean(story));
+  if (next && stories.length < 5) stories.push(...[cost(main)].filter((story): story is Story => Boolean(story)));
+  return stories;
 };
 
 export const monthWord = (month: string) => monthName(month);

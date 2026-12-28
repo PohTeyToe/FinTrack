@@ -1,6 +1,6 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useDispatch } from 'react-redux';
-import { saving, undoLast } from '../../store/store';
+import { books, saving, undoLast } from '../../store/store';
 
 type Announce = (text: string, change: () => void, afterUndo?: () => void) => void;
 
@@ -15,12 +15,16 @@ const SHOWN_FOR_MS = 10_000;
 export const NoticeProvider = ({ children }: { children: ReactNode }) => {
   const dispatch = useDispatch();
   const saved = useSyncExternalStore(saving.subscribe, saving.works);
-  const [notice, setNotice] = useState<{ text: string; undo: ReturnType<typeof undoLast>; afterUndo?: () => void } | null>(null);
+  const [notice, setNotice] = useState<{ text: string; undo: ReturnType<typeof undoLast>; afterUndo?: () => void; book: ReturnType<typeof books.open> } | null>(null);
 
   const announce = useCallback<Announce>((text, change, afterUndo) => {
     change();
-    setNotice({ text, undo: undoLast(), afterUndo });
+    setNotice({ text, undo: undoLast(), afterUndo, book: books.open() });
   }, []);
+
+  // An undo belongs to the page it came from
+  const open = useSyncExternalStore(books.subscribe, books.open);
+  useEffect(() => { setNotice((was) => (was && was.book !== open ? null : was)); }, [open]);
 
   useEffect(() => {
     if (!notice) return;
@@ -37,7 +41,7 @@ export const NoticeProvider = ({ children }: { children: ReactNode }) => {
   }, [notice, saved]);
 
   const undo = () => {
-    if (!notice) return;
+    if (!notice || notice.book !== books.open()) return;
     dispatch(notice.undo);
     notice.afterUndo?.();
     setNotice(null);

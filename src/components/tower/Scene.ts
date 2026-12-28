@@ -5,13 +5,16 @@ import { monthName, shortDay } from '../../utils/shortDay';
 import { lookOf } from './art';
 import { Picture } from './Picture';
 import { mainMonth, storiesOf, Story } from './stories';
-import { Book, clamp, Hold, ROWS, Target, Thing, usd } from './Towers';
+import { Book, clamp, Hold, ROWS, Spot, Target, Thing, usd } from './Towers';
 
 export type { Book, Target } from './Towers';
 /** Words, with the stocks in them by symbol so that they can carry their colour */
+/** A conclusion of the film, a mere change of scene, the count while a month builds, or the answer to a hand */
+export type Said = 'film' | 'turn' | 'count' | 'hand';
 export type Words = (string | { symbol: string; name: string })[];
 
-const QUIET = 4; // seconds after a hand before the film goes on
+const FILM = -1; // the hand of the film, where a pointer has its id
+const QUIET = 10; // seconds after a hand before the film goes on
 const ease = (u: number) => { const v = clamp(u, 0, 1); return v * v * (3 - 2 * v); };
 type Film = Generator<number, void, void>;
 const LEAN = [-1, 0.7, 0.45, -1.3, 1, -0.7, 1.1, -1.2, 0.6, -0.8, 1.1, -1, 0.9, -0.8, 1, -1.2];
@@ -20,7 +23,8 @@ const LEAN = [-1, 0.7, 0.45, -1.3, 1, -0.7, 1.1, -1.2, 0.6, -0.8, 1.1, -1, 0.9, 
 export class Scene extends Picture {
   /** The page around the picture follows: at once after a hand, when there is time during the film */
   onChange: (film?: boolean) => void = () => {};
-  onSay: (words: Words, slide: boolean) => void = () => {};
+  /** What there is to say now, and why */
+  onSay: (words: Words, how: Said) => void = () => {};
   onOpen: (target: Target) => void = () => {};
 
   // ---------- Film ----------
@@ -33,10 +37,20 @@ export class Scene extends Picture {
   private last = 0;
   private awake = 0;
   private started = false;
+  private telling = false;
+  /** The sentence counts the paid bills while a month builds */
+  private counting = false;
+  private counted = '';
+  /** Whether the film shows the piece that is still missing */
+  private showOpen = false;
+  /** Nothing falls yet: something else is still on its way out */
+  private hush = 0;
 
   // ---------- The book ----------
 
   setBook(book: Book) {
+    const fresh = this.started && !this.overlaps(book);
+    if (fresh) this.wipe();
     const old = new Map(this.blocks.map((b, i) => [b.id, { b, i }]));
     const kept = new Set(book.stocks.map((s) => s.id));
     this.blocks.forEach((b, i) => {
@@ -54,7 +68,6 @@ export class Scene extends Picture {
       if (!now) this.out.delete(o.symbol);
       if (now?.shares !== o.shares) this.shares.delete(o.symbol);
     }
-    if (!same) this.round = 0; // other stocks, other stories
     const atEnd = this.day >= this.month.days;
     this.book = book;
     this.prices = book.stocks.map((s) => priceHistory(s.symbol, parseDay(book.today)));
@@ -65,10 +78,22 @@ export class Scene extends Picture {
     // A page in quite another size needs no slow camera
     const w = this.W ? this.wantedScale() : this.scale;
     if (w < this.scale * 0.45 || w > this.scale * 2.2) { this.scale = w; this.vscale = 0; }
-    if (this.started) { this.film = null; this.wait = 0; this.glove.seen = 0; this.quiet = QUIET; this.hold = null; this.consequence(); this.onChange(); }
+    if (this.started) { this.stopFilm(); if (!same) this.round = 0; this.wait = 0; this.glove.seen = 0; this.quiet = QUIET; this.hold = null; this.consequence(); this.onChange(); }
     this.wake();
   }
 
+  /** Whether anything of the open book is in another one */
+  private overlaps(book: Book) {
+    const bills = new Set(this.book.months.flatMap((m) => m.bills.map((b) => b.id))), stocks = new Set(this.book.stocks.map((s) => s.id));
+    return (!bills.size && !stocks.size) || book.stocks.some((s) => stocks.has(s.id)) || book.months.some((m) => m.bills.some((b) => bills.has(b.id)));
+  }
+  /** Another page: the old picture has stepped aside as a whole, so nothing of it falls about here */
+  private wipe() {
+    this.things = []; this.leaving = []; this.slabs = []; this.blocks = []; this.hold = null; this.spot = null;
+    this.front.fill(0); this.tail.fill(0); this.owner.fill(-1); this.shown = 0; this.dim = 0;
+    this.out.clear(); this.shares.clear(); this.drafts.clear();
+    this.hush = this.opts.calm ? 0 : 0.55;
+  }
   /** Puts a month on the ground, on one of its days */
   private place(month: TowerMonth, day: number) {
     this.things.forEach((t) => { if (!t.gone) { t.on = false; this.leaving.push(t); } });
@@ -104,6 +129,9 @@ export class Scene extends Picture {
     this.rung = rung;
   }
 
+  /** Where the film is, for whoever reads the page instead of watching it */
+  private told = 0;
+  private toldDay = -1;
   private setDay(day: number) { this.day = day; this.dayOf = this.book.stocks.map(() => day); }
 
   // ---------- What the page can ask for ----------
@@ -119,7 +147,9 @@ export class Scene extends Picture {
     this.changed();
   }
   tryShares(symbol: string, shares: number) {
-    this.interrupt(); this.shares.set(symbol, shares); this.out.delete(symbol); this.consequence(symbol); this.changed();
+    this.interrupt(); this.out.delete(symbol);
+    if (this.book.stocks.find((s) => s.symbol === symbol)?.shares === shares) this.shares.delete(symbol); else this.shares.set(symbol, shares);
+    this.consequence(symbol); this.changed();
   }
   take(symbol: string, out: boolean) {
     this.interrupt(); if (out) this.out.add(symbol); else this.out.delete(symbol); this.consequence(symbol); this.changed();
@@ -131,7 +161,7 @@ export class Scene extends Picture {
   /** Comes to rest on the latest day, not on one the film was passing */
   rest() {
     if (!this.film && this.quiet > 0) return;
-    this.film = null; this.wait = 0; this.glove.seen = 0; this.hang = 0; this.spot = null; this.out.clear(); this.shares.clear();
+    this.stopFilm(); this.wait = 0; this.glove.seen = 0; this.hang = 0; this.spot = null; this.out.clear(); this.shares.clear();
     const m = mainMonth(this.book.months); if (!m) return;
     if (m !== this.month) this.place(m, m.days); else this.setDay(m.days);
     this.consequence(); this.changed();
@@ -139,13 +169,19 @@ export class Scene extends Picture {
   /** What to come back to: a day someone chose, or simply the next round */
   bookmark() { return this.film || this.quiet <= 0 ? { month: null, day: null, round: this.round } : { month: this.month.month, day: this.day, round: this.round }; }
   /** One thing stands out, the rest steps back */
-  light(target: Target | null) { if (target) this.lastSpot = target; this.spot = target; this.wake(); }
+  light(target: Target | Spot | null) {
+    const spot = target && 'bill' in target ? { bills: [target.bill] } : target;
+    if (spot) this.lastSpot = spot;
+    this.spot = spot; this.wake();
+  }
   settings(next: Partial<Scene['opts']>) {
     const was = this.opts;
     this.opts = { ...was, ...next };
     if (!this.g) this.opts.calm = true;
     if (was.open && !this.opts.open) this.quiet = QUIET;
-    if (this.opts.calm && !was.calm) { this.film = null; this.glove.seen = 0; this.finish(); }
+    // Reading a card is a visit like any other
+    if (!was.open && this.opts.open && this.film) { this.interrupt(); this.hold = null; this.consequence(); this.onChange(); }
+    if (this.opts.calm && !was.calm) { this.stopFilm(); this.glove.seen = 0; this.finish(); }
     this.wake();
   }
   focus(target: Scene['focused']) { this.focused = target; this.wake(); }
@@ -157,12 +193,18 @@ export class Scene extends Picture {
     if (!this.g || !this.W) return;
     this.hang = 0; this.slabs = []; this.leaving = [];
     for (let i = 0; i < 420; i++) { this.step(1 / 120); this.flow(1 / 60); }
-    this.shown = this.reach(); this.dayShown = Math.max(1, this.day); this.dim = this.spot ? 1 : 0;
+    this.shown = this.reach(); this.dayShown = Math.max(1, this.day); this.dim = this.spot ? 1 : 0; this.gapOpen = 1;
   }
 
+  /** A round that was begun is not told again */
+  private stopFilm() {
+    if (this.telling) this.round++;
+    this.telling = this.counting = false; this.film = null; this.glove.seen = 0;
+    if (this.hold?.id === FILM) this.hold = null; // a bill in the glove goes back onto its pile
+  }
   private changed() { this.wake(); this.onChange(); }
   private interrupt() {
-    this.film = null; this.wait = 0; this.quiet = QUIET; this.hang = 0; this.glove.seen = 0;
+    this.stopFilm(); this.wait = 0; this.quiet = QUIET; this.hang = 0; this.glove.seen = 0;
     if (!this.opts.open) this.spot = null;
     this.setDay(Math.max(1, this.day));
   }
@@ -173,134 +215,156 @@ export class Scene extends Picture {
   private billWord(id: string) {
     const name = this.things.find((t) => t.id === id)?.look.name ?? '';
     const bill = this.month.bills.find((b) => b.id === id);
-    return bill && name !== bill.what && name !== 'TV' ? name.toLowerCase() : name;
+    return bill && name !== bill.what ? name.toLowerCase() : name;
   }
-  private say(words: Words, slide = true) { this.onSay(words, slide); }
+  private say(words: Words, how: Said = 'film') { if (how !== 'count') this.counting = false; this.onSay(words, how); }
   private consequence(symbol?: string) {
-    const l = this.left(), last = this.day >= this.month.days;
+    const l = this.left(), last = this.day >= this.month.days, open = `${usd(l)} is still open.`;
     const i = this.book.stocks.findIndex((s) => s.symbol === symbol);
     if (!this.month.bills.length || !this.book.stocks.length) {
       return this.say([!this.month.bills.length && !this.book.stocks.length ? 'Add a stock and a bill of your own.'
-        : this.book.stocks.length ? 'Now add a bill.' : 'Now add a stock that pays for it.'], false);
+        : this.book.stocks.length ? 'Now add a bill.' : 'Now add a stock that pays for it.'], 'hand');
     }
-    if (!this.here().length) return this.say([], false);
+    if (!this.here().length) return this.say([], 'hand');
     const lifted = this.hold?.thing;
-    if (lifted) return this.say([`Without the ${this.billWord(lifted.id)}, `, l ? `${usd(l)} is left to pay.` : 'everything is paid.'], false);
-    if (i < 0) return this.say([l ? `${usd(l)} is left to pay.` : last ? `All of ${monthName(this.month.month)} is paid.` : 'Everything so far is paid.'], false);
-    const rest = l ? `${usd(l)} left to pay.` : 'everything is paid.';
-    if (this.out.has(symbol!)) this.say(['Without ', this.stockWord(i), `: ${rest}`], false);
-    else { const n = this.sharesOf(i); this.say([`${n} `, this.stockWord(i), ` ${n === 1 ? 'share' : 'shares'}: ${rest}`], false); }
+    if (lifted) return this.say([`Without the ${this.billWord(lifted.id)}, `, l ? `${usd(l)} is open.` : 'everything is paid.'], 'hand');
+    if (i < 0) return this.say([l ? open : last ? `All of ${monthName(this.month.month)} is paid.` : 'Everything so far is paid.'], 'hand');
+    const rest = l ? `${usd(l)} open.` : 'everything is paid.';
+    if (this.out.has(symbol!)) this.say(['Without ', this.stockWord(i), `: ${rest}`], 'hand');
+    else { const n = this.sharesOf(i); this.say([`${n} `, this.stockWord(i), ` ${n === 1 ? 'share' : 'shares'}: ${rest}`], 'hand'); }
   }
 
   // ---------- The film: one take, every round something else ----------
 
   private *clear(month: TowerMonth): Film {
-    if (this.month !== month || this.day > 0) {
-      if (this.month === month) {
-        const from = this.day;
-        for (let d = from - 1; d >= 0; d -= Math.max(1, Math.round(from / 18))) { this.setDay(d); yield 0.028; }
-        this.setDay(0);
-      } else { this.place(month, 0); this.onChange(true); }
-      yield 0.42;
-    }
+    this.showOpen = false;
+    if (this.month === month && this.day === 0) return;
+    // A new start says which month it is, and nothing old stays standing
+    this.say([`${monthName(month.month)}.`], 'turn');
+    if (this.month === month) {
+      const from = this.day;
+      for (let d = from - 1; d >= 0; d -= Math.max(1, Math.round(from / 18))) { this.setDay(d); yield 0.028; }
+      this.setDay(0);
+    } else { this.place(month, 0); this.onChange(true); }
+    yield 0.42;
   }
   private lands(d: number) { return this.month.bills.some((b) => b.day === d); }
-  private *days(to: number, seconds: number, started = false): Film {
-    const from = this.day + 1;
-    const weight = (d: number) => (!started && d === this.month.bills[0]?.day ? 3.4 : this.lands(d) ? 1 : 0.14);
+  /** Lets the days pass. The first bills come one by one, then it gets going */
+  private *days(to: number, seconds: number, brief = false): Film {
+    const from = this.day + 1, landing = [...new Set(this.month.bills.map((b) => b.day))];
+    const weight = (d: number) => (!this.lands(d) ? 0.12 : brief ? 1 : [3, 2.2, 2, 1.5][landing.indexOf(d)] ?? 1);
     let all = 0; for (let d = from; d <= to; d++) all += weight(d);
+    this.showOpen = false; this.counted = '';
     for (let d = from; d <= to; d++) {
       this.setDay(d);
-      const t = (weight(d) * seconds) / (all || 1);
-      if (!started && d === this.month.bills[0]?.day) {
-        yield t * 0.7;
-        const first = this.things[0];
-        if (first?.tight) this.say(['Your stocks just paid the ', `${this.billWord(first.id)}${first.what.endsWith(' bill') ? ' bill' : ''}.`]);
-        yield t * 0.3;
-      } else yield t;
+      const t = (weight(d) * seconds) / (all || 1), first = !brief && this.round === 0 && d === 1 && this.lands(d);
+      if (first) {
+        yield t * 0.72;
+        const [bill] = this.things;
+        if (bill?.tight) this.say(['Your stocks just paid the ', `${this.billWord(bill.id)}${bill.what.endsWith(' bill') ? ' bill' : ''}.`]);
+        yield t * 0.28;
+      } else { yield t; }
+      this.counting = true;
     }
+  }
+  /** While a month builds, the sentence keeps count of what is paid in the picture */
+  private count() {
+    const lying = this.things.filter((t) => t.on && t.label > 0).length, paid = this.things.filter((t) => t.tight).length;
+    // The first sentence stays until there is more to say than the one bill it is about
+    if (!this.counting || lying < 1 || (this.round === 0 && this.month === mainMonth(this.book.months) && lying < 2)) return;
+    const text = `${monthName(this.month.month)}: ${paid} of ${lying} ${lying === 1 ? 'bill' : 'bills'} paid.`;
+    if (text !== this.counted) { this.counted = text; this.say([text], 'count'); }
   }
   private monthOf(name: string) { return this.book.months.find((m) => m.month === name)!; }
 
   private *tell(story: Story): Film {
+    // What the last round took apart is put together on the way into this one
+    this.hold = null; this.out.clear(); this.shares.clear();
     const m = this.monthOf(story.month), word = monthName(story.month), main = story.month === mainMonth(this.book.months).month;
     if (story.kind === 'month') {
       yield* this.clear(m);
-      if (this.round > 0 || m.bills[0]?.day > 1) this.say([`${word}.`]);
+      if (m.bills[0].day > 1) this.say([`${word}.`], 'turn');
       // A month with few bills has little to wait for
-      yield* this.days(m.days, Math.min(main ? 7.4 : 6.4, 2 + new Set(m.bills.map((b) => b.day)).size * 0.6), this.round > 0);
-      yield 0.75;
-      if (story.short && !main) { this.say([`${word} came ${usd(story.short)} short.`]); yield 2.1; return; }
+      yield* this.days(m.days, Math.min(main ? 7.8 : 6.6, 2 + new Set(m.bills.map((b) => b.day)).size * 0.6));
+      // What is still open comes first, and stands there as a piece of its own
+      this.showOpen = true;
+      if (!main && story.short) { this.say([`${word} came ${usd(story.short)} short.`]); yield 1.9; return; }
+      this.say([story.short ? `${usd(story.short)} is still open.` : `All ${m.bills.length > 1 ? `${m.bills.length} bills are` : 'of it is'} paid.`]);
+      yield 1.45;
+      if (!story.paid) return;
       this.light({ stock: this.book.stocks[story.most].symbol });
-      this.say([this.stockWord(story.most), ` paid the most: ${usd(story.paid)}.`]);
-      yield 2.3; this.light(null); yield 0.35;
+      this.say([this.stockWord(story.most), `’s gain paid the most: ${usd(story.paid)}.`]);
+      yield 1.3; this.light(null);
     }
     if (story.kind === 'without') {
       yield* this.reachDay(m, m.days, 2);
+      this.showOpen = true;
       const { symbol } = this.book.stocks[story.stock];
       yield* this.fetch(story.stock);
       this.out.add(symbol);
+      this.say(['Without ', this.stockWord(story.stock), `, ${usd(story.left)} is open.`]);
       yield* this.leadOut();
-      this.say(['Without ', this.stockWord(story.stock), `, ${usd(story.left)} is left to pay.`]);
-      yield 1.7;
+      yield 0.75;
       if (story.more) {
         const helper = this.book.stocks[story.helper], base = this.sharesOf(story.helper);
         yield* this.fetch(story.helper, true);
-        const seconds = 1.5;
+        const seconds = 1.9;
         for (let n = 1; n <= story.more; n++) {
           this.shares.set(helper.symbol, base + n);
+          if (n === 1) this.say([`${story.more} more `, this.stockWord(story.helper), ` ${story.more === 1 ? 'share' : 'shares'} would make up for it.`]);
           yield* this.glide(seconds / story.more, () => this.edge(story.helper));
         }
-        this.say([`${story.more} more `, this.stockWord(story.helper), ` ${story.more === 1 ? 'share' : 'shares'} would make up for it.`]);
-        yield* this.glide(1.9, () => this.edge(story.helper));
-        this.shares.delete(helper.symbol);
+        yield* this.glide(1.15, () => this.edge(story.helper));
       }
-      this.glove.shut = 0; this.out.delete(symbol);
-      yield* this.leave(0.9);
+      this.leave();
     }
     if (story.kind === 'fall') {
-      yield* this.reachDay(m, story.day - 1, 1.9);
-      yield 0.7;
+      yield* this.reachDay(m, story.day - 1, 2.2);
       this.tear(story.stock, story.day);
       this.say([`${shortDay(`${m.month}-${String(story.day).padStart(2, '0')}`)}: `, this.stockWord(story.stock), ` takes ${usd(story.lost)} back.`]);
-      yield 2.1;
+      yield 1.75;
       this.setDay(story.day);
-      yield 0.5;
+      yield 0.4;
       if (story.back) {
         for (let d = story.day + 1; d < story.back.day; d++) { this.setDay(d); yield 0.3; }
         this.day = story.back.day; this.dayOf[story.back.stock] = story.back.day;
-        yield 0.55;
+        this.say([this.stockWord(story.back.stock), ` steps in for the ${this.billWord(story.bill)}.`]);
+        yield 0.5;
         this.setDay(story.back.day);
         this.light({ bill: story.bill });
-        this.say([this.stockWord(story.back.stock), ` stepped in for the ${this.billWord(story.bill)}.`]);
       } else {
         yield* this.days(m.days, 1.6, true);
         this.light({ bill: story.bill });
-        this.say([`Nobody stepped in for the ${this.billWord(story.bill)}.`]);
+        this.say([`Nobody steps in for the ${this.billWord(story.bill)}.`]);
       }
-      yield 2.2; this.light(null); yield 0.3;
+      yield 1.5; this.light(null);
     }
     if (story.kind === 'bill') {
       yield* this.reachDay(m, m.days, 1.8);
+      this.showOpen = true;
       const t = this.things.find((q) => q.id === story.bill)!;
       const at = () => ({ x: this.pileX + this.pileW / 2 + t.x, y: this.Y(t.y + this.centsOf(t) / 200) });
-      yield* this.travel(at, 0.55);
+      yield* this.travel(at, 0.7);
       this.glove.shut = 1; yield 0.12;
       const from = at();
-      this.hold = { stock: -1, thing: t, mode: 'carry', id: -1, x: from.x, y: from.y, x0: from.x, y0: from.y, gx: from.x - t.x, gy: t.y, from: 0, moved: true };
+      this.hold = { stock: -1, thing: t, mode: 'carry', id: FILM, x: from.x, y: from.y, x0: from.x, y0: from.y, gx: from.x - t.x, gy: t.y, from: 0, moved: true };
+      this.say([`Without the ${this.billWord(story.bill)}, `, this.left() ? `${usd(this.left())} is open.` : `all of ${word} is paid.`]);
       const away = this.phone ? -this.pileW * 0.45 : -this.pileW * 0.7;
-      yield* this.tween(0.55, (u) => { this.hold!.x = from.x + away * u; this.hold!.y = from.y - 30 * u; this.glove.x = this.hold!.x; this.glove.y = this.hold!.y; });
-      yield 0.35;
-      this.say([`Without the ${this.billWord(story.bill)}, `, this.left() ? `${usd(this.left())} is left.` : `${word} is paid.`]);
-      yield 1.9;
-      this.hold = null; this.glove.shut = 0;
-      yield* this.leave(0.7);
+      yield* this.tween(0.8, (u) => { this.hold!.x = from.x + away * u; this.hold!.y = from.y - 30 * u; this.glove.x = this.hold!.x; this.glove.y = this.hold!.y; });
+      yield 1.05;
+      this.leave();
+    }
+    if (story.kind === 'cost') {
+      yield* this.reachDay(m, m.days, 5);
+      this.light({ bills: story.bills });
+      this.say([`${word}’s ${this.billWord(story.bills[0])} cost the most: ${usd(story.cents)}.`]);
+      yield 1.9; this.light(null);
     }
   }
   /** To a day of a month without telling it again */
   private *reachDay(m: TowerMonth, day: number, seconds: number): Film {
     if (this.month !== m || this.day > day) yield* this.clear(m);
-    if (this.day < day) { yield* this.days(day, seconds, true); yield 0.45; }
+    if (this.day < day) { yield* this.days(day, seconds, true); yield 0.35; }
   }
   private *tween(seconds: number, act: (u: number) => void): Film {
     for (let t = 0; t < seconds;) { yield 0; t += this.tick; act(ease(t / seconds)); }
@@ -310,7 +374,7 @@ export class Scene extends Picture {
   private edge(i: number) { const b = this.blocks[i]; return { x: this.stackX + this.stackW * 0.5, y: this.Y(b.y + b.h) + 8 }; }
   private *travel(to: () => { x: number; y: number }, seconds: number): Film {
     if (!this.glove.seen) { this.glove.x = this.phone ? -40 : this.stackX - 260; this.glove.y = this.ground + 30; }
-    this.glove.seen = 1; this.glove.shut = 0;
+    this.glove.seen = 1; this.glove.shut = 0; this.glove.off = 0;
     const { x, y } = this.glove;
     yield* this.tween(seconds, (u) => { const p = to(); this.glove.x = x + (p.x - x) * u; this.glove.y = y + (p.y - y) * u; });
   }
@@ -326,25 +390,19 @@ export class Scene extends Picture {
     yield* this.glide(0.62, () => this.grip(i));
     this.glove.shut = 0; yield 0.1;
   }
-  private *leave(seconds: number): Film {
-    const { x, y } = this.glove;
-    yield* this.tween(seconds, (u) => { this.glove.x = x + ((this.phone ? -60 : this.stackX - 300) - x) * u; this.glove.y = y + (this.ground + 60 - y) * u; });
-    this.glove.seen = 0;
-  }
+  /** The glove lets go and is on its way out while the next thing already begins */
+  private leave() { this.glove.shut = 0; this.glove.off = 1; }
 
   private *run(): Film {
-    // Whatever a hand has left lying about goes back first
+    // Whatever a hand has left lying about goes back first, on the way into the next round
     if (this.out.size || this.shares.size) {
-      this.out.clear(); this.shares.clear(); this.say(['Everything back in its place.']); this.onChange(true); yield 1.2;
-    }
-    if (this.day > 0 && this.day < this.month.days && this.stories.length) {
-      yield* this.days(this.month.days, 2 + this.month.bills.filter((b) => b.day > this.day).length * 0.25, true); yield 0.8;
-      this.consequence(); yield 1.8;
+      this.out.clear(); this.shares.clear(); this.say(['Everything back in its place.'], 'turn'); this.onChange(true); yield 0.9;
     }
     for (;;) {
       if (!this.stories.length) return;
+      this.telling = true;
       yield* this.tell(this.stories[this.round % this.stories.length]);
-      this.round++; this.onChange(true);
+      this.telling = false; this.round++; this.onChange(true);
     }
   }
 
@@ -359,8 +417,9 @@ export class Scene extends Picture {
   /** Moves the picture on by so many seconds */
   advance(dt: number) {
     this.tick = dt;
+    if (this.hush > 0) { this.hush -= dt; return; }
     if (this.filming()) {
-      if (this.hold && this.hold.id !== -1) this.quiet = QUIET;
+      if (this.hold && this.hold.id !== FILM) this.quiet = QUIET;
       else if (this.quiet > 0) this.quiet -= dt;
       else {
         this.film ??= this.run();
@@ -375,6 +434,14 @@ export class Scene extends Picture {
     this.shown += (total - this.shown) * Math.min(1, dt * 14);
     if (Math.abs(total - this.shown) < Math.max(3, Math.abs(total) * 0.0005)) this.shown = total;
     this.dayShown += (Math.max(1, this.day) - this.dayShown) * (this.hold?.mode === 'day' ? 1 : Math.min(1, dt * 18));
+    this.gapOpen += ((this.film && !this.showOpen ? 0 : 1) - this.gapOpen) * Math.min(1, dt * 9);
+    if (this.film) this.count();
+    this.told += dt;
+    if (this.film && this.told > 0.5 && this.day !== this.toldDay) { this.told = 0; this.toldDay = this.day; this.onChange(true); }
+    if (this.glove.seen && this.glove.off) {
+      this.glove.x -= 620 * dt; this.glove.y += 520 * dt;
+      if (this.glove.x < -70 || this.glove.y > this.H + 60) this.glove.seen = 0;
+    }
     this.dim += ((this.spot ? 1 : 0) - this.dim) * Math.min(1, dt * 9);
   }
   private frame = (now: number) => {
@@ -390,11 +457,13 @@ export class Scene extends Picture {
     this.opts.calm = calm;
     const m = this.book.months.find((b) => b.month === from?.month) ?? mainMonth(this.book.months);
     const chosen = Boolean(from?.month || from?.day);
-    if (m) this.place(m, calm || chosen ? clamp(from?.day ?? m.days, 1, m.days) : 0);
+    // Without a story to play it opens on the answer
+    const still = calm || !this.stories.length;
+    if (m) this.place(m, still || chosen ? clamp(from?.day ?? m.days, 1, m.days) : 0);
     this.leaving = [];
-    if (!calm && this.g) { const day = this.day; this.setDay(m?.days ?? 0); this.finish(); this.draw(1); for (let i = 0; i < this.things.length; i++) this.draw(0); this.ready(); this.setDay(day); if (!chosen) this.empty(); }
+    if (!calm && this.g) { const day = this.day; this.setDay(m?.days ?? 0); this.finish(); this.draw(1); for (let i = 0; i < this.things.length; i++) this.draw(0); this.ready(); this.setDay(day); if (!chosen && !still) this.empty(); }
     if (chosen) { this.finish(); this.quiet = QUIET; this.consequence(); }
-    else if (calm) { this.finish(); this.consequence(); }
+    else if (still) { this.finish(); this.consequence(); }
     this.started = true;
     this.wake();
   }
@@ -427,7 +496,7 @@ export class Scene extends Picture {
     this.ground = H - (this.inset || (this.phone ? 104 : 76));
     if (this.phone) {
       const tight = W < 360;
-      this.shelfX = 6; this.shelfW = tight ? 38 : 54; this.stackX = this.shelfX + this.shelfW + (tight ? 12 : 14);
+      this.shelfX = 13; this.shelfW = tight ? 40 : 50; this.stackX = this.shelfX + this.shelfW + (tight ? 11 : 13);
       this.stackW = Math.round(clamp(W * 0.25, 76, 150)); this.gap = tight ? 12 : 18;
       this.pileX = this.stackX + this.stackW + this.gap; this.pileW = W - this.pileX - (tight ? 82 : 90);
       this.room = this.ground - head - 34; this.trackA = 24; this.trackB = W - 24; this.trackY = this.ground + 30;
@@ -484,7 +553,7 @@ export class Scene extends Picture {
   }
   /** True when something is in the hand now */
   grab(id: number, x: number, y: number): boolean {
-    if (this.hold && this.hold.id !== -1) return false;
+    if (this.hold && this.hold.id !== FILM) return false;
     const hit = this.find(x, y); if (!hit) return false;
     this.hold = null; // the film lets go
     this.interrupt();

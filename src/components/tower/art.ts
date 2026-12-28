@@ -31,6 +31,8 @@ export class Pen {
     if (this.body) return;
     this.path(d); this.ink(t);
   }
+  /** Back to an unbroken line */
+  plain() { this.c.setLineDash([]); }
   private ink(t = this.t) {
     this.c.strokeStyle = INK; this.c.lineWidth = t; this.c.lineJoin = this.c.lineCap = 'round'; this.c.stroke();
   }
@@ -94,13 +96,14 @@ const bus: Draw = (p, w, h) => {
   for (const x of [w * 0.2, w * 0.7]) { p.solid(dot(x, h - r, r)); p.white(dot(x, h - r, r * 0.42)); }
 };
 
-// Lying flat, so thin is what it is
-const remote: Draw = (p, w, h) => {
-  const o = p.t / 2;
-  p.shape(rr(o, o, w - 2 * o, h - 2 * o, h * 0.4));
-  p.solid(dot(w * 0.1, h / 2, h * 0.2));
-  for (let i = 0; i < 5; i++) p.solid(rr(w * (0.24 + i * 0.09), h * 0.36, w * 0.05, h * 0.28, 1));
-  p.solid((c) => { const x = w * 0.78, s = h * 0.26; c.moveTo(x, h / 2 - s); c.lineTo(x + s * 1.8, h / 2); c.lineTo(x, h / 2 + s); });
+// A strip of film: flat, and still known by its holes
+const film: Draw = (p, w, h) => {
+  const o = p.t / 2, n = Math.max(3, Math.round(w / (h * 2.1))), frame = (w - 2 * o) / n, hole = Math.max(1.2, h * 0.13);
+  p.shape(rr(o, o, w - 2 * o, h - 2 * o, 1));
+  for (let i = 0; i < n; i++) p.white(rr(o + frame * (i + 0.1), h * 0.28, frame * 0.8, h * 0.44, 1));
+  for (let x = o + hole; x < w - hole * 1.5; x += hole * 2.3) for (const y of [h * 0.1, h * 0.9 - hole]) p.solid((c) => c.rect(x, y, hole, hole));
+  const x = o + frame * (Math.floor(n / 2) + 0.5), s = h * 0.17;
+  p.solid((c) => { c.moveTo(x - s * 0.8, h / 2 - s); c.lineTo(x + s, h / 2); c.lineTo(x - s * 0.8, h / 2 + s); });
 };
 
 const dinner: Draw = (p, w, h) => {
@@ -200,14 +203,24 @@ const eggs: Draw = (p, w, h) => {
   for (let i = 1; i < n; i++) p.line((c) => { c.moveTo(o + s * i, h * 0.6); c.lineTo(o + s * i, h * 0.86); });
 };
 
-const rolls: Draw = (p, w, h) => {
-  const o = p.t / 2, n = Math.max(2, Math.round(w / h)), s = w / n;
-  for (let i = 0; i < n; i++) {
-    const x = s * (i + 0.5);
-    p.shape(oval(x, h / 2, s / 2 - o, h / 2 - o));
-    p.white(oval(x, h / 2, s * 0.15, h * 0.15));
-    p.line((c) => { c.ellipse(x, h / 2, s * 0.31, h * 0.31, 0, 0.4, 5.2); }, p.t * 0.7);
-  }
+// What stands under a sink: a spray bottle, a roll of paper and a sponge
+const supplies: Draw = (p, w, h) => {
+  const o = p.t / 2, b = Math.min(w * 0.3, h * 0.62);
+  p.shape((c) => {
+    c.moveTo(b * 0.4, h * 0.34); c.lineTo(b * 0.72, h * 0.34); c.quadraticCurveTo(b, h * 0.46, b, h * 0.62);
+    c.lineTo(b, h - o); c.lineTo(b * 0.12, h - o); c.lineTo(b * 0.12, h * 0.62); c.quadraticCurveTo(b * 0.12, h * 0.46, b * 0.4, h * 0.34); c.closePath();
+  });
+  p.shape((c) => { c.moveTo(o, o); c.lineTo(b * 0.86, o); c.lineTo(b * 0.86, h * 0.2); c.lineTo(b * 0.72, h * 0.34); c.lineTo(b * 0.4, h * 0.34); c.lineTo(b * 0.4, h * 0.2); c.lineTo(o, h * 0.15); c.closePath(); });
+  p.line((c) => { c.moveTo(b * 0.3, h * 0.2); c.quadraticCurveTo(b * 0.12, h * 0.26, b * 0.2, h * 0.38); });
+  p.solid(rr(b * 0.3, h * 0.62, b * 0.54, h * 0.2, 2));
+  const x = b + w * 0.06, r = Math.min(w * 0.3, h * 0.78), e = h * 0.11;
+  p.shape((c) => { c.moveTo(x, e); c.lineTo(x, h - e); c.quadraticCurveTo(x + r / 2, h + e * 0.7, x + r, h - e); c.lineTo(x + r, e); c.closePath(); });
+  p.white(oval(x + r / 2, e + o, r / 2, e)); p.solid(oval(x + r / 2, e + o, r * 0.16, e * 0.42));
+  p.line((c) => { c.setLineDash([p.t * 1.4, p.t * 1.6]); c.moveTo(x + r * 0.68, e * 2.2); c.lineTo(x + r * 0.68, h * 0.92); }); p.plain();
+  const y = x + r + w * 0.06, sw = w - y - o;
+  p.shape(rr(y, h * 0.52, sw, h * 0.48 - o, h * 0.09));
+  p.solid(rr(y, h * 0.52, sw, h * 0.13, [h * 0.09, h * 0.09, 0, 0]));
+  for (const [u, v] of [[0.2, 0.78], [0.42, 0.88], [0.62, 0.76], [0.82, 0.87]]) p.solid(dot(y + sw * u, h * v, h * 0.028));
 };
 
 // It was a long ride
@@ -322,13 +335,13 @@ export type Look = { name: string; draw: Draw; wide: number; aspect: number };
 const looks: Record<string, Look> = {
   'Phone bill': { name: 'Phone', draw: phone, wide: 0.9, aspect: 5.2 },
   'Monthly transit pass': { name: 'Transit pass', draw: bus, wide: 1, aspect: 2.7 },
-  'Streaming subscription': { name: 'TV', draw: remote, wide: 0.72, aspect: 13 },
+  'Streaming subscription': { name: 'Streaming', draw: film, wide: 0.78, aspect: 11 },
   'Restaurant dinner': { name: 'Dinner', draw: dinner, wide: 0.86, aspect: 4.4 },
   'Internet bill': { name: 'Internet', draw: router, wide: 0.94, aspect: 3.6 },
   'Video game': { name: 'Game', draw: pad, wide: 0.66, aspect: 3.9 },
   'Electric bill': { name: 'Electric', draw: bulb, wide: 0.9, aspect: 2.1 },
   'Coffee shop': { name: 'Coffee', draw: coffee, wide: 1, aspect: 99 },
-  'Home supplies': { name: 'Supplies', draw: rolls, wide: 0.9, aspect: 5 },
+  'Home supplies': { name: 'Supplies', draw: supplies, wide: 0.72, aspect: 2.5 },
   'Ride share': { name: 'Ride', draw: taxi, wide: 0.72, aspect: 5.6 },
   'Water bill': { name: 'Water', draw: water, wide: 0.8, aspect: 3.5 },
   'Lunch takeout': { name: 'Lunch', draw: lunch, wide: 0.6, aspect: 6.5 },

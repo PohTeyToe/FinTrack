@@ -10,7 +10,7 @@ import { AddBill, AddStock, BillCard, StockCard } from './Cards';
 import { paintOf } from './colours';
 import { useBook } from '../../hooks/useOwn';
 import { books } from '../../store/store';
-import { Scene, Target, Words } from './Scene';
+import { Said, Scene, Target, Words } from './Scene';
 import './tower.css';
 
 const FEWEST_MONTHS = 3;
@@ -30,6 +30,28 @@ export interface TowerProps {
 
 const motion = () => window.matchMedia?.('(prefers-reduced-motion: no-preference)');
 
+/**
+ * The page that is left shrinks to the link that brings it back, so that everybody sees it is kept.
+ * Meanwhile the other one starts below it.
+ */
+const stepAside = (stage: HTMLCanvasElement, pile: HTMLCanvasElement) => {
+  const link = document.querySelector('[data-other-page]'), box = stage.getBoundingClientRect();
+  if (!link?.animate || !motion()?.matches || !box.width) return;
+  const copy = document.createElement('canvas');
+  copy.width = stage.width; copy.height = stage.height; copy.className = 'tower-aside'; copy.setAttribute('aria-hidden', 'true');
+  const pen = copy.getContext('2d'); if (!pen) return;
+  const own = pile.getBoundingClientRect(), sharp = stage.width / box.width;
+  pen.drawImage(stage, 0, 0); pen.drawImage(pile, (own.left - box.left) * sharp, 0);
+  copy.style.cssText = `left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`;
+  document.body.append(copy);
+  const to = link.getBoundingClientRect(), small = Math.max(0.05, to.width / box.width);
+  copy.animate([
+    { transform: 'none', borderRadius: '0' },
+    { transform: 'translateY(-8px) scale(.86)', borderRadius: '14px', offset: 0.3, easing: 'cubic-bezier(.5,0,.3,1)' },
+    { transform: `translate(${to.left + to.width / 2 - box.left - box.width / 2}px,${to.top + to.height / 2 - box.top - box.height / 2}px) scale(${small})`, borderRadius: '40px' },
+  ], { duration: 1150, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' }).finished.finally(() => copy.remove());
+};
+
 const Tower = ({ calendar, still, onDate }: TowerProps) => {
   const expenses = useSelector((state: RootState) => state.expenses.expenses);
   const holdings = useSelector((state: RootState) => state.portfolio.holdings);
@@ -40,12 +62,16 @@ const Tower = ({ calendar, still, onDate }: TowerProps) => {
   const head = useRef<HTMLDivElement>(null);
   const say = useRef<HTMLParagraphElement>(null);
   const live = useRef<HTMLParagraphElement>(null);
+  const heard = useRef(new Set<string>());
+  const speaking = useRef<ReturnType<typeof setTimeout>>();
   const scene = useRef<Scene | null>(null);
   const measured = useRef(() => {});
   const [, follow] = useReducer((n: number) => n + 1, 0);
   const [open, setOpen] = useState<Target | 'bill' | 'stock' | null>(null);
   const inset = useRef(0);
   const example = useBook() === 'example';
+  const mine = example ? books.mine() : null;
+  const other = !example || mine!.holdings.length + mine!.items.length + mine!.expenses.length > 0;
   const [paused, setPaused] = useState(false);
   const [moves, setMoves] = useState(() => Boolean(motion()?.matches));
 
@@ -62,7 +88,7 @@ const Tower = ({ calendar, still, onDate }: TowerProps) => {
     };
   }, [expenses, holdings, today]);
 
-  const speak = useCallback((words: Words, slide: boolean) => {
+  const speak = useCallback((words: Words, how: Said) => {
     const box = say.current;
     if (!box) return;
     const next = document.createElement('span');
@@ -75,8 +101,16 @@ const Tower = ({ calendar, still, onDate }: TowerProps) => {
     }
     const old = [...box.children];
     const settings = { duration: 520, easing: 'cubic-bezier(.19,1,.22,1)', fill: 'both' as const };
-    // Under a hand the words keep up with it. Only the film turns the page
-    if (!slide || !next.animate) { box.replaceChildren(next); if (live.current) live.current.textContent = next.textContent; return; }
+    // Under a hand the words keep up with it, and that is read out. Only the film turns the page
+    // What follows is for whoever hears the page: each conclusion once, and after a hand only the last word
+    const text = next.textContent ?? '';
+    if (how === 'hand') {
+      clearTimeout(speaking.current);
+      speaking.current = setTimeout(() => { if (live.current) live.current.textContent = text; }, 600);
+    } else if (how === 'film' && live.current && !heard.current.has(text)) {
+      heard.current.add(text); live.current.textContent = text;
+    }
+    if (how === 'count' || how === 'hand' || !next.animate) { box.replaceChildren(next); return; }
     box.append(next);
     old.forEach((gone, i) => {
       if (i < old.length - 1) { gone.remove(); return; }
@@ -119,15 +153,17 @@ const Tower = ({ calendar, still, onDate }: TowerProps) => {
     if (import.meta.env.VITE_TOWER_ON_WINDOW) Object.assign(window, { tower: s }); // for recording and measuring
     return () => {
       calendar.current = { ...calendar.current, ...s.bookmark() };
-      s.stop(); observer.disconnect(); media?.removeEventListener?.('change', change); surface.removeEventListener('touchstart', touch);
+      s.stop(); observer.disconnect(); clearTimeout(speaking.current); media?.removeEventListener?.('change', change); surface.removeEventListener('touchstart', touch);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const first = useRef(true);
+  const wasExample = useRef(example);
   useLayoutEffect(() => {
     if (first.current) { first.current = false; return; }
+    if (wasExample.current !== example) { stepAside(canvas.current!, pile.current!); wasExample.current = example; }
     scene.current!.setBook(book); follow();
-  }, [book]);
+  }, [book, example]);
   useEffect(() => {
     const view = typeof IntersectionObserver === 'undefined' ? null
       : new IntersectionObserver(([entry]) => scene.current?.settings({ away: still || entry.intersectionRatio < 0.3 }), { threshold: [0, 0.3, 0.6] });
@@ -149,6 +185,8 @@ const Tower = ({ calendar, still, onDate }: TowerProps) => {
   useEffect(() => { if (open && typeof open === 'object' && !holding && !expense) setOpen(null); }, [open, holding, expense]);
 
   const s = scene.current;
+  const gone = Boolean(expense) && s !== null && !s.month.bills.some((b) => b.id === expense!.id);
+  useEffect(() => { if (gone) setOpen(null); }, [gone]);
   // What the picture shows, which is a moment behind the book when that changes
   const shown = s?.book ?? book;
   const month = s?.month ?? shown.months[0];
@@ -208,6 +246,12 @@ const Tower = ({ calendar, still, onDate }: TowerProps) => {
         </select>
         <button type="button" className="tower-add" onClick={() => setOpen('stock')}><i aria-hidden="true">+</i> Stock</button>
         <button type="button" className="tower-add" onClick={() => setOpen('bill')}><i aria-hidden="true">+</i> Bill</button>
+        {other && (
+          <button type="button" className="tower-other" data-other-page aria-label={example ? 'See yours' : 'See the example'} title={example ? 'See yours' : 'See the example'}
+            onClick={() => books.turnTo(example ? 'mine' : 'example')}>
+            <svg viewBox="0 0 26 24" aria-hidden="true"><path d="M3 23V9h8v14z" /><path d="M15 23v-9h8v9zM16 14l3-7 3 7z" /></svg><span>{example ? 'Yours' : 'Example'}</span>
+          </button>
+        )}
         {moves && shown.stocks.length > 0 && (
           <button type="button" className="tower-pause" aria-label={paused ? 'Play' : 'Pause'} data-paused={paused || undefined}
             onClick={() => { scene.current!.settings({ paused: !paused }); setPaused(!paused); }}><i /></button>

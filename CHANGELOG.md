@@ -14,7 +14,7 @@
 - API: returns include `period_start` and `period_end`, the days the return covers
 
 ### Added
-- A page of your own, kept apart from the example. The first bill or stock you add opens it
+- A page of your own, kept apart from the example. The first bill or stock you add opens it, and what you added in an earlier version moves there once
 - Bills and stocks on the dashboard open to show who paid what on which day, and can be changed there
 - A message when the browser cannot save changes
 - Changes made in two open tabs at the same time are both kept

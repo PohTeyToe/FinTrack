@@ -75,6 +75,17 @@ describe('the rounds of the film', () => {
     }
   }, 30_000);
 
+  it('names whoever pays most of the bill, as its card does, and not the one that rose most that day', () => {
+    const { months, stocks, day } = load(new Date(2027, 0, 21, 12));
+    const story = storiesOf(months, stocks, day).find((s) => s.kind === 'fall');
+    if (story?.kind !== 'fall' || !story.back) throw new Error('January has a fall');
+    const month = months.find((m) => m.month === story.month)!;
+    const at = month.bills.findIndex((b) => b.id === story.bill);
+    const bands = bandsOf(stocks.map((s) => gainOn(month, s.symbol, s.shares, story.back!.day, day)));
+    const payers = payersOf(bands, sum(month.bills.slice(0, at).map((b) => b.cents)), month.bills[at].cents);
+    expect(stocks[payers.sort((a, b) => b.cents - a.cents)[0].stock].symbol).toBe(stocks[story.back.stock].symbol);
+  });
+
   it('has nothing to tell without stocks or without bills', () => {
     const { months, stocks, day } = load(new Date(2026, 11, 28, 12));
     expect(storiesOf(months, [], day)).toEqual([]);

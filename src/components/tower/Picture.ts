@@ -1,6 +1,6 @@
-import { shortDay } from '../../utils/shortDay';
+import { monthName, shortDay } from '../../utils/shortDay';
 import { formatCurrency } from '../../utils/formatters';
-import { bandsOf, payersOf, sum } from '../../utils/tower';
+import { bandsOf, payersOf } from '../../utils/tower';
 import { above, INK, Look, PAPER, Pen } from './art';
 import { fade, paintOf } from './colours';
 import { clamp, ROWS, Thing, Towers, usd } from './Towers';
@@ -54,7 +54,7 @@ export abstract class Picture extends Towers {
     const spot = this.spot ?? this.lastSpot;
     if (!spot || !this.dim) return true;
     if ('stock' in spot) return this.book.stocks[i].symbol === spot.stock;
-    return (this.table.get(spot.bill) ?? []).some((p) => p.stock === i);
+    return spot.bills.some((id) => (this.table.get(id) ?? []).some((p) => p.stock === i));
   }
   protected colour(i: number) {
     const { fill } = paintOf(this.book.stocks[i].symbol);
@@ -116,7 +116,7 @@ export abstract class Picture extends Towers {
   protected back(t: Thing) {
     const spot = this.spot ?? this.lastSpot;
     if (this.dim < 0.02 || !spot) return 0;
-    if ('bill' in spot) return spot.bill === t.id ? 0 : this.dim;
+    if ('bills' in spot) return spot.bills.includes(t.id) ? 0 : this.dim;
     const i = this.book.stocks.findIndex((s) => s.symbol === spot.stock);
     return (this.table.get(t.id) ?? []).some((p) => p.stock === i) ? 0 : this.dim;
   }
@@ -175,17 +175,21 @@ export abstract class Picture extends Towers {
       const cents = this.centsOf(t), h = (cents / 100) * this.scale, two = this.narrow && h > size * 2.4;
       return { t, cents, y: this.Y(t.y + cents / 200), h: two ? least * 2 : least, two };
     });
-    const space = this.room + 18;
-    // A name that would be cut gets a line of its own while there is room
     if (this.narrow) {
-      let spare = space - sum(list.map((l) => l.h));
-      for (const l of [...list].sort((a, b) => b.cents - a.cents)) {
-        if (l.two || spare < least) continue;
-        if (this.wide(g, l.t.look.name, size, 700) + this.wide(g, usd(l.cents), size, 500) + 4 > max * 1.14) { l.two = true; l.h = least * 2; spare -= least; }
+      // Only names that fit beside their own bill: the newest, then the largest. The others are read by touching them
+      const at = new Map(this.things.map((t, i) => [t, i])), newest = Math.max(...list.map((l) => at.get(l.t)!));
+      const worth = (l: (typeof list)[number]) => (at.get(l.t) === newest || (spot && !this.back(l.t)) ? 1e9 : 0) + l.cents;
+      const kept: typeof list = [];
+      for (const l of [...list].sort((p, q) => worth(q) - worth(p))) {
+        if (!l.two && this.wide(g, l.t.look.name, size, 700) + this.wide(g, usd(l.cents), size, 500) + 4 > max * 1.14) { l.two = true; l.h = least * 2; }
+        l.y = Math.min(l.y, this.ground - 2 - l.h / 2);
+        if (kept.every((k) => Math.abs(k.y - l.y) >= (k.h + l.h) / 2 + 1)) kept.push(l);
       }
+      list = kept;
+    } else {
+      if (list.length * least > this.room + 18) { const keep = new Set([...list].sort((p, q) => q.cents - p.cents).slice(0, Math.floor((this.room + 18) / least))); list = list.filter((l) => keep.has(l)); }
+      for (let i = 0, floor = this.ground - 2; i < list.length; i++) { const l = list[i]; l.y = Math.min(l.y, floor - l.h / 2); floor = l.y - l.h / 2; }
     }
-    if (list.length * least > space) { const keep = new Set([...list].sort((a, b) => b.cents - a.cents).slice(0, Math.floor(space / least))); list = list.filter((l) => keep.has(l)); }
-    for (let i = 0, floor = this.ground - 2; i < list.length; i++) { const l = list[i]; l.y = Math.min(l.y, floor - l.h / 2); floor = l.y - l.h / 2; }
     const cut = (t: string, at: number, wide: number) => { if (this.wide(g, t, at, 700) <= wide) return t; let s = t; while (s.length > 1 && this.wide(g, `${s}…`, at, 700) > wide) s = s.slice(0, -1); return `${s.trimEnd()}…`; };
     g.textBaseline = 'middle'; g.textAlign = 'left';
     const later: (() => void)[] = [];
@@ -207,6 +211,42 @@ export abstract class Picture extends Towers {
     }
     later.forEach((write) => write());
     g.globalAlpha = 1;
+  }
+
+  /** The piece that is missing: as tall as what is still open, and as white as the bills it would pay */
+  protected drawOpen(g: CanvasRenderingContext2D, R: number) {
+    const left = this.left(), h = (left / 100) * this.scale * this.gapOpen; if (!left || h < 3) return;
+    const x = this.stackX, w = this.stackW, size = this.phone ? 12.5 : this.stackW < 150 ? 14 : 17;
+    g.globalAlpha = Math.min(1, this.gapOpen * 1.4);
+    g.fillStyle = PAPER; g.strokeStyle = INK; g.lineWidth = 2;
+    g.beginPath(); g.roundRect(x + 1, R - h, w - 2, h - 2, 4); g.fill(); g.setLineDash([7, 5]); g.stroke(); g.setLineDash([]);
+    const text = `${usd(left)} open`, wide = this.wide(g, text, size, 800), at = wide > w - 12 ? Math.floor((size * (w - 12)) / wide) : size;
+    this.font(g, at, 800); g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text, x + w / 2, h > at + 5 ? R - h / 2 : R - h - at * 0.7);
+    g.globalAlpha = 1;
+  }
+
+  /** What the stocks gained, left of the stack where no hand and no missing piece covers it. Returns where its line starts */
+  protected drawTotal(g: CanvasRenderingContext2D, R: number) {
+    const right = this.stackX - (this.phone ? 10 : 20), room = right - (this.phone ? 4 : this.shelfX - 34);
+    const text = formatCurrency(Math.round(this.shown) / 100), big = this.phone ? 19 : 34;
+    // Sized for the length of the text, not for its digits, so that it stands still while it counts
+    const size = Math.max(10, Math.min(big, Math.floor(room / (text.length * 0.585)))), note = this.phone ? 12 : 15;
+    if (this.phone && size < 13) {
+      // Too long to stand beside the stack, so it stands on top of what is there
+      const open = this.left() ? (this.left() / 100) * this.scale * this.gapOpen : 0;
+      const over = open >= 3 && open < 18 ? open + 14 : open, label = this.shown < 0 ? 'lost' : 'gained';
+      g.fillStyle = INK; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+      const wide = this.wide(g, text, 17, 800);
+      this.font(g, 17, 800); g.fillText(text, 6, R - over - 8); this.font(g, note, 600); g.fillText(label, wide + 11, R - over - 8);
+      return 4;
+    }
+    let shelf = 0; this.blocks.forEach((b, i) => { if (this.isOut(i)) shelf = Math.max(shelf, b.y + Math.max(0, b.h)); });
+    const y = Math.min(R, shelf ? this.Y(shelf) - note * 1.5 : R);
+    g.fillStyle = INK; g.textAlign = 'right'; g.textBaseline = 'alphabetic';
+    this.font(g, size, 800); g.fillText(text, right, y - 8);
+    this.font(g, note, 600); g.fillText(this.shown < 0 ? 'lost' : this.phone || room < 150 ? 'gained' : `gained in ${monthName(this.month.month)}`, right, y + note * 1.15);
+    return this.phone ? 4 : right - room;
   }
 
   protected drawGlove(g: CanvasRenderingContext2D) {
@@ -241,7 +281,7 @@ export abstract class Picture extends Towers {
     pg.globalCompositeOperation = 'source-atop'; this.moneyPath(pg, dx, false);
     // A bill someone looks at keeps its colours; the others step back
     if (this.dim > 0.02) for (const t of seen) {
-      const by = this.back(t); if (!by || !('bill' in (this.spot ?? this.lastSpot ?? {}))) continue;
+      const by = this.back(t); if (!by || !('bills' in (this.spot ?? this.lastSpot ?? {}))) continue;
       pg.globalAlpha = by * 0.78; pg.fillStyle = '#d3e8fb'; pg.fillRect(0, this.Y(t.y + this.centsOf(t) / 100), this.pileW + 60, (this.centsOf(t) / 100) * this.scale + 0.5);
     }
     pg.globalAlpha = 1; pg.globalCompositeOperation = 'source-over';
@@ -259,12 +299,11 @@ export abstract class Picture extends Towers {
     }
 
     if (this.day > 0 && this.book.stocks.length) {
-      const R = this.Y(this.top()), size = this.phone ? 21 : this.stackW < 150 ? 26 : 34;
-      g.fillStyle = pg.fillStyle = INK; g.fillRect(this.stackX - 4, R - 1.5, this.pileX - 26 - this.stackX, 3); pg.fillRect(0, R - 1.5, this.pileW + 36, 3);
-      const text = formatCurrency(Math.round(this.shown) / 100);
-      this.font(g, size, 800); g.textAlign = 'right'; g.textBaseline = 'alphabetic'; g.fillStyle = INK;
-      const wide = g.measureText(text).width;
-      g.fillText(text, Math.max(this.stackX + this.stackW, wide + 6), R - (this.phone ? 8 : 12));
+      const R = this.Y(this.top());
+      this.drawOpen(g, R);
+      g.fillStyle = pg.fillStyle = INK; pg.fillRect(0, R - 1.5, this.pileW + 36, 3);
+      const from = this.drawTotal(g, R);
+      g.fillStyle = INK; g.fillRect(from, R - 1.5, this.pileX - 30 - from + 0.5, 3);
     }
     this.labels(g);
     if (this.hold && this.hold.stock >= 0) this.drawBlock(g, this.hold.stock);

@@ -13,7 +13,8 @@ const DemoFooter = ({ since, ground = false }: { since?: string; ground?: boolea
     <footer className={`fine-print ${ground ? 'on-ground' : ''}`}>
       <span>Made-up prices. Nothing is sold.</span>
       <div>
-        {(mine || own!.holdings.length + own!.expenses.length > 0) && (
+        {/* On the dashboard this stands among the tools of the picture */}
+        {!ground && (mine || own!.holdings.length + own!.items.length + own!.expenses.length > 0) && (
           <button className="link" onClick={() => books.turnTo(mine ? 'example' : 'mine')}>{mine ? 'See the example' : 'See yours'}</button>
         )}
         <button className="link" onClick={() => setShowRule(true)}>How it works</button>

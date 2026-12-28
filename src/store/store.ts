@@ -6,7 +6,7 @@ import { configureStore, combineReducers, createAction, Middleware, nanoid, Unkn
 import portfolioReducer from './portfolioSlice';
 import watchlistReducer from './watchlistSlice';
 import expensesReducer from './expensesSlice';
-import { CATEGORY_CONFIG, Holding, WatchlistItem } from '../types';
+import { CATEGORY_CONFIG, Expense, Holding, WatchlistItem } from '../types';
 import { toDayString } from '../utils/formatters';
 import { Changes, changesBetween, undoChanges } from './undo';
 
@@ -118,6 +118,47 @@ const readCopy = (): Copy | undefined => {
   }
 };
 
+/**
+ * Until December 2026 there was one book, and what visitors added stood between the sample rows. Those
+ * rows move to their own book: once, before the example starts a new month, and only if that worked.
+ */
+const MOVED_KEY = 'fintrack-moved';
+const SAMPLE_ID = /^(sample-\d+-\d+|\d{1,2})$/;
+const moveOwnRows = () => {
+  try {
+    if (localStorage.getItem(MOVED_KEY)) return;
+    const old = localStorage.getItem(STORAGE_KEY);
+    const copy = old && JSON.parse(old);
+    if (copy?.expenses && isWhole(copy)) {
+      const own = <Row extends { id: string }>(rows: Row[]) => rows.filter(({ id }) => !SAMPLE_ID.test(id));
+      const [holdings, items, expenses] = [own(copy.portfolio.holdings as Holding[]), own(copy.watchlist.items as WatchlistItem[]), own(copy.expenses.expenses as Expense[])];
+      if (holdings.length + items.length + expenses.length) {
+        const mine = JSON.parse(localStorage.getItem(MINE_KEY) ?? 'null');
+        // A page that was closed between the two writes has them already
+        const add = <Row extends { id: string }>(there: Row[] = [], more: Row[]) => [...there, ...more.filter(({ id }) => !there.some((row) => row.id === id))];
+        const { portfolio, watchlist, expenses: bills } = emptyBook();
+        localStorage.setItem(MINE_KEY, JSON.stringify({
+          month: currentMonth(), day: toDayString(new Date()), steps: mine?.steps ?? [],
+          portfolio: { ...portfolio, holdings: add(mine?.portfolio?.holdings, holdings) },
+          watchlist: { ...watchlist, items: add(mine?.watchlist?.items, items) },
+          expenses: { ...bills, expenses: add(mine?.expenses?.expenses, expenses).sort((a, b) => b.date.localeCompare(a.date)) },
+        }));
+        const gone = new Set([...holdings, ...items, ...expenses].map(({ id }) => id));
+        const rest = <Row extends { id: string }>(rows: Row[]) => rows.filter(({ id }) => !gone.has(id));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          ...copy,
+          portfolio: { ...copy.portfolio, holdings: rest(copy.portfolio.holdings) },
+          watchlist: { ...copy.watchlist, items: rest(copy.watchlist.items) },
+          expenses: { ...copy.expenses, expenses: rest(copy.expenses.expenses) },
+        }));
+      }
+    }
+    localStorage.setItem(MOVED_KEY, '1');
+  } catch {
+    // Storage is full, switched off or unreadable. The old copy stays as it is, and the next visit tries again
+  }
+};
+
 /** Returns whether the browser took it. Without a state, the copy stands for the plain sample data */
 const writeCopy = (steps: string[], state?: RootState): boolean => {
   try {
@@ -194,6 +235,7 @@ const steps: Middleware<object, RootState> = ({ getState }) => (next) => (action
   return result;
 };
 
+moveOwnRows();
 const first = readCopy();
 if (first?.day) sampleDay = first.day;
 if (first?.steps) known = first.steps;
@@ -284,15 +326,25 @@ export const resetDemoData = () => {
 /** What could not be saved in the book that is closed now */
 const waiting = new Map<BookName, { shared: RootState; known: string[]; unsaved: Step[]; sampleDay: string }>();
 const readers = new Set<() => void>();
+let lastMine: { text: string | null; state?: RootState } = { text: null };
 const ofMine = (): RootState | undefined => {
   if (book === 'mine') return store.getState();
   const kept = waiting.get('mine');
   if (kept) return kept.unsaved.reduce(run, kept.shared);
-  const open = book;
-  book = 'mine';
-  const copy = readCopy();
-  book = open;
-  return copy?.state;
+  // Asked on every change of the page around it, so it is only read again when it was written
+  let text: string | null = null;
+  try {
+    text = localStorage.getItem(MINE_KEY);
+  } catch {
+    // Nothing is kept there then
+  }
+  if (text !== lastMine.text) {
+    const open = book;
+    book = 'mine';
+    lastMine = { text, state: text === null ? undefined : readCopy()?.state };
+    book = open;
+  }
+  return lastMine.state;
 };
 
 export const books = {
@@ -304,7 +356,7 @@ export const books = {
   /** The visitor's own rows, also while the example is open */
   mine: () => {
     const state = ofMine();
-    return { holdings: state?.portfolio.holdings ?? [], expenses: state?.expenses.expenses ?? [] };
+    return { holdings: state?.portfolio.holdings ?? [], items: state?.watchlist.items ?? [], expenses: state?.expenses.expenses ?? [] };
   },
   turnTo: (next: BookName) => {
     if (next === book) return;

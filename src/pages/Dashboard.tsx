@@ -79,9 +79,12 @@ const Dashboard = ({ calendar }: DashboardProps) => {
   const portfolio = hash === '#holdings';
   const details = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(false);
-  const [shown, setShown] = useState<{ date: string; base: string } | null>(null);
+  const today = useToday();
+  const [chosen, setChosen] = useState<{ date: string; base: string } | null>(null);
+  // Until the towers have said which day they show, so that Holdings has its height from the start
+  const shown = chosen ?? { date: today, base: '' };
   const onDate = useCallback((date: string, base: string) =>
-    setShown((was) => (was?.date === date && was.base === base ? was : { date, base })), []);
+    setChosen((was) => (was?.date === date && was.base === base ? was : { date, base })), []);
 
   useLayoutEffect(() => {
     if (!portfolio && wasOpen.current) document.getElementById('holdings-link')?.focus({ preventScroll: true });
@@ -122,12 +125,12 @@ const Dashboard = ({ calendar }: DashboardProps) => {
         <div id="holdings" ref={details} tabIndex={-1} className="bg-table outline-none">
           <div className="page space-y-6 pb-16 pt-5">
             <Link className="link" to="/">Back to the towers</Link>
-            {shown && <Snapshot date={shown.date} />}
-            {shown && <Portfolio through={shown.date} />}
+            <Snapshot date={shown.date} />
+            <Portfolio through={shown.date} />
           </div>
         </div>
       )}
-      <DemoFooter since={shown?.base} ground={!portfolio} />
+      <DemoFooter since={shown.base || undefined} ground={!portfolio} />
     </>
   );
 };

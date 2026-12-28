@@ -13,7 +13,7 @@ export const useOwn = () => {
   const announce = useNotice();
   return useCallback((text: string, change: () => void) => {
     const fromExample = books.open() === 'example';
-    announce(fromExample ? `${text} This is your own page now.` : text, () => {
+    announce(fromExample ? `${text} The example is kept.` : text, () => {
       if (fromExample) books.turnTo('mine');
       change();
     }, fromExample ? () => books.turnTo('example') : undefined);
