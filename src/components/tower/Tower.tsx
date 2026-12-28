@@ -6,11 +6,11 @@ import { formatChange, formatCurrency, monthsBefore, parseDay, toDayString } fro
 import { monthName, shortDay } from '../../utils/shortDay';
 import { sampleDates } from '../../data/sampleData';
 import { sum, towerMonth, towerStocks } from '../../utils/tower';
-import { AddBill, AddStock, BillCard, StockCard } from './Cards';
+import { AddBill, AddStock, BillCard, SmallBills, StockCard } from './Cards';
 import { paintOf } from './colours';
 import { useBook } from '../../hooks/useOwn';
 import { books } from '../../store/store';
-import { Said, Scene, Target, Words } from './Scene';
+import { Marks, Said, Scene, Target, Words } from './Scene';
 import './tower.css';
 
 const FEWEST_MONTHS = 3;
@@ -18,9 +18,7 @@ const MOST_MONTHS = 12;
 
 export interface TowerProps {
   calendar: MutableRefObject<{
-    month: string | null;
-    day: number | null;
-    round: number;
+    marks: Marks;
     holdingsScroll?: { key: string; top: number };
   }>;
   /** Holdings is open below, so the picture stands still */
@@ -135,9 +133,10 @@ const Tower = ({ calendar, still, onDate }: TowerProps) => {
       s.layout(clientWidth, clientHeight, Math.min(devicePixelRatio || 1, 2), clientWidth < 820 ? inset.current : 0, inset.current ? 0 : head.current!.offsetHeight);
     };
     measured.current = measure;
+    s.marks = calendar.current.marks;
     s.setBook(book);
     measure();
-    s.start(!motion()?.matches, calendar.current);
+    s.start(!motion()?.matches, s.marks[book.own ? 'own' : 'example']);
     follow();
     const observer = new ResizeObserver(measure);
     observer.observe(canvas.current!);
@@ -154,7 +153,8 @@ const Tower = ({ calendar, still, onDate }: TowerProps) => {
     surface.addEventListener('touchstart', touch, { passive: false });
     if (import.meta.env.VITE_TOWER_ON_WINDOW) Object.assign(window, { tower: s }); // for recording and measuring
     return () => {
-      calendar.current = { ...calendar.current, ...s.bookmark() };
+      s.leaveMark();
+      calendar.current = { ...calendar.current, marks: s.marks };
       s.stop(); observer.disconnect(); clearTimeout(speaking.current); media?.removeEventListener?.('change', change); surface.removeEventListener('touchstart', touch);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -186,7 +186,7 @@ const Tower = ({ calendar, still, onDate }: TowerProps) => {
   // A card about something that is gone goes too
   const holding = open && typeof open === 'object' && 'stock' in open ? holdings.find((h) => h.symbol === open.stock) : undefined;
   const expense = open && typeof open === 'object' && 'bill' in open ? expenses.find((e) => e.id === open.bill) : undefined;
-  useEffect(() => { if (open && typeof open === 'object' && !holding && !expense) setOpen(null); }, [open, holding, expense]);
+  useEffect(() => { if (open && typeof open === 'object' && ('stock' in open || 'bill' in open) && !holding && !expense) setOpen(null); }, [open, holding, expense]);
 
   // The one thing an own page needs before it can show anything
   const next = example || open ? null : !expenses.length ? 'bill' : !holdings.length ? 'stock' : null;
@@ -201,13 +201,14 @@ const Tower = ({ calendar, still, onDate }: TowerProps) => {
   const date = `${month.month}-${String(day).padStart(2, '0')}`;
   useEffect(() => onDate(date, month.base), [date, month.base, onDate]);
 
-  const gains = s?.gains() ?? [];
+  // A stock that only offers itself is part of the picture, not of the figures
+  const gains = s?.guest ? [] : s?.gains() ?? [];
   const reach = sum(gains);
   const here = s?.here() ?? [];
   let top = 0;
   const bills = here.map((bill) => {
     const cents = s!.centsOf(bill); top += cents;
-    return { bill, cents, paid: Math.min(cents, Math.max(0, reach - top + cents)), payers: s!.payers(bill.id) };
+    return { bill, cents, paid: Math.min(cents, Math.max(0, reach - top + cents)), payers: s!.guest ? [] : s!.payers(bill.id) };
   });
   const full = bills.filter((b) => b.paid === b.cents).length;
   const weekday = new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short' });
@@ -259,7 +260,7 @@ const Tower = ({ calendar, still, onDate }: TowerProps) => {
             <svg viewBox="0 0 26 24" aria-hidden="true"><path d="M3 23V9h8v14z" /><path d="M15 23v-9h8v9zM16 14l3-7 3 7z" /></svg><span>{example ? 'Yours' : 'Example'}</span>
           </button>
         )}
-        {moves && shown.stocks.length > 0 && (
+        {moves && shown.months.some((m) => m.bills.length) && (
           <button type="button" className="tower-pause" aria-label={paused ? 'Play' : 'Pause'} data-paused={paused || undefined}
             onClick={() => { scene.current!.settings({ paused: !paused }); setPaused(!paused); }}><i /></button>
         )}
@@ -268,7 +269,8 @@ const Tower = ({ calendar, still, onDate }: TowerProps) => {
       {s && holding && <StockCard key={holding.id} scene={s} holding={holding} onClose={close} onHeight={cover} />}
       {s && expense && <BillCard key={expense.id} scene={s} expense={expense} onClose={close} onHeight={cover} />}
       {open === 'bill' && <AddBill today={today} onClose={close} onHeight={cover} onAdded={(date) => { close(); shows.current = date.slice(0, 7); }} />}
-      {open === 'stock' && <AddStock held={example ? books.mine().holdings : holdings} onClose={close} onHeight={cover} onAdded={close} />}
+      {open && typeof open === 'object' && 'small' in open && s && <SmallBills scene={s} ids={open.small} onOpen={setOpen} onClose={close} onHeight={cover} />}
+      {(open === 'stock' || (open && typeof open === 'object' && 'add' in open)) && <AddStock offer={typeof open === 'object' && 'add' in open ? open : undefined} held={example ? books.mine().holdings : holdings} onClose={close} onHeight={cover} onAdded={close} />}
 
       <div className="sr-only">
         <p>{formatChange(reach / 100)} gained since {shortDay(month.base)}, {formatCurrency(sum(bills.map((b) => b.cents)) / 100)} in bills.</p>
@@ -276,7 +278,7 @@ const Tower = ({ calendar, still, onDate }: TowerProps) => {
           aria-valuetext={`${weekday} ${shortDay(date)}: stocks ${formatChange(reach / 100)}, spent ${formatCurrency(sum(bills.map((b) => b.cents)) / 100)}, ${full} of ${bills.length} ${bills.length === 1 ? 'expense' : 'expenses'} paid`}
           onChange={(event) => scene.current!.go(month.month, Number(event.target.value) + 1)} {...focus('day')} />
         <ul aria-label="Your stocks">
-          {shown.stocks.map((stock, i) => (
+          {shown.stocks.filter((stock) => !stock.guest).map((stock, i) => (
             <li key={stock.id}>
               <button type="button" {...focus({ stock: stock.symbol })} onClick={() => scene.current!.onOpen({ stock: stock.symbol })}
                 onKeyDown={(event) => {

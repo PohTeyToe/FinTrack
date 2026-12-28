@@ -4,7 +4,8 @@ import { Look } from './art';
 import { paintOf } from './colours';
 
 export interface Book { months: TowerMonth[]; stocks: TowerStock[]; today: string; /** The visitor's, not the example */ own?: boolean }
-export type Target = { stock: string } | { bill: string };
+/** Something to open: a stock, a bill, several that lie together, or a stock that offers itself */
+export type Target = { stock: string } | { bill: string } | { small: string[] } | { add: string; shares: number };
 /** What stands out while the rest steps back: a stock with all it paid, or some of the bills */
 export type Spot = { stock: string } | { bills: string[] };
 
@@ -21,6 +22,8 @@ export interface Block { id: string; h: number; vh: number; y: number; vy: numbe
 export interface Thing extends TowerBill {
   look: Look; on: boolean; gone: boolean; y: number; vy: number; x: number; vx: number; turn: number; vt: number;
   squash: number; vq: number; tight: boolean; lean: number; label: number;
+  /** Bills next to each other that are each too small to draw. As tall as all of them */
+  parts?: TowerBill[]; had?: number;
 }
 export interface Slab { x: number; y: number; w: number; h: number; vx: number; vy: number; turn: number; wait: number; fill: string; ink: string; text: string }
 export interface Hold {
@@ -39,7 +42,6 @@ export abstract class Towers {
   shares = new Map<string, number>();
   /** An amount being typed */
   drafts = new Map<string, number>();
-  protected dayOf: number[] = [];
   protected prices: number[][] = [];
 
   // ---------- What you see: dollars up, pixels across ----------
@@ -79,12 +81,32 @@ export abstract class Towers {
   gainAt(i: number, day: number, shares = this.sharesOf(i)) { return gainFrom(this.prices[i] ?? [], this.month, shares, day); }
   sharesOf(i: number) { const s = this.book.stocks[i]; return this.shares.get(s.symbol) ?? s.shares; }
   protected isOut(i: number) { return this.out.has(this.book.stocks[i].symbol); }
-  gain(i: number) { return this.gainAt(i, this.dayOf[i] ?? this.day); }
+  gain(i: number) { return this.gainAt(i, this.day); }
   /** What counts now, by stock */
   gains() { return this.book.stocks.map((_, i) => (this.isOut(i) ? 0 : this.gain(i))); }
   reach() { return sum(this.gains()); }
-  centsOf(bill: { id: string; cents: number }) { return this.drafts.get(bill.id) ?? bill.cents; }
-  here() { return this.month.bills.filter((b) => b.day <= this.day && b.id !== this.hold?.thing?.id); }
+  centsOf(bill: { id: string; cents: number; parts?: TowerBill[] }): number {
+    return bill.parts ? sum(this.arrived(bill.parts).map((b) => this.centsOf(b))) : this.drafts.get(bill.id) ?? bill.cents;
+  }
+  protected arrived(parts: TowerBill[]) { return parts.filter((b) => b.day <= this.day); }
+  protected holds(t: { id: string; parts?: TowerBill[] }, id: string) { return t.parts ? t.parts.some((b) => b.id === id) : t.id === id; }
+  here() { const lifted = this.hold?.thing; return this.month.bills.filter((b) => b.day <= this.day && !(lifted && this.holds(lifted, b.id))); }
+  protected nameOf(t: Thing) { return t.parts ? `${this.arrived(t.parts).length} small bills` : t.look.name; }
+  /** The bills that are paid in full, of those that have come */
+  protected covered() {
+    const reach = this.reach(); let under = 0;
+    return new Set(this.here().filter((b) => (under += this.centsOf(b)) <= reach).map((b) => b.id));
+  }
+  protected settled() {
+    const reach = this.reach(); let lying = 0, paid = 0, under = 0;
+    for (const t of this.things) {
+      if (!t.on || this.hold?.thing === t) continue;
+      const parts = t.parts ? this.arrived(t.parts) : [t], landed = t.label > 0;
+      if (landed) lying += parts.length;
+      for (const b of parts) { under += this.centsOf(b as { id: string; cents: number }); if (landed && (t.tight || (t.parts && under <= reach))) paid++; }
+    }
+    return { lying, paid };
+  }
   spent() { return sum(this.here().map((b) => this.centsOf(b))); }
   left() { return Math.max(0, this.spent() - this.reach()); }
   payers(id: string) {
@@ -112,7 +134,7 @@ export abstract class Towers {
   /** A stock falls. Its colour leaves the bills beside it, the piece flies off, and what stood on it comes down */
   protected tear(i: number, day: number) {
     const b = this.blocks[i], was = this.gain(i) / 100;
-    this.day = day; this.dayOf[i] = day;
+    this.day = day; // all of that day at once: the sum that stands there is the sum of one day
     const now = this.gain(i) / 100, lost = was - now;
     if (lost <= 0) return;
     if (now > 0) { b.h = now; b.vh = 0; }
@@ -205,7 +227,9 @@ export abstract class Towers {
     const R = this.top(), total = this.reach();
     let under = 0, bottom = 0;
     this.things.forEach((t, i) => {
-      const on = t.day <= this.day, cents = this.centsOf(t);
+      // A new month waits until the old one is out of the way
+      const on = t.day <= this.day && (t.on || !this.leaving.length), cents = this.centsOf(t);
+      if (t.parts) { const n = this.arrived(t.parts).length; if (t.on && n > (t.had ?? 0)) t.vq += 1.8; t.had = n; }
       if (on && !t.on) {
         if (t.gone) { t.y = Math.max(under, (this.ground + 90) * px); t.turn = t.lean * 0.1 * this.sway(t); t.x = t.lean * 10; t.gone = false; t.label = 0; }
         t.vy = Math.min(t.vy, -1500 * px); t.on = true; t.tight = false;
@@ -255,7 +279,7 @@ export abstract class Towers {
   protected fly(t: Thing, dt: number) {
     if (t.gone) return;
     const px = 1 / this.scale;
-    t.vy += 5200 * px * dt; t.y += t.vy * dt; t.label = 0; t.on = false; t.tight = false;
+    t.vy = Math.max(t.vy, 700 * px) + 9000 * px * dt; t.y += t.vy * dt; t.label = 0; t.on = false; t.tight = false;
     if (t.y * this.scale > this.ground + 120) t.gone = true;
   }
 

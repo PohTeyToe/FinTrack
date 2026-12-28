@@ -3,7 +3,7 @@
 // Several tabs share one saved copy, so a tab never writes its own version over it. Every change is a
 // small step: it shows at once, and is then applied to the newest saved copy while no other tab writes.
 import { configureStore, combineReducers, createAction, Middleware, nanoid, UnknownAction } from '@reduxjs/toolkit';
-import portfolioReducer from './portfolioSlice';
+import portfolioReducer, { addHolding } from './portfolioSlice';
 import watchlistReducer from './watchlistSlice';
 import expensesReducer from './expensesSlice';
 import { CATEGORY_CONFIG, Expense, Holding, WatchlistItem } from '../types';
@@ -94,19 +94,19 @@ const isDay = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{
 const isQuote = (q: Holding | WatchlistItem) =>
   isText(q.id) && isText(q.symbol) && isText(q.name) && areNumbers(q.currentPrice, q.dailyChange, q.dailyChangePercent);
 
+const isHolding = (h: Holding) => isQuote(h) && areNumbers(h.shares, h.avgCost);
+const isExpense = (e: Expense) =>
+  isText(e.id) && areNumbers(e.amount) && Object.keys(CATEGORY_CONFIG).includes(e.category) && isText(e.description) && isDay(e.date);
 /** Storage can hold anything: an older version's data, or something edited by hand */
 const isWhole = ({ portfolio, watchlist, expenses }: RootState) =>
-  portfolio.holdings.every((h) => isQuote(h) && areNumbers(h.shares, h.avgCost)) &&
-  watchlist.items.every(isQuote) &&
-  expenses.expenses.every((e) =>
-    isText(e.id) && areNumbers(e.amount) && Object.keys(CATEGORY_CONFIG).includes(e.category) && isText(e.description) && isDay(e.date));
+  portfolio.holdings.every(isHolding) && watchlist.items.every(isQuote) && expenses.expenses.every(isExpense);
 
 // A save from an earlier month has no expenses in this one, so it is left out and the visitor starts
 // with fresh sample data. After a reset only the steps are saved, so the next visit gets sample data
 // that ends on its own day.
 const readCopy = (): Copy | undefined => {
   try {
-    const { month: savedMonth, day, steps, ...state } = JSON.parse(localStorage.getItem(keyOf(book))!);
+    const { month: savedMonth, day, steps, moved: _, ...state } = JSON.parse(localStorage.getItem(keyOf(book))!);
     if (book === 'example' && savedMonth !== currentMonth()) return undefined;
     const ids = Array.isArray(steps) ? steps.filter(isText) : undefined;
     if (ids && !Object.keys(state).length) {
@@ -124,45 +124,76 @@ const readCopy = (): Copy | undefined => {
  */
 const MOVED_KEY = 'fintrack-moved';
 const SAMPLE_ID = /^(sample-\d+-\d+|\d{1,2})$/;
-const moveOwnRows = () => {
+let moved = false;
+/** They are in the visitor's book already, and only the old copy still has to let go of them */
+let taken = false;
+
+interface Rows { holdings: Holding[]; items: WatchlistItem[]; expenses: Expense[] }
+/** Every row that can be read, also from a copy of which a part is broken */
+const rowsOf = (text: string | null): Rows & { copy: Record<string, unknown> } => {
+  let copy: Record<string, unknown> = {};
   try {
-    if (localStorage.getItem(MOVED_KEY)) return;
-    const old = localStorage.getItem(STORAGE_KEY);
-    const copy = old && JSON.parse(old);
-    if (copy?.expenses && isWhole(copy)) {
-      const own = <Row extends { id: string }>(rows: Row[]) => rows.filter(({ id }) => !SAMPLE_ID.test(id));
-      const [holdings, items, expenses] = [own(copy.portfolio.holdings as Holding[]), own(copy.watchlist.items as WatchlistItem[]), own(copy.expenses.expenses as Expense[])];
-      if (holdings.length + items.length + expenses.length) {
-        const mine = JSON.parse(localStorage.getItem(MINE_KEY) ?? 'null');
-        // A page that was closed between the two writes has them already
-        const add = <Row extends { id: string }>(there: Row[] = [], more: Row[]) => [...there, ...more.filter(({ id }) => !there.some((row) => row.id === id))];
+    copy = JSON.parse(text ?? '{}') ?? {};
+  } catch {
+    // Nothing in it can be read
+  }
+  const list = <Row,>(part: string, name: string, ok: (row: Row) => boolean): Row[] => {
+    const rows = (copy[part] as Record<string, unknown> | undefined)?.[name];
+    return Array.isArray(rows) ? rows.filter((row) => row && typeof row === 'object' && ok(row)) : [];
+  };
+  return {
+    copy, holdings: list('portfolio', 'holdings', isHolding), items: list('watchlist', 'items', isQuote), expenses: list('expenses', 'expenses', isExpense),
+  };
+};
+
+/** Returns whether nothing of the visitor's is left in the old copy. Until then nothing may be written over it */
+const moveOwnRows = (): boolean => {
+  if (moved) return true;
+  let old: string | null, mineText: string | null;
+  try {
+    if (localStorage.getItem(MOVED_KEY)) return (moved = true);
+    [old, mineText] = [localStorage.getItem(STORAGE_KEY), localStorage.getItem(MINE_KEY)];
+  } catch {
+    return true; // Without storage there is nothing to lose
+  }
+  const from = rowsOf(old), mine = rowsOf(mineText);
+  const isOwn = ({ id }: { id: string }) => !SAMPLE_ID.test(id);
+  const [holdings, items, expenses] = [from.holdings.filter(isOwn), from.items.filter(isOwn), from.expenses.filter(isOwn)];
+  taken = Boolean(mine.copy.moved);
+  try {
+    if (holdings.length + items.length + expenses.length) {
+      if (!taken) {
         const { portfolio, watchlist, expenses: bills } = emptyBook();
+        const know = (rows: { symbol: string }[], symbol: string) => rows.some((row) => row.symbol === symbol);
+        // One write, with a mark in it: a page closed right after it finds that they are there
         localStorage.setItem(MINE_KEY, JSON.stringify({
-          month: currentMonth(), day: toDayString(new Date()), steps: mine?.steps ?? [],
-          portfolio: { ...portfolio, holdings: add(mine?.portfolio?.holdings, holdings) },
-          watchlist: { ...watchlist, items: add(mine?.watchlist?.items, items) },
-          expenses: { ...bills, expenses: add(mine?.expenses?.expenses, expenses).sort((a, b) => b.date.localeCompare(a.date)) },
+          month: currentMonth(), day: toDayString(new Date()), steps: Array.isArray(mine.copy.steps) ? mine.copy.steps : [], moved: 1,
+          // Shares of a stock that is there already join its row, as the form does it
+          portfolio: holdings.reduce((state, payload) => portfolioReducer(state, { type: addHolding.type, payload }), { ...portfolio, holdings: mine.holdings }),
+          watchlist: { ...watchlist, items: [...mine.items, ...items.filter(({ symbol }) => !know(mine.items, symbol))] },
+          expenses: { ...bills, expenses: [...mine.expenses, ...expenses].sort((a, b) => b.date.localeCompare(a.date)) },
         }));
-        const gone = new Set([...holdings, ...items, ...expenses].map(({ id }) => id));
-        const rest = <Row extends { id: string }>(rows: Row[]) => rows.filter(({ id }) => !gone.has(id));
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          ...copy,
-          portfolio: { ...copy.portfolio, holdings: rest(copy.portfolio.holdings) },
-          watchlist: { ...copy.watchlist, items: rest(copy.watchlist.items) },
-          expenses: { ...copy.expenses, expenses: rest(copy.expenses.expenses) },
-        }));
+        taken = true;
       }
+      const { copy } = from, rest = (part: string, name: string, rows: { id: string }[]) => ({ ...(copy[part] as object), [name]: rows.filter((row) => !isOwn(row)) });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        ...copy, portfolio: rest('portfolio', 'holdings', from.holdings), watchlist: rest('watchlist', 'items', from.items), expenses: rest('expenses', 'expenses', from.expenses),
+      }));
     }
     localStorage.setItem(MOVED_KEY, '1');
+    return (moved = true);
   } catch {
-    // Storage is full, switched off or unreadable. The old copy stays as it is, and the next visit tries again
+    // No room. The old copy stays as it is, and the next save or visit tries again
+    return !(holdings.length + items.length + expenses.length);
   }
 };
 
 /** Returns whether the browser took it. Without a state, the copy stands for the plain sample data */
 const writeCopy = (steps: string[], state?: RootState): boolean => {
   try {
-    localStorage.setItem(keyOf(book), JSON.stringify({ month: currentMonth(), day: sampleDay, steps, ...state }));
+    localStorage.setItem(keyOf(book), JSON.stringify({
+      month: currentMonth(), day: sampleDay, steps, ...(book === 'mine' && taken && !moved ? { moved: 1 } : {}), ...state,
+    }));
     return true;
   } catch {
     if (state) return false;
@@ -262,6 +293,7 @@ const present = (state: RootState) => {
 
 /** Reads the newest copy, applies this tab's steps to it, saves and shows the result */
 const settle = () => {
+  const free = book !== 'example' || moveOwnRows();
   const copy = readCopy();
   const now = performance.now();
   watched = watched.filter(({ until }) => until > now);
@@ -278,7 +310,7 @@ const settle = () => {
     const ids = [...known, ...todo.map(({ id }) => id)].slice(-STEPS_KEPT);
     const { action: latest } = todo[todo.length - 1];
     const isSample = resetDemo.match(latest) || clearMine.match(latest);
-    if (writeCopy(ids, isSample ? undefined : result)) {
+    if (free && writeCopy(ids, isSample ? undefined : result)) {
       shared = result;
       known = ids;
       unsaved = [];

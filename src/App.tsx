@@ -79,7 +79,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
 
 function App() {
   // Coming back finds the day you chose, or the next round of the film
-  const calendar = useRef({ month: null, day: null, round: 0 });
+  const calendar = useRef({ marks: {} });
   return (
     <Provider store={store}>
       <Router>

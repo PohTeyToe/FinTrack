@@ -1,7 +1,7 @@
 import { monthName, shortDay } from '../../utils/shortDay';
 import { formatCurrency } from '../../utils/formatters';
 import { bandsOf, payersOf } from '../../utils/tower';
-import { above, INK, Look, PAPER, Pen } from './art';
+import { above, flat, INK, Look, PAPER, Pen } from './art';
 import { fade, paintOf } from './colours';
 import { clamp, ROWS, Thing, Towers, usd } from './Towers';
 
@@ -57,7 +57,7 @@ export abstract class Picture extends Towers {
     return spot.bills.some((id) => (this.table.get(id) ?? []).some((p) => p.stock === i));
   }
   protected colour(i: number) {
-    const { fill } = paintOf(this.book.stocks[i].symbol);
+    const { symbol, guest } = this.book.stocks[i], fill = guest ? fade(paintOf(symbol).fill, 0.5) : paintOf(symbol).fill;
     const spot = this.spot ?? this.lastSpot;
     return this.dim > 0.02 && spot && 'stock' in spot && !this.isLit(i) ? fade(fill, this.dim) : fill;
   }
@@ -98,7 +98,7 @@ export abstract class Picture extends Towers {
     const up = above(t.look), line = clamp(h * 0.07, 1.1, this.phone ? 2 : 2.8);
     const make = (body: boolean, c = document.createElement('canvas')) => {
       c.width = Math.ceil((w + 6) * this.dpr); c.height = Math.ceil((h + up + 6) * this.dpr);
-      const k = c.getContext('2d')!; k.scale(this.dpr, this.dpr); k.translate(3, up + 3); t.look.draw(new Pen(k, body, line), w, h); return c;
+      const k = c.getContext('2d')!; k.scale(this.dpr, this.dpr); k.translate(3, up + 3); (h < 7 && !up ? flat : t.look.draw)(new Pen(k, body, line), w, h); return c;
     };
     const print = { body: make(true, old?.body), ink: make(false, old?.ink), w, h, up };
     if (known) { known.byBill.set(t.id, print); known.last = print; } else this.prints.set(t.look, { last: print, byBill: new Map([[t.id, print]]) });
@@ -116,9 +116,9 @@ export abstract class Picture extends Towers {
   protected back(t: Thing) {
     const spot = this.spot ?? this.lastSpot;
     if (this.dim < 0.02 || !spot) return 0;
-    if ('bills' in spot) return spot.bills.includes(t.id) ? 0 : this.dim;
+    if ('bills' in spot) return spot.bills.some((id) => this.holds(t, id)) ? 0 : this.dim;
     const i = this.book.stocks.findIndex((s) => s.symbol === spot.stock);
-    return (this.table.get(t.id) ?? []).some((p) => p.stock === i) ? 0 : this.dim;
+    return (t.parts ?? [t]).some((b) => (this.table.get(b.id) ?? []).some((p) => p.stock === i)) ? 0 : this.dim;
   }
 
   protected drawBlock(g: CanvasRenderingContext2D, i: number) {
@@ -137,6 +137,7 @@ export abstract class Picture extends Towers {
       for (let k = 0; k < n; k++) g.fillRect(x - tw + 3, ty + (k - (n - 1) / 2) * 6 - 1, tw - 5, 2);
     }
     g.fillStyle = fill; g.beginPath(); g.roundRect(x - bulge, y - H1, w + 2 * bulge, H1, Math.min(4, H1 / 2)); g.fill();
+    if (this.book.stocks[i].guest) { g.strokeStyle = INK; g.lineWidth = 2; g.setLineDash([7, 5]); g.strokeRect(x + 1, y - H1 + 1, w - 2, Math.max(0, H1 - 2)); g.setLineDash([]); }
     const focus = this.focused && this.focused !== 'day' && 'stock' in this.focused && this.focused.stock === s.symbol;
     if (b.press > 0.02 || focus) { g.strokeStyle = INK; g.lineWidth = focus ? 4 : 3 * b.press; g.strokeRect(x + 1.5, y - H1 + 1.5, w - 3, Math.max(0, H1 - 3)); }
     this.nameOn(g, i, x, y - seen, w, seen);
@@ -145,15 +146,16 @@ export abstract class Picture extends Towers {
   protected nameOn(g: CanvasRenderingContext2D, i: number, x: number, top: number, w: number, h: number) {
     const s = this.book.stocks[i], out = this.isOut(i), n = this.sharesOf(i), base = this.phone ? 13 : this.stackW < 150 ? 15 : 18, pad = this.phone ? (w < 74 ? 4 : 8) : 16;
     if (h < 11) return;
-    const money = usd(this.gain(i)), share = `${n} ${n === 1 ? 'share' : 'shares'}`, changed = this.hold?.stock === i || n !== s.shares, max = w - 2 * pad;
+    // On its way out it has no amount any more
+    const money = this.gain(i) ? usd(this.gain(i)) : '', share = `${n} ${n === 1 ? 'share' : 'shares'}`, changed = this.hold?.stock === i || n !== s.shares, max = w - 2 * pad;
     const need = this.wide(g, s.name, base, 800) + this.wide(g, money, base, 600) + base * 0.5;
     // In whole steps: a size that is new in every frame makes the browser draw every letter anew
     const one = Math.min(base, Math.floor((base * max) / need), Math.floor(h - 1)), widest = Math.max(this.wide(g, s.name, base, 800), this.wide(g, money, base, 600));
     const two = Math.min(base, Math.floor((base * max) / widest), Math.floor(h / 2.5));
-    g.fillStyle = this.dim > 0.5 && !this.isLit(i) && this.spot && 'stock' in this.spot ? INK : paintOf(s.symbol).text; g.textBaseline = 'middle';
+    g.fillStyle = (this.dim > 0.5 && !this.isLit(i) && this.spot && 'stock' in this.spot) || s.guest ? INK : paintOf(s.symbol).text; g.textBaseline = 'middle';
     if (two >= base - 2 || two > one) {
       if (two < 8) return;
-      const lines = [s.name, money, ...(changed && !out && h > two * 4 ? [share] : [])], lh = two * 1.3; let ty = top + h / 2 - ((lines.length - 1) * lh) / 2 + 1;
+      const lines = [s.name, ...(money ? [money] : []), ...(changed && !out && money && h > two * 4 ? [share] : [])], lh = two * 1.3; let ty = top + h / 2 - ((lines.length - 1) * lh) / 2 + 1;
       g.textAlign = 'left'; lines.forEach((l, k) => { this.font(g, two, k ? 600 : 800); g.fillText(l, x + pad, ty); ty += lh; });
     } else if (one >= 8) {
       this.font(g, one, 800); g.textAlign = 'left'; g.fillText(s.name, x + pad, top + h / 2 + 1);
@@ -197,7 +199,7 @@ export abstract class Picture extends Towers {
       const worth = (l: (typeof list)[number]) => (at.get(l.t) === newest || (spot && !this.back(l.t)) ? 1e9 : 0) + l.cents;
       const kept: typeof list = [];
       for (const l of [...list].sort((p, q) => worth(q) - worth(p))) {
-        if (!l.two && this.wide(g, l.t.look.name, size, 700) + this.wide(g, usd(l.cents), size, 500) + 4 > max * 1.14) { l.two = true; l.h = least * 2; }
+        if (!l.two && this.wide(g, this.nameOf(l.t), size, 700) + this.wide(g, usd(l.cents), size, 500) + 4 > max * 1.14) { l.two = true; l.h = least * 2; }
         l.y = Math.min(l.y, this.ground - 2 - l.h / 2);
         if (kept.every((k) => Math.abs(k.y - l.y) >= (k.h + l.h) / 2 + 1)) kept.push(l);
       }
@@ -216,11 +218,11 @@ export abstract class Picture extends Towers {
       const focus = this.focused && this.focused !== 'day' && 'bill' in this.focused && this.focused.bill === t.id;
       if (focus) { g.lineWidth = 3; g.strokeRect(x - 5, y - (two ? least : least / 2) - 2, max + 2, (two ? least * 2 : least) + 3); }
       if (two) {
-        const name = cut(t.look.name, size, max); this.font(g, size, 700); g.fillText(name, x + slide, y - least / 2);
+        const name = cut(this.nameOf(t), size, max); this.font(g, size, 700); g.fillText(name, x + slide, y - least / 2);
         const alpha = g.globalAlpha; later.push(() => { g.globalAlpha = alpha; this.font(g, size, 500); g.fillText(amount, x + slide, y + least / 2); });
       } else {
-        const small = Math.floor(size * clamp((max - 4) / (this.wide(g, t.look.name, size, 700) + this.wide(g, amount, size, 500)), 0.84, 1) * 4) / 4;
-        const aw = this.wide(g, amount, small, 500), label = cut(t.look.name, small, max - aw - 4), nw = this.wide(g, label, small, 700);
+        const small = Math.floor(size * clamp((max - 4) / (this.wide(g, this.nameOf(t), size, 700) + this.wide(g, amount, size, 500)), 0.84, 1) * 4) / 4;
+        const aw = this.wide(g, amount, small, 500), label = cut(this.nameOf(t), small, max - aw - 4), nw = this.wide(g, label, small, 700);
         this.font(g, small, 700); g.fillText(label, x + slide, y);
         const alpha = g.globalAlpha; later.push(() => { g.globalAlpha = alpha; this.font(g, small, 500); g.fillText(amount, x + slide + nw + 4, y); });
       }
@@ -252,7 +254,7 @@ export abstract class Picture extends Towers {
     const right = this.stackX - (this.phone ? 10 : 20), room = right - (this.phone ? 4 : this.shelfX - 34);
     const text = formatCurrency(Math.round(this.shown) / 100).replace('-', '−'), big = this.phone ? 19 : 34, note = this.phone ? 12 : 15;
     const gains = this.gains(), up = gains.filter((v) => v > 0).reduce((a, v) => a + v, 0), lost = up - gains.reduce((a, v) => a + v, 0);
-    const words = !this.phone && room >= 150, sums = lost ? [`+${usd(up)}${words ? ' gained' : ''}`, `−${usd(lost)}${words ? ' lost' : ''}`] : [words ? `gained in ${monthName(this.month.month)}` : 'gained'];
+    const words = !this.phone && room >= 150, sums = lost ? [`+${usd(up)}${words ? ' gained' : ''}`, `−${usd(lost)}${words ? ' lost' : ''}`] : [this.book.stocks.some((s) => s.guest) ? (words ? 'would have gained' : 'would gain') : words ? `gained in ${monthName(this.month.month)}` : 'gained'];
     // Sized for the length of the text, not for its digits, so that it stands still while it counts
     const size = Math.max(10, Math.min(big, Math.floor(room / (text.length * 0.585))));
     g.fillStyle = INK; g.textBaseline = 'alphabetic';
@@ -271,7 +273,20 @@ export abstract class Picture extends Towers {
       const at = Math.min(note, Math.floor((note * room) / this.wide(g, line, note, 600)));
       this.font(g, at, 600); g.fillText(line, right, y - size * 0.86 - 3 - k * (note + 3));
     });
-    return this.phone ? 4 : right - room;
+    // Not across what stands on the shelf
+    return shelf && this.Y(shelf) < R + 4 ? this.stackX - 4 : this.phone ? 4 : right - room;
+  }
+
+  /** What the month's bills come to, on top of them as the gain stands on top of the stack */
+  protected drawSpent(g: CanvasRenderingContext2D) {
+    if (this.hold?.thing && this.glove.seen) return; // the glove is there
+    const lying = this.things.filter((t) => t.on && t.label > 0 && this.hold?.thing !== t); if (!lying.length) return;
+    const total = lying.reduce((a, t) => a + this.centsOf(t), 0), text = `${usd(total)} in bills`, base = this.phone ? 12 : 16, wide = this.wide(g, text, base, 700);
+    const size = wide > this.pileW ? Math.max(8, Math.floor((base * this.pileW) / wide)) : base, top = this.Y(total / 100), line = this.Y(this.top());
+    // Never on the line that shows the reach
+    const y = (line < top && line > top - 34 ? line : top) - (this.phone ? 10 : 14);
+    g.globalAlpha = 1 - this.dim * 0.5; g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; this.font(g, size, 700);
+    g.fillText(text, this.pileX + this.pileW / 2, y); g.globalAlpha = 1;
   }
 
   protected drawGlove(g: CanvasRenderingContext2D) {
@@ -331,6 +346,7 @@ export abstract class Picture extends Towers {
       g.fillStyle = INK; g.fillRect(from, R - 1.5, this.pileX - 30 - from + 0.5, 3);
     }
     this.labels(g);
+    this.drawSpent(g);
     if (this.hold && this.hold.stock >= 0) this.drawBlock(g, this.hold.stock);
     if (carried) { this.drawThing(g, carried, 0, true); this.drawThing(g, carried, 0, false); g.setTransform(dpr, 0, 0, dpr, 0, 0); }
     if (!this.inset) this.drawDays(g);

@@ -168,3 +168,62 @@ it('has nothing to move for somebody new', async () => {
   expect(rows(books.mine())).toEqual([[], [], []]);
   expect(localStorage.getItem('fintrack-mine')).toBeNull();
 });
+
+it('writes nothing over the old copy while there is no room to move what is in it', async () => {
+  const old = JSON.stringify(lastMonth);
+  localStorage.setItem('fintrack-demo', old);
+  const original = Storage.prototype.setItem;
+  const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function setItem(this: Storage, key: string, value: string) {
+    if (key === 'fintrack-mine') throw new Error('full');
+    original.call(this, key, value);
+  });
+  const { store, updateExpense, bills } = await visit();
+  const { saving } = await import('../store');
+  store.dispatch(updateExpense({ ...bills()[0], amount: 1 }));
+  expect(localStorage.getItem('fintrack-demo')).toBe(old);
+  expect(saving.works()).toBe(false); // which the page says
+  expect(bills()[0].amount).toBe(1);
+  full.mockRestore();
+  // With room again the next change moves them first and is saved itself
+  store.dispatch(updateExpense({ ...bills()[0], amount: 2 }));
+  expect(saving.works()).toBe(true);
+  const next = await visit();
+  expect(rows(next.books.mine())).toEqual(added);
+  expect(next.bills()[0].amount).toBe(2);
+});
+
+const jpm = (id: string, shares: number, avgCost: number) =>
+  ({ id, symbol: 'JPM', name: 'JPMorgan Chase & Co.', shares, avgCost, currentPrice: 198.47, dailyChange: 1.12, dailyChangePercent: 0.57 });
+const mineWith = (holdings: object[]) => ({
+  month: '2026-12', day: '2026-12-28', steps: [], portfolio: { holdings, isLoading: false, error: null },
+  watchlist: { items: [], isLoading: false, error: null }, expenses: { expenses: [], isLoading: false, error: null },
+});
+
+it('joins moved shares to those of the same stock, also when the page closed halfway', async () => {
+  const old = structuredClone(thisMonth) as unknown as { portfolio: { holdings: object[] } };
+  old.portfolio.holdings.push(jpm('old', 3, 100));
+  localStorage.setItem('fintrack-demo', JSON.stringify(old));
+  localStorage.setItem('fintrack-mine', JSON.stringify(mineWith([jpm('mine', 7, 200)])));
+  const original = Storage.prototype.setItem;
+  const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function setItem(this: Storage, key: string, value: string) {
+    if (key !== 'fintrack-mine') throw new Error('closed');
+    original.call(this, key, value);
+  });
+  const first = await visit();
+  // Even a change in the meantime does not make it forget what has moved
+  first.books.turnTo('mine');
+  first.store.dispatch(first.addExpense(rent));
+  set.mockRestore();
+  const { books } = await visit();
+  books.turnTo('mine');
+  expect(books.mine().holdings.filter((h) => h.symbol === 'JPM')).toEqual([expect.objectContaining({ id: 'mine', shares: 10, avgCost: 170 })]);
+  expect(books.mine().expenses).toHaveLength(3);
+});
+
+it('keeps moved rows when part of your own page cannot be read', async () => {
+  localStorage.setItem('fintrack-demo', JSON.stringify(thisMonth));
+  const { watchlist: _, ...half } = mineWith([jpm('mine', 7, 200), { id: 'broken' }]);
+  localStorage.setItem('fintrack-mine', JSON.stringify(half));
+  const { books } = await visit();
+  expect(rows(books.mine())).toEqual([['JPM', 'DIS'], ['JPM'], ['My gym', 'My rent']]);
+});

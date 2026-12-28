@@ -11,7 +11,7 @@ import { bandsOf, payersOf, sum, towerStocks } from '../../utils/tower';
 import { useNotice } from '../common';
 import { kindOf } from './art';
 import { paintOf } from './colours';
-import { Scene } from './Scene';
+import { Scene, Target } from './Scene';
 
 const usd = (cents: number) => formatCurrency(cents / 100);
 const MOST_AMOUNT = 100_000;
@@ -52,8 +52,10 @@ export const Card = ({ title, note, onClose, onHeight, children }: {
 };
 
 /** A number you can type or step, answered while it changes and kept when it is done */
-const Stepper = ({ label, value, step, min, max, prefix, onTry, onKeep, onDrop }: {
+const Stepper = ({ label, value, step, min, max, prefix, onType, onTry, onKeep, onDrop }: {
   label: string; value: number; step: number; min: number; max: number; prefix?: string; onTry: (value: number) => void; onKeep: (value: number) => void;
+  /** Typing begins */
+  onType?: () => void;
   /** Typing ended without a number to keep: back to what it was before */
   onDrop: (before: number) => void;
 }) => {
@@ -78,7 +80,7 @@ const Stepper = ({ label, value, step, min, max, prefix, onTry, onKeep, onDrop }
       <label>
         {prefix && <span aria-hidden="true">{prefix}</span>}
         <input aria-label={label} inputMode="decimal" value={shown} style={{ width: `${Math.max(2, shown.length) + 0.4}ch` }}
-          onChange={(event) => { before.current ??= value; setText(event.target.value); const next = read(event.target.value); if (next !== null) onTry(next); }}
+          onChange={(event) => { if (before.current === null) { before.current = value; onType?.(); } setText(event.target.value); const next = read(event.target.value); if (next !== null) onTry(next); }}
           onFocus={(event) => event.target.select()} onBlur={keep}
           onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); keep(); } }} />
       </label>
@@ -179,6 +181,7 @@ export const BillCard = ({ scene, expense, onClose, onHeight }: { scene: Scene; 
 export const StockCard = ({ scene, holding, onClose, onHeight }: { scene: Scene; holding: Holding; onClose: () => void; onHeight: (h: number) => void }) => {
   const dispatch = useDispatch();
   const announce = useNotice();
+  const wasOut = useRef(false);
   const { stocks } = scene.book, { month } = scene;
   const i = stocks.findIndex((s) => s.symbol === holding.symbol);
   if (i < 0) return null;
@@ -194,8 +197,9 @@ export const StockCard = ({ scene, holding, onClose, onHeight }: { scene: Scene;
     <Card title={<Chip symbol={stock.symbol} name={stock.name} />} note={out ? 'taken out' : formatChange(scene.gain(i) / 100)} onClose={onClose} onHeight={onHeight}>
       <div className="tower-row">
         <Stepper label="Shares" value={scene.sharesOf(i)} step={1} min={0.001} max={MOST_SHARES}
+          onType={() => { wasOut.current = scene.out.has(stock.symbol); }}
           onTry={(value) => scene.tryShares(stock.symbol, value)}
-          onDrop={(before) => scene.tryShares(stock.symbol, before)}
+          onDrop={(before) => { scene.tryShares(stock.symbol, before); if (wasOut.current) scene.take(stock.symbol, true); }}
           onKeep={(value) => {
             const shares = Number(value.toFixed(3));
             scene.tryShares(stock.symbol, shares);
@@ -222,6 +226,25 @@ export const StockCard = ({ scene, holding, onClose, onHeight }: { scene: Scene;
 const Fresh = () => (
   <p className="tower-fresh"><b>This starts your own page.</b> The example steps aside and stays. You can go back to it at any time.</p>
 );
+/** Bills that lie in one bag. Each opens from here */
+export const SmallBills = ({ scene, ids, onOpen, onClose, onHeight }: { scene: Scene; ids: string[]; onOpen: (target: Target) => void; onClose: () => void; onHeight: (h: number) => void }) => {
+  const bills = scene.month.bills.filter((b) => ids.includes(b.id) && b.day <= scene.day);
+  return (
+    <Card title={`${bills.length} small bills`} note={usd(sum(bills.map((b) => scene.centsOf(b))))} onClose={onClose} onHeight={onHeight}>
+      <p className="tower-fresh">Each is too small to draw at this scale, so they lie together.</p>
+      <ul className="tower-small">
+        {bills.map((b) => {
+          const cents = scene.centsOf(b), paid = sum(scene.payers(b.id).map((p) => p.cents));
+          return (
+            <li key={b.id}><button type="button" onClick={() => onOpen({ bill: b.id })}>
+              <b>{b.what}</b><span>{shortDay(b.date)}</span><span>{paid === cents ? 'paid' : paid ? `${usd(cents - paid)} open` : 'not paid'}</span><b>{usd(cents)}</b>
+            </button></li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+};
 const USUAL = ['Rent', 'Groceries', 'Phone', 'Internet', 'Gym'];
 
 export const AddBill = ({ today, onAdded, onClose, onHeight }: { today: string; onAdded: (date: string) => void; onClose: () => void; onHeight: (h: number) => void }) => {
@@ -261,12 +284,12 @@ export const AddBill = ({ today, onAdded, onClose, onHeight }: { today: string; 
   );
 };
 
-export const AddStock = ({ held, onAdded, onClose, onHeight }: { held: Holding[]; onAdded: () => void; onClose: () => void; onHeight: (h: number) => void }) => {
+export const AddStock = ({ held, offer, onAdded, onClose, onHeight }: { held: Holding[]; offer?: { add: string; shares: number }; onAdded: () => void; onClose: () => void; onHeight: (h: number) => void }) => {
   const dispatch = useDispatch();
   const own = useOwn();
   const example = useBook() === 'example';
-  const [symbol, setSymbol] = useState<string | null>(null);
-  const [text, setText] = useState('10');
+  const [symbol, setSymbol] = useState<string | null>(offer?.add ?? null);
+  const [text, setText] = useState(String(offer?.shares ?? 10));
   const stock = SAMPLE_STOCKS.find((s) => s.symbol === symbol);
   const shares = Number(text), had = held.find((h) => h.symbol === symbol)?.shares ?? 0;
   const good = Boolean(stock) && shares >= 0.001 && shares + had <= MOST_SHARES;

@@ -397,6 +397,16 @@ export const lookOf = (what: string, category: ExpenseCategory, nth: number): Lo
   return own.get(key)!;
 };
 const pick = ({ draw, wide, aspect }: Omit<Look, 'name'>) => ({ draw, wide, aspect });
+/** Several small bills in one bag */
+const bag: Draw = (p, w, h) => {
+  const o = p.t / 2, n = Math.max(3, Math.round(w / (h * 0.5)));
+  for (let i = 0; i < n; i++) { const x = w * (0.08 + (0.84 * i) / n), s = (w * 0.84) / n; p.white(rr(x + s * 0.1, o + (i % 2) * h * 0.12, s * 0.8, h * 0.6, 1)); }
+  p.shape((c) => { c.moveTo(o, h * 0.42); c.lineTo(w - o, h * 0.42); c.lineTo(w * 0.94, h - o); c.lineTo(w * 0.06, h - o); c.closePath(); });
+  p.line((c) => { c.moveTo(w * 0.1, h * 0.66); c.lineTo(w * 0.9, h * 0.66); });
+};
+export const BAG: Look = { name: '', draw: bag, wide: 0.84, aspect: 5 };
+/** All that can be seen of a bill a few pixels high */
+export const flat: Draw = (p, w, h) => p.shape(rr(p.t / 2, p.t / 2, w - p.t, Math.max(1, h - p.t), 2));
 /** What kind of bill its name suggests */
 export const kindOf = (what: string): ExpenseCategory => words.find(([word]) => word.test(what))?.[1] ?? 'other';
 /** The cup stands above its own price */

@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { sampleExpenses, sampleHoldings } from '../../../data/sampleData';
 import { monthsBefore, toDayString } from '../../../utils/formatters';
-import { towerMonth, towerStocks } from '../../../utils/tower';
+import { gainOn, towerMonth, towerStocks } from '../../../utils/tower';
 import { Book, Said, Scene, Target, Words } from '../Scene';
 
 const today = new Date(2026, 11, 28, 12);
@@ -40,21 +40,20 @@ beforeEach(() => start());
 it('shows a bill being paid within the first seconds', () => {
   pass(2);
   expect(said[0].text).toBe('Your stocks just paid the phone bill.');
-  expect(scene.look().tight).toBeGreaterThan(0);
+  expect(scene.look().firm).toBeGreaterThan(0);
 });
 
 it('tells a different true thing every round, each in at most twelve seconds, and never stops', () => {
   const rounds: number[] = [0];
   let round = 0;
-  pass(48, () => { const now = scene.look().round; if (now !== round) { round = now; rounds.push(time); } });
-  expect(rounds.length).toBeGreaterThanOrEqual(6);
+  pass(39.5, () => { const now = scene.look().round; if (now !== round) { round = now; rounds.push(time); } });
+  expect(rounds.length).toBeGreaterThanOrEqual(5);
   rounds.slice(1).forEach((end, i) => expect(end - rounds[i], `round ${i}`).toBeLessThanOrEqual(12));
   const texts = said.filter((s) => s.how === 'film').map((s) => s.text);
   expect(texts).toEqual([
     'Your stocks just paid the phone bill.', '$53.77 is still open.', 'Microsoft’s gain paid the most: $301.08.',
     'Without Microsoft, $354.85 is open.', 'With 15 more Nvidia shares, all of December is paid.', 'October came $219.85 short.',
     'Dec 17: Apple takes $38.55 back.', 'Nvidia steps in for the groceries.', 'Without the supplies, all of December is paid.',
-    'November’s groceries cost the most: $317.18.',
   ]);
   // There is always something under way
   let still = 0, longest = 0, last = '';
@@ -70,7 +69,7 @@ it('never leaves a sentence standing that is no longer true', () => {
     const open = now.text.match(/^(Without \w+, )?\$([\d.]+) is (still )?open/);
     if (open) { expect(look.left, now.text).toBe(Math.round(Number(open[2]) * 100)); checked++; }
     const count = now.text.match(/^(\w+): (\d+) of (\d+) bills? paid/);
-    if (count) { expect(look.month, now.text).toBe({ December: '2026-12', November: '2026-11', October: '2026-10' }[count[1]]); expect(Number(count[2])).toBe(look.tight); checked++; }
+    if (count) { expect(look.month, now.text).toBe({ December: '2026-12', November: '2026-11', October: '2026-10' }[count[1]]); expect([Number(count[2]), Number(count[3])]).toEqual([look.tight, scene.here().length]); checked++; }
     if (/, all of December is paid/.test(now.text)) { expect(look.left, now.text).toBe(0); checked++; }
     const pulled = now.text.match(/^(\d+) \w+ shares: \$([\d.]+) open/);
     if (pulled) { expect(look.left, now.text).toBe(Math.round(Number(pulled[2]) * 100)); expect(look.shares).toContain(Number(pulled[1])); checked++; }
@@ -120,11 +119,10 @@ it('gives the bill in the glove back, whatever interrupts the film', () => {
   }
 });
 
-it('opens on the latest day when there is no story to play', () => {
+it('opens on the latest day where there is nothing to play', () => {
   const [december] = book.months;
-  start({ ...book, stocks: [], months: [{ ...december, bills: [{ ...december.bills[0], day: 28, date: '2026-12-28' }] }] });
-  expect(scene.look()).toMatchObject({ day: 28, spent: 4500, on: 1 });
-  expect(said.at(-1)!.text).toBe('Now add a stock that pays for it.');
+  start({ ...book, months: [{ ...december, bills: [] }] });
+  expect(scene.look()).toMatchObject({ day: 28, spent: 0, film: false });
 });
 
 it('takes a stock out sideways, stretches it upwards and opens it on a tap', () => {
@@ -197,10 +195,76 @@ it('comes to rest on the latest day for Holdings, not on one it was passing', ()
   expect(scene.bookmark()).toMatchObject({ month: null, day: null });
 });
 
-it('has nothing to play without stocks', () => {
-  start({ ...book, stocks: [] });
-  pass(8);
-  expect(scene.look()).toMatchObject({ film: false, reach: 0 });
+const oneBill = (day = 28): Book => {
+  const [december] = book.months;
+  return { ...book, own: true, stocks: [], months: [{ ...december, bills: [{ ...december.bills[0], id: 'rent', what: 'Rent', day, date: `2026-12-${String(day).padStart(2, '0')}`, cents: 145_000 }] }] };
+};
+
+it('has stocks offer themselves to a bill nobody pays, and takes them back when anybody does anything', () => {
+  start(oneBill());
+  pass(16);
+  const offers = said.filter((x) => x.how === 'film').map((x) => x.text);
+  expect(offers.slice(0, 3)).toEqual(['58 Microsoft shares would pay for it.', '61 Nvidia shares would pay for it.', '107 Apple shares would pay for it.']);
+  until(() => scene.guest !== undefined && scene.left() === 0);
+  const { stackX, stackW, ground } = scene.look();
+  expect(scene.grab(1, stackX + stackW / 2, ground - 40)).toBe(false);
+  expect(opened).toHaveBeenCalledExactlyOnceWith({ add: expect.stringMatching(/^[A-Z]+$/), shares: expect.any(Number) });
+  expect(scene.guest).toBeUndefined();
+  expect(scene.book.stocks).toEqual([]);
+  expect(scene.look()).toMatchObject({ reach: 0, left: 145_000, on: 1 });
+});
+
+it('never rests on a page that is not whole, whatever little is on it', () => {
+  const stock = (shares: number) => [{ ...book.stocks[4], id: 'mine', shares }];
+  const pages: Book[] = [1, 15, 28].flatMap((day) => [oneBill(day), { ...oneBill(day), stocks: stock(61) }, { ...oneBill(day), stocks: stock(30) }]);
+  for (const page of pages) {
+    start(page);
+    let still = 0, last = '';
+    pass(45, () => {
+      const look = scene.look(), now = JSON.stringify([look, scene.guest?.symbol]);
+      still = now === last ? still + 1 / 60 : 0; last = now;
+      if (still > 1) expect(look, `${page.stocks[0]?.shares ?? 0} shares, bill on the ${page.months[0].bills[0].day}.`).toMatchObject({ day: 28, on: 1 });
+      expect(still).toBeLessThan(2.8);
+    });
+  }
+});
+
+it('says on which day a bill was paid', () => {
+  start({ ...oneBill(1), stocks: [{ ...book.stocks[4], id: 'mine', shares: 61 }] });
+  pass(6);
+  expect(said.map((x) => x.text)).toContain('Paid on Dec 22: Rent.');
+});
+
+it('gathers small neighbours in one bag that is as tall as all of them', () => {
+  const [december] = book.months;
+  const bills = [145_000, 450, 1_290, 325, 3_000, 6_420, 510].map((cents, i) => ({ ...december.bills[0], id: `b${i}`, what: 'Thing', day: i + 1, date: `2026-12-0${i + 1}`, cents }));
+  start({ ...book, own: true, months: [{ ...december, bills }] });
+  scene.go('2026-12', 28);
+  pass(3);
+  const look = scene.look();
+  expect(look.things.length).toBeLessThan(bills.length);
+  expect(look.spent).toBe(bills.reduce((a, b) => a + b.cents, 0));
+  scene.grab(1, look.pileX + look.pileW / 2, look.things[1]); scene.drop(1);
+  expect(opened).toHaveBeenCalledExactlyOnceWith({ small: ['b1', 'b2', 'b3', 'b4'] });
+});
+
+it('names everything that is out', () => {
+  scene.go('2026-12', 28);
+  scene.take('MSFT', true); scene.take('AAPL', true);
+  expect(said.at(-1)!.text).toBe('Without Apple and Microsoft: $559.30 open.');
+  scene.take('MSFT', false);
+  expect(said.at(-1)!.text).toMatch(/^Without Apple: /);
+});
+
+it('keeps a day for each of the two pages', () => {
+  scene.go('2026-11', 9);
+  const own = { ...oneBill(), stocks: [{ ...book.stocks[4], id: 'mine', shares: 61 }] };
+  scene.setBook(own);
+  pass(1.8);
+  expect(scene.look()).toMatchObject({ month: '2026-12', day: 28, on: 1 });
+  expect(said.at(-1)!.text).toBe('Your December: everything is paid.');
+  scene.setBook(book);
+  expect(scene.look()).toMatchObject({ month: '2026-11', day: 9 });
 });
 
 it('keeps a page with one bill and one stock alive, with something else that is true every round', () => {
@@ -267,3 +331,49 @@ it('follows a bill or a stock that is added, changed or taken away while it runs
   expect(scene.spent()).toBe(92747);
   expect(Number.isFinite(scene.look().ground + scene.look().y[0])).toBe(true);
 });
+
+const on = (date: string): Book => {
+  const now = new Date(`${date}T12:00:00`), at = toDayString(now);
+  const names = [0, 1, 2].map((back) => toDayString(monthsBefore(new Date(now.getFullYear(), now.getMonth(), 1), back)).slice(0, 7));
+  return { today: at, stocks: towerStocks(sampleHoldings(now)), months: names.map((m) => towerMonth(sampleExpenses(now), m, at)) };
+};
+
+it('never mixes the prices of two days', () => {
+  for (const date of ['2027-01-21', '2026-12-28']) {
+    start(on(date));
+    pass(45, () => {
+      const { stocks } = scene.book;
+      if (scene.out.size || scene.shares.size) return;
+      expect(scene.gains()).toEqual(stocks.map((s) => gainOn(scene.month, s.symbol, s.shares, scene.day, date)));
+    });
+  }
+});
+
+it('works the sentence out again after every interruption, whatever it was and whenever it came', () => {
+  const sums = (when: string) => {
+    const { text: now } = said.at(-1)!, look = scene.look();
+    const open = now.match(/\$([\d,.]+) (is (still )?)?open/);
+    if (open) expect(Math.round(Number(open[1].replace(/,/g, '')) * 100), `${when}: ${now}`).toBe(look.left);
+    else expect(look.left, `${when}: ${now}`).toBe(0);
+    expect(now, when).toMatch(/open\.|paid\.$/);
+  };
+  const ways: [string, () => void][] = [
+    ['a click on a stock', () => { const l = scene.look(); if (scene.grab(1, l.stackX + l.stackW / 2, l.ground - 12)) scene.drop(1); scene.settings({ open: true }); scene.settings({ open: false }); }],
+    ['a card', () => { scene.settings({ open: true }); scene.settings({ open: false }); }],
+    ['a stock taken out', () => scene.take('GOOGL', true)],
+    ['more shares', () => scene.tryShares('AAPL', 30)],
+    ['another day', () => scene.go(scene.month.month, 7)],
+    ['the day line', () => { const l = scene.look(); scene.grab(1, (l.trackA + l.trackB) / 2, l.trackY); scene.drop(1); }],
+    ['Holdings', () => { scene.rest(); scene.settings({ away: true }); }],
+  ];
+  const december8 = on('2026-12-08');
+  for (const [way, interrupt] of ways) {
+    for (let at = 1; at < 44; at += 2.7) {
+      start(at % 2 > 1 ? december8 : book);
+      pass(at);
+      interrupt();
+      pass(0.4);
+      sums(`${way} after ${at.toFixed(1)} s`);
+    }
+  }
+}, 60_000);

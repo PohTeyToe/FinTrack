@@ -86,9 +86,20 @@ describe('the rounds of the film', () => {
     expect(stocks[payers.sort((a, b) => b.cents - a.cents)[0].stock].symbol).toBe(stocks[story.back.stock].symbol);
   });
 
-  it('has nothing to tell without stocks or without bills', () => {
+  it('has stocks offer themselves while nobody pays: just enough shares, never one too many', () => {
+    const { months, day } = load(new Date(2026, 11, 28, 12));
+    const all = sum(months[0].bills.map((b) => b.cents));
+    const offers = storiesOf(months, [], day, true);
+    expect(offers).toHaveLength(3);
+    offers.forEach((o) => {
+      if (o.kind !== 'try') throw new Error('An offer was expected');
+      expect(gainOn(months[0], o.symbol, o.shares, months[0].days, day)).toBeGreaterThanOrEqual(all);
+      expect(gainOn(months[0], o.symbol, o.shares - 1, months[0].days, day)).toBeLessThan(all);
+    });
+  });
+
+  it('has nothing to tell without bills', () => {
     const { months, stocks, day } = load(new Date(2026, 11, 28, 12));
-    expect(storiesOf(months, [], day)).toEqual([]);
     expect(storiesOf(months.map((m) => ({ ...m, bills: [] })), stocks, day)).toEqual([]);
   });
 });

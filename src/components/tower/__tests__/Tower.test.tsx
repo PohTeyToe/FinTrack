@@ -358,3 +358,14 @@ it('says in words what is missing when nobody pays for a bill, and who pays when
   fireEvent.click(bill(/^Coffee shop/));
   expect(within(screen.getByRole('dialog')).getByRole('list', { name: 'Who paid' })).toHaveTextContent('$5.95');
 });
+
+it('leaves a stock out when what was typed for it is dropped', () => {
+  at(dec27);
+  fireEvent.keyDown(stock(/^Apple/), { key: 'Delete' });
+  fireEvent.click(stock(/^Apple/));
+  const shares = screen.getByRole('textbox', { name: 'Shares' });
+  fireEvent.change(shares, { target: { value: '19' } });
+  fireEvent.keyDown(shares, { key: 'Escape' });
+  expect(stock(/^Apple/)).toHaveTextContent('Apple, 15 shares, taken out');
+  expect(said()).toMatch(/^Without Apple: /);
+});

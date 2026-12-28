@@ -12,6 +12,8 @@ export interface TowerStock {
   symbol: string;
   name: string;
   shares: number;
+  /** Not held: it only shows what it would pay */
+  guest?: boolean;
 }
 
 export interface TowerBill {

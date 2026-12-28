@@ -93,6 +93,9 @@
 .tower-card footer button { min-height: 44px; }
 
 .tower-fresh { margin-top: 2px; font-size: 15px; }
+.tower-small { margin: 8px 0 4px; }
+.tower-small button { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 0 12px; align-items: center; width: 100%; min-height: 44px; border-top: 1px solid theme('colors.rule'); text-align: left; font-size: 15px; }
+.tower-small button:hover b:first-child { text-decoration: underline; }
 .tower-card form { display: grid; gap: 12px; margin: 12px 0 8px; }
 .tower-card form label { display: grid; gap: 3px; min-width: 0; font-size: 14px; font-weight: 600; }
 .tower-card form input { width: 100%; min-width: 0; height: 46px; padding: 0 10px; border: 2px solid theme('colors.ink'); border-radius: 6px; background: none; font-size: 18px; font-weight: 700; }
