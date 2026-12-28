@@ -82,6 +82,9 @@ it('reconciles every displayed day against closing values and the individual bil
     const slider = screen.getByRole('slider', { name: 'Day of the month' });
     const start = `2026-${month}`;
     const before = closeAt(start);
+    const wall = screen.getByRole('group', { name: 'Bills, oldest first' });
+    const monthBills = expenses.expenses.filter(b => b.date.startsWith(start)).reverse();
+    expect(wall.children).toHaveLength(monthBills.length);
     for (let d = 1; d <= last; d++) {
       fireEvent.change(slider, { target: { value: String(d - 1) } });
       const date = `${start}-${String(d).padStart(2, '0')}`;
@@ -89,18 +92,31 @@ it('reconciles every displayed day against closing values and the individual bil
       const bills = expenses.expenses.filter(b => b.date.startsWith(start) && b.date <= date).reverse();
       let spent = 0;
       let covered = 0;
+      let fraction = 0;
       for (const bill of bills) {
-        spent += Math.round(bill.amount * 100);
-        if (spent <= gain) covered++;
+        const cents = Math.round(bill.amount * 100);
+        const available = gain - spent;
+        if (available >= cents) covered++;
+        else if (available > 0) fraction = available / cents;
+        spent += cents;
       }
       const count = `${covered} of ${bills.length} ${bills.length === 1 ? 'bill' : 'bills'}`;
       expect(slider.getAttribute('aria-valuetext'), date).toContain(
         `stocks ${formatChange(gain / 100)}, spent ${formatCurrency(spent / 100)}, ${count} covered`);
       expect(document.querySelector('.desk-head h2'), date).toHaveTextContent(`Stocks covered ${count}`);
-      const amounts = document.querySelectorAll('.amount-line b');
-      expect(amounts[0].textContent, date).toBe(formatCurrency(spent / 100));
-      expect(amounts[1].textContent, date).toBe(formatChange(gain / 100));
-      expect(document.querySelector('.paper[data-slot="0"] .paper-name')?.textContent, date).toBe(bills[covered]?.description);
+      const amounts = document.querySelectorAll('.amounts b');
+      expect(amounts[0].textContent, date).toBe(formatChange(gain / 100));
+      expect(amounts[1].textContent, date).toBe(formatCurrency(spent / 100));
+      const fills = wall.querySelectorAll<HTMLElement>('.wash');
+      expect(fills, date).toHaveLength(bills.length);
+      fills.forEach((fill, i) => {
+        const share = Number(fill.style.transform.slice('scaleY('.length, -1));
+        expect(share, date).toBeCloseTo(i < covered ? 1 : i === covered ? fraction : 0, 10);
+        expect(fill.hasAttribute('data-full'), date).toBe(i < covered);
+      });
+      expect(wall.querySelectorAll('[data-future]'), date).toHaveLength(monthBills.length - bills.length);
+      expect(Array.from(wall.querySelectorAll('.paper-name'), el => el.textContent), date)
+        .toEqual(bills.map(b => b.description));
     }
   }
 });

@@ -4,10 +4,10 @@ import { Link, useLocation } from 'react-router-dom';
 import { RootState } from '../../store/store';
 import { useCloses } from '../../hooks/usePortfolio';
 import { useToday } from '../../hooks/useToday';
-import { monthsBefore, parseDay, toDayString } from '../../utils/formatters';
+import { formatChange, formatCurrency, monthsBefore, parseDay, toDayString } from '../../utils/formatters';
 import { inMonth } from '../../utils/spending';
 import { canCover, monthCoverage } from '../../utils/coverage';
-import { monthName, shortDay } from '../../utils/shortDay';
+import { monthName } from '../../utils/shortDay';
 import DemoFooter from '../DemoFooter';
 import DayDetails from './DayDetails';
 import DayStrip from './DayStrip';
@@ -82,18 +82,17 @@ const MonthCovered = ({ calendar, children }: DashboardProps & { children: (date
               {months.map(m => <option key={m} value={m}>{monthName(m, true)}</option>)}
             </select>
             <h2>{title}</h2>
+            <p className="amounts">
+              <span>Stock {day.gain < 0 ? 'loss' : 'gain'} <b>{formatChange(day.gain / 100)}</b></span>
+              <span>Bills <b>{formatCurrency(day.spent / 100)}</b></span>
+            </p>
+            {!holdings.length && <p>You hold no stocks. <Link to="#holdings" className="link">Add one</Link></p>}
           </div>
-          {day.arrived ? (
-            <PaperWall items={items} days={days} index={index} />
+          {items.length ? (
+            <PaperWall key={`bills-${month}`} items={items} days={days} index={index} />
           ) : (
-            <div className="paper-wall">
-              <div className="empty-slip">
-                {items.length > 0 && <p>First bill on {shortDay(items[0].expense.date)}</p>}
-                <Link to={`/spending?month=${month}`} className="link">Add a bill</Link>
-              </div>
-            </div>
+            <Link to={`/spending?month=${month}`} className="link place-self-center">Add a bill</Link>
           )}
-          {!holdings.length && <p className="text-center">You hold no stocks. <Link to="#holdings" className="link">Add one</Link></p>}
           <DayStrip key={month} days={days} index={index} onChange={setChosenDay} />
         </div>
       </section>

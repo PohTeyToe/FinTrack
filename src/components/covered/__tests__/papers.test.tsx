@@ -7,23 +7,10 @@ import PaperWall from '../PaperWall';
 
 const day = (date: string, gain: number, spent: number): MonthDay => ({ date, close: null, gain, spent, arrived: 1, covered: 0 });
 
-it('compares both amounts on one scale and keeps the zero point fixed across losses', () => {
-  const days = [day('2026-12-01', -4500, 4500), day('2026-12-02', 9000, 13500)];
-  const { container, rerender } = render(<DayStrip days={days} index={0} onChange={vi.fn()} />);
-  const [bills, stocks] = container.querySelectorAll('.measure i');
-  expect(bills).toHaveStyle({ left: '25%', width: '25%' });
-  expect(stocks).toHaveStyle({ left: '0%', width: '25%' });
-  expect(screen.getByText('Stock loss')).toBeVisible();
-  rerender(<DayStrip days={days} index={1} onChange={vi.fn()} />);
-  expect(bills).toHaveStyle({ left: '25%', width: '75%' });
-  expect(stocks).toHaveStyle({ left: '25%', width: '50%' });
-  expect(screen.getByText('Stock gain')).toBeVisible();
-});
-
 it('does not invite a drag when the month only has one day', () => {
   render(<DayStrip days={[day('2027-01-01', 0, 4500)]} index={0} onChange={vi.fn()} />);
   expect(screen.getByRole('slider')).toBeDisabled();
-  expect(screen.getByText('$45.00')).toBeVisible();
+  expect(screen.getByText('Fri Jan 1')).toBeVisible();
   expect(screen.queryByText('Drag the date')).toBeNull();
 });
 
@@ -31,6 +18,7 @@ it('counts a part in whole cents and describes it on a picture', () => {
   const expense = { id: 'a', amount: 1, category: 'food' as const, description: 'Gum', date: '2026-12-01' };
   render(<PaperWall items={[{ expense, cents: 100, before: 0 }]} days={[day('2026-12-01', 29, 100)]} index={0} />);
   expect(screen.getByRole('img', { name: /Gum/ })).toHaveAccessibleName(/29% covered/);
+  expect(document.querySelector('.wash')).toHaveStyle({ transform: 'scaleY(0.29)' });
 });
 
 it('keeps the date under the finger, allows a scroll and ignores a second pointer', () => {

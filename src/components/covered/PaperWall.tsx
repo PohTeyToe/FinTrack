@@ -1,8 +1,7 @@
-import { CSSProperties, useLayoutEffect, useRef, useState } from 'react';
+import { CSSProperties, useLayoutEffect, useRef } from 'react';
 import { formatCurrency } from '../../utils/formatters';
 import { coveredPercent, coveredShare, coveredSince, MonthDay, MonthItem } from '../../utils/coverage';
 import { shortDay } from '../../utils/shortDay';
-import { Stamp } from '../common';
 import { Engraving } from './Engraving';
 
 interface PaperWallProps {
@@ -11,91 +10,104 @@ interface PaperWallProps {
   index: number;
 }
 
-// Play the same sequence either way. Only a change to the date can start one.
-interface Transfer {
-  bill: number;
-  direction: 1 | -1;
-  fewer: MonthDay;
-  more: MonthDay;
+// Choose the largest slips that fit the whole month. Changing the day never changes the grid.
+function fitPapers(wall: HTMLElement, count: number) {
+  const { clientWidth: width, clientHeight: height } = wall;
+  let bestScore = 0;
+  let columns = 1;
+  for (let n = 1; n <= count; n++) {
+    const rows = Math.ceil(count / n);
+    const side = Math.min(width / n, height / rows);
+    // Prefer full rows when both layouts give the bills about the same space.
+    const score = side * count / (n * rows);
+    if (score > bestScore) {
+      columns = n;
+      bestScore = score;
+    }
+  }
+  const rows = Math.ceil(count / columns);
+  const best = Math.min(width / columns, height / rows);
+  wall.style.setProperty('--columns', String(columns));
+  wall.style.setProperty('--width', Math.min(width / columns, best * 1.12, 300) + 'px');
+  wall.style.setProperty('--height', Math.min(height / rows, best * 1.52, 380) + 'px');
 }
 
-const TRANSFER_MS = 580;
-
-function useTransfers(days: MonthDay[], index: number) {
-  const previous = useRef({ days, index, time: -Infinity, interval: Infinity });
-  const [transfer, setTransfer] = useState<Transfer | null>(null);
-  const [quick, setQuick] = useState<'stamp' | 'skip' | undefined>();
+// The level counts full bills plus the fraction of the next one. On each frame,
+// update only the papers crossed since the previous frame.
+function useLevel(wall: React.RefObject<HTMLDivElement>, items: MonthItem[], day: MonthDay) {
+  const target = day.covered + (day.covered < day.arrived ? coveredShare(items[day.covered], day) : 0);
+  const current = useRef({ items, level: target });
 
   useLayoutEffect(() => {
-    const last = previous.current;
-    const now = performance.now();
-    const day = days[index];
-    const from = last.days[last.index];
-    const sameMonth = last.days === days;
-    const count = day.covered - from.covered;
-    const interval = sameMonth ? now - last.time : Infinity;
-    previous.current = { days, index, time: sameMonth && index !== last.index ? now : -Infinity, interval };
-    const quick = interval < TRANSFER_MS || Math.abs(index - last.index) > 1;
-    setQuick(sameMonth && quick ? (count > 0 ? 'stamp' : 'skip') : undefined);
-    // Never queue work behind a fast hand, or show a bill before it arrived.
-    if (!sameMonth || !count || quick || Math.abs(count) > 3 ||
-        Math.max(day.covered, from.covered) > day.arrived ||
-        !window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) {
-      setTransfer(null);
-      return;
+    const washes = wall.current!.querySelectorAll<HTMLElement>('.wash');
+    const start = Math.min(current.current.level, washes.length);
+    const sameBills = current.current.items === items;
+    current.current.items = items;
+
+    function paint(level: number, initial = false) {
+      const previous = current.current.level;
+      const first = initial ? 0 : Math.floor(Math.min(previous, level));
+      const end = initial ? washes.length : Math.min(washes.length, Math.ceil(Math.max(previous, level)));
+      for (let i = first; i < end; i++) {
+        const share = Math.max(0, Math.min(1, level - i));
+        washes[i].style.transform = `scaleY(${share})`;
+        washes[i].toggleAttribute('data-full', share === 1);
+      }
+      current.current.level = level;
     }
-    // A pause mid-drag needn't mean there is time for a whole day's stamps.
-    const single = Math.min(interval, last.interval) < Math.abs(count) * TRANSFER_MS;
-    setTransfer(count > 0
-      ? { bill: single ? day.covered - 1 : from.covered, direction: 1, fewer: from, more: day }
-      : { bill: single ? day.covered : from.covered - 1, direction: -1, fewer: day, more: from });
-  }, [days, index]);
 
-  function next() {
-    setTransfer(turn => {
-      if (!turn) return null;
-      const bill = turn.bill + turn.direction;
-      return bill < turn.fewer.covered || bill >= turn.more.covered ? null : { ...turn, bill };
-    });
-  }
-
-  return { transfer, quick, next };
+    if (!sameBills || start === target || !window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) {
+      return paint(target, true);
+    }
+    // Restart from the visible edge when the hand changes direction.
+    paint(start, true);
+    const began = performance.now();
+    function advance(now: number) {
+      const fraction = Math.max(0, Math.min(1, (now - began) / 300));
+      paint(fraction === 1 ? target : start + (target - start) * fraction);
+      if (fraction < 1) frame = requestAnimationFrame(advance);
+    }
+    let frame = requestAnimationFrame(advance);
+    return () => cancelAnimationFrame(frame);
+  }, [items, target, day.arrived, wall]);
 }
 
 const PaperWall = ({ items, days, index }: PaperWallProps) => {
+  const wall = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const node = wall.current!;
+    const fit = () => fitPapers(node, items.length);
+    fit();
+    if (!window.ResizeObserver) return;
+    const observer = new ResizeObserver(fit);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [items.length]);
+
   const day = days[index];
-  const { transfer, quick, next } = useTransfers(days, index);
-  const front = transfer?.bill ?? day.covered;
+  useLevel(wall, items, day);
 
   return (
-    <div className="paper-wall" role="group" aria-label="Bills, oldest first"
-      style={{ '--transfer': `${TRANSFER_MS}ms` } as CSSProperties}
-      data-turn={transfer && (transfer.direction === 1 ? 'cover' : 'uncover')} data-quick={quick}>
-      {[-1, 0, 1].map(slot => {
-        const i = front + slot;
-        if (i < 0 || i >= day.arrived) return null;
-        const item = items[i];
+    <div className="paper-wall" ref={wall} role="group" aria-label="Bills, oldest first">
+      {items.map((item, i) => {
         const { expense } = item;
         const amount = formatCurrency(expense.amount);
         const since = coveredSince(item, days, index);
         const percent = coveredPercent(item, day);
         const status = since ? `covered since ${shortDay(since)}` : percent ? `${percent}% covered` : 'not covered';
-        // Only the last bill left open can fill as it arrives. Others wait their turn.
-        const arriving = slot === 1 && i === transfer?.more.covered;
-        const snapshot = arriving ? transfer.more : transfer?.fewer ?? day;
-        const share = slot === -1 ? 1 : coveredShare(item, snapshot);
+        const upcoming = i >= day.arrived;
         return (
-          <div key={`${expense.id}-${slot}-${transfer?.direction ?? 'still'}`} className="place" data-place={slot}
-            onAnimationEnd={e => { if (e.animationName === 'to-stack') next(); }}>
-            <div className={`paper tone-${expense.category}`} data-slot={slot} data-stack={Math.min(front, 3)}
-              role="img" aria-label={`${shortDay(expense.date)} ${expense.description} ${amount}, ${status}`}>
-              <div className="paper-sheet">
-                <div className="wash" style={{ transform: `scaleY(${share})` }} />
-                <span className="picture"><Engraving expense={expense} /><Stamp /></span>
+          <div key={expense.id} className={`paper tone-${expense.category}`} data-future={upcoming || undefined}
+            role="img" aria-hidden={upcoming || undefined}
+            aria-label={upcoming ? undefined : `${shortDay(expense.date)} ${expense.description} ${amount}, ${status}`}
+            style={{ '--digits': amount.length } as CSSProperties}>
+            <div className="paper-sheet">
+              {!upcoming && <>
+                <div className="wash" />
+                <Engraving expense={expense} />
                 <span className="paper-name">{expense.description}</span>
-                <b className="paper-amount" style={{ '--digits': amount.length } as CSSProperties}>{amount}</b>
-                <strong className="paper-part">{!transfer && slot === 0 && percent > 0 && `${percent}% covered`}</strong>
-              </div>
+                <b className="paper-amount">{amount}</b>
+              </>}
             </div>
           </div>
         );
