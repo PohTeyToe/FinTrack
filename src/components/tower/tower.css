@@ -20,7 +20,7 @@
   text-wrap: balance;
 }
 .tower-say { position: relative; overflow: hidden; height: 3.9em; margin-top: 24px; font-size: clamp(19px, 1.9vw, 27px); font-weight: 600; line-height: 1.25; }
-.tower-say span { position: absolute; inset: 0 auto auto 0; width: 100%; }
+.tower-say span { position: absolute; inset: 0 auto auto 0; width: calc(100% - 24px); /* the line of the gains starts 10px before this ends */ }
 .tower-say b { margin: 0 -0.04em; padding: 0 0.22em 0.04em; border-radius: 0.2em; font-weight: 800; }
 
 .tower-tools { position: absolute; left: var(--side); bottom: 16px; display: flex; align-items: center; gap: 10px; }
@@ -128,6 +128,7 @@
   .tower-head { left: 0; top: 0; width: 100%; padding: 6px 18px 4px; background: theme('colors.table'); }
   .tower-head h1 { max-width: 420px; font-size: clamp(22px, 6.9vw, 34px); }
   .tower-say { height: 2.55em; margin-top: 7px; font-size: clamp(14.5px, 4.1vw, 19px); }
+  .tower-say span { width: 100%; }
   .tower-tools { right: 12px; bottom: 4px; left: 12px; gap: 8px; }
   .tower-tools > * { height: 40px; font-size: 15px; }
   .tower-tools > :is(select, .tower-add) { padding-left: 10px; }
