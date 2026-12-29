@@ -1,12 +1,10 @@
 import { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { addHolding } from '../../store/portfolioSlice';
-import { books, RootState } from '../../store/store';
+import { RootState } from '../../store/store';
 import { holdingTotals, quoteOf, SAMPLE_STOCKS, SampleStock } from '../../data/sampleData';
 import { formatChange, formatCurrency } from '../../utils/formatters';
-import { Modal, Input, Button, StartsOwn, StockPicker } from '../common';
-import { addToWatchlist } from '../../store/watchlistSlice';
-import { useBook, useOwn } from '../../hooks/useOwn';
+import { Modal, Input, Button, StockPicker, useNotice } from '../common';
 
 interface AddStockModalProps {
   isOpen: boolean;
@@ -21,11 +19,8 @@ const MAX_COST = 10_000;
 
 const AddStockForm = ({ onClose, symbol }: Omit<AddStockModalProps, 'isOpen'>) => {
   const dispatch = useDispatch();
-  const own = useOwn();
-  const example = useBook() === 'example';
-  const open = useSelector((state: RootState) => state.portfolio.holdings);
-  // Shares added from the example join the visitor's own
-  const holdings = example ? books.mine().holdings : open;
+  const announce = useNotice();
+  const holdings = useSelector((state: RootState) => state.portfolio.holdings);
   const [stock, setStock] = useState<SampleStock | null>(
     () => SAMPLE_STOCKS.find((s) => s.symbol === symbol) ?? null
   );
@@ -49,10 +44,9 @@ const AddStockForm = ({ onClose, symbol }: Omit<AddStockModalProps, 'isOpen'>) =
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!isValid) return;
-    own(`Added ${count} ${count === 1 ? 'share' : 'shares'} of ${stock.symbol} to your holdings.`, () => {
-      if (symbol) dispatch(addToWatchlist(quoteOf(stock))); // still watched on the visitor's own page
-      dispatch(addHolding({ ...quoteOf(stock), shares: count, avgCost: cost }));
-    });
+    announce(`Added ${count} ${count === 1 ? 'share' : 'shares'} of ${stock.symbol} to your holdings.`, () =>
+      dispatch(addHolding({ ...quoteOf(stock), shares: count, avgCost: cost }))
+    );
     onClose();
   };
 
@@ -61,7 +55,6 @@ const AddStockForm = ({ onClose, symbol }: Omit<AddStockModalProps, 'isOpen'>) =
 
   return (
     <form onSubmit={handleSubmit}>
-      {example && <StartsOwn />}
       <div className={`form-slip ${tone ?? ''}`}>
         <StockPicker selected={stock} onSelect={handleSelect} />
 

@@ -1,9 +1,7 @@
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import App from '../App';
-import { quoteOf, SAMPLE_STOCKS } from '../data/sampleData';
-import { books, resetDemoData, store } from '../store/store';
-import { addToWatchlist } from '../store/watchlistSlice';
+import { resetDemoData, store } from '../store/store';
 
 describe('App navigation', () => {
   const scrollTo = vi.fn();
@@ -46,7 +44,7 @@ describe('App navigation', () => {
     scrollTo.mockClear();
 
     await move(-1);
-    expect(screen.getByRole('heading', { level: 1, name: /As high as your stocks climb/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
     expect(scrollTo).not.toHaveBeenCalled();
   });
 
@@ -59,7 +57,7 @@ describe('App navigation', () => {
     vi.stubGlobal('scrollY', 766);
     paint!(16);
     vi.stubGlobal('scrollY', 0); // the shorter dashboard clamps the scroll position
-    fireEvent.click(screen.getByRole('link', { name: 'Back to the towers' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Back to expenses' }));
     for (const direction of [-1, 1] as const) {
       scrollTo.mockClear();
       await move(direction);
@@ -101,12 +99,7 @@ describe('changes to the demo data', () => {
   const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
   const held = () => store.getState().portfolio.holdings.map((h) => h.symbol);
 
-  beforeEach(() => {
-    for (const book of ['mine', 'example'] as const) {
-      books.turnTo(book);
-      resetDemoData();
-    }
-  });
+  beforeEach(resetDemoData);
 
   it('can undo a removal', () => {
     at('/#holdings');
@@ -133,37 +126,9 @@ describe('changes to the demo data', () => {
     click('Add AMD to portfolio');
     expect(held()).not.toContain('AMD');
     click('Add to Portfolio');
-    // On the visitor's own page. The example is as it was
-    expect(held()).toEqual(['AMD']);
-    expect(books.open()).toBe('mine');
+    expect(held()).toContain('AMD');
     expect(screen.getByRole('status')).toHaveTextContent('Added 1 share of AMD to your holdings.');
     expect(store.getState().watchlist.items.map((i) => i.symbol)).toContain('AMD');
-    click('Undo');
-    expect(books.open()).toBe('example');
-    expect(held()).toEqual(['AAPL', 'GOOGL', 'MSFT', 'TSLA', 'NVDA']);
-  });
-
-  it('takes back everything one press did when a watched stock is bought from the example', () => {
-    at('/watchlist');
-    click('Add AMD to portfolio');
-    click('Add to Portfolio');
-    expect(books.mine()).toMatchObject({ holdings: [{ symbol: 'AMD' }], items: [{ symbol: 'AMD' }] });
-    click('Undo');
-    expect(books.mine()).toEqual({ holdings: [], items: [], expenses: [] });
-    // Also in what a reload would find
-    const saved = JSON.parse(localStorage.getItem('fintrack-mine')!);
-    expect([saved.portfolio.holdings, saved.watchlist.items]).toEqual([[], []]);
-    expect(screen.queryByRole('button', { name: 'See yours' })).toBeNull();
-  });
-
-  it('leaves a stock watched that was watched before it was bought', () => {
-    books.turnTo('mine');
-    store.dispatch(addToWatchlist(quoteOf(SAMPLE_STOCKS.find((s) => s.symbol === 'AMD')!)));
-    at('/watchlist');
-    click('Add AMD to portfolio');
-    click('Add to Portfolio');
-    click('Undo');
-    expect(books.mine()).toMatchObject({ holdings: [], items: [{ symbol: 'AMD' }] });
   });
 
   it('moves the focus to the next row after a removal, and back to the page after an undo', () => {

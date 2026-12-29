@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { addToWatchlist } from '../../store/watchlistSlice';
-import { books, RootState } from '../../store/store';
-import { useBook, useOwn } from '../../hooks/useOwn';
+import { RootState } from '../../store/store';
 import { quoteOf, SampleStock } from '../../data/sampleData';
-import { Modal, Button, StartsOwn, StockPicker } from '../common';
+import { Modal, Button, StockPicker, useNotice } from '../common';
 
 interface AddToWatchlistModalProps {
   isOpen: boolean;
@@ -13,23 +12,19 @@ interface AddToWatchlistModalProps {
 
 const AddToWatchlistForm = ({ onClose }: { onClose: () => void }) => {
   const dispatch = useDispatch();
-  const own = useOwn();
-  const example = useBook() === 'example';
-  const open = useSelector((state: RootState) => state.watchlist.items);
-  // A stock added from the example joins the visitor's own
-  const watchlist = example ? books.mine().items : open;
+  const announce = useNotice();
+  const watchlist = useSelector((state: RootState) => state.watchlist.items);
   const [stock, setStock] = useState<SampleStock | null>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!stock) return;
-    own(`Added ${stock.symbol} to your watchlist.`, () => dispatch(addToWatchlist(quoteOf(stock))));
+    announce(`Added ${stock.symbol} to your watchlist.`, () => dispatch(addToWatchlist(quoteOf(stock))));
     onClose();
   };
 
   return (
     <form onSubmit={handleSubmit}>
-      {example && <StartsOwn />}
       <div className={`form-slip ${stock ? (quoteOf(stock).dailyChange < 0 ? 'tone-bills' : 'tone-other') : ''}`}>
         <StockPicker
           selected={stock}

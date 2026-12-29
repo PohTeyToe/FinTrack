@@ -8,8 +8,6 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     css: true,
-    // Some go through every day of a year or a minute of the film, frame by frame
-    testTimeout: 20_000,
   },
   resolve: {
     alias: {
