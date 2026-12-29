@@ -85,32 +85,40 @@ it('reconciles every displayed day against closing values and the individual bil
     const slider = screen.getByRole('slider', { name: 'Day of the month' });
     const start = `2026-${month}`;
     const before = closeAt(start);
-    const pile = screen.getByRole('list', { name: 'Expenses, oldest first' });
+    const wall = screen.getByRole('group', { name: 'Expenses, oldest first' });
     for (let d = 1; d <= last; d++) {
       fireEvent.change(slider, { target: { value: String(d - 1) } });
       const date = `${start}-${String(d).padStart(2, '0')}`;
       const gain = closeAt(date) - before;
       const bills = expenses.expenses.filter(b => b.date.startsWith(start) && b.date <= date).reverse();
       let spent = 0;
-      let paid = 0;
-      const rows = bills.map((bill) => {
+      let covered = 0;
+      let fraction = 0;
+      for (const bill of bills) {
         const cents = Math.round(bill.amount * 100);
-        const part = Math.min(cents, Math.max(0, gain - spent));
+        const available = gain - spent;
+        if (available >= cents) covered++;
+        else if (available > 0) fraction = available / cents;
         spent += cents;
-        if (part === cents) paid++;
-        return { bill, cents, part };
-      });
+      }
+      const count = `${covered} of ${bills.length} ${bills.length === 1 ? 'expense' : 'expenses'}`;
       expect(slider.getAttribute('aria-valuetext'), date).toContain(
-        `stocks ${formatChange(gain / 100)}, spent ${formatCurrency(spent / 100)}, ${paid} of ${bills.length} ${bills.length === 1 ? 'expense' : 'expenses'} paid`);
-      const buttons = within(pile).getAllByRole('button');
-      expect(buttons, date).toHaveLength(rows.length);
-      rows.forEach(({ bill, cents, part }, i) => {
-        const text = buttons[i].textContent!;
-        expect(text, date).toContain(`${bill.description}, `);
-        expect(text, date).toContain(`${formatCurrency(cents / 100)}: ${part === cents ? 'paid' : part ? `${formatCurrency(part / 100)} paid` : 'not paid'}`);
-        // The stocks named behind it add up to exactly that part
-        const parts = [...(text.split(' by ')[1] ?? '').matchAll(/\$([\d.]+)/g)].reduce((sum, [, dollars]) => sum + Math.round(Number(dollars) * 100), 0);
-        expect(parts, `${date} ${text}`).toBe(part);
+        `stocks ${formatChange(gain / 100)}, spent ${formatCurrency(spent / 100)}, ${count} covered`);
+      expect(document.querySelector('.desk-head h2'), date).toHaveTextContent(`stock gains would cover ${count}.`);
+      const amounts = document.querySelectorAll('.amounts b');
+      expect(amounts[0].textContent, date).toBe(formatChange(gain / 100));
+      expect(amounts[1].textContent, date).toBe(formatCurrency(spent / 100));
+      const fills = wall.querySelectorAll<HTMLElement>('.wash');
+      expect(fills, date).toHaveLength(bills.length);
+      fills.forEach((fill, i) => {
+        const share = Number(fill.style.transform.slice('scaleY('.length, -1));
+        expect(share, date).toBeCloseTo(i < covered ? 1 : i === covered ? fraction : 0, 10);
+        expect(fill.hasAttribute('data-full'), date).toBe(i < covered);
+      });
+      expect(wall.children, date).toHaveLength(bills.length);
+      bills.forEach((bill, i) => {
+        expect(wall.children[i].getAttribute('aria-label'), date).toContain(bill.description);
+        expect(wall.children[i].querySelector('.paper-name')?.textContent, date).toBeTruthy();
       });
     }
   }

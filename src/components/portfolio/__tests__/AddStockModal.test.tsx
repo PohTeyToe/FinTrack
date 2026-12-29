@@ -1,9 +1,7 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Provider } from 'react-redux';
-import { addHolding } from '../../../store/portfolioSlice';
-import { quoteOf, SAMPLE_STOCKS } from '../../../data/sampleData';
-import { books, resetDemoData, store } from '../../../store/store';
+import { resetDemoData, store } from '../../../store/store';
 import AddStockModal from '../AddStockModal';
 
 const open = (symbol?: string) => {
@@ -19,28 +17,8 @@ const open = (symbol?: string) => {
 const add = () => fireEvent.click(screen.getByRole('button', { name: 'Add to Portfolio' }));
 const holding = (symbol: string) => store.getState().portfolio.holdings.find((h) => h.symbol === symbol);
 
-const buy = (symbol: string, shares: number, avgCost: number) =>
-  store.dispatch(addHolding({ ...quoteOf(SAMPLE_STOCKS.find((s) => s.symbol === symbol)!), shares, avgCost }));
-
 describe('AddStockModal', () => {
-  // Fifteen Apple shares on the visitor's own page
-  beforeEach(() => {
-    books.turnTo('mine');
-    resetDemoData();
-    buy('AAPL', 15, 142.5);
-  });
-
-  it('never adds to the example, but to the shares on the page of your own', () => {
-    books.turnTo('example');
-    const before = store.getState().portfolio.holdings;
-    open('AAPL');
-    expect(screen.getByText(/You already hold 15 of AAPL/)).toBeInTheDocument();
-    add();
-    expect(books.open()).toBe('mine');
-    expect(holding('AAPL')).toMatchObject({ shares: 16 });
-    books.turnTo('example');
-    expect(store.getState().portfolio.holdings).toEqual(before);
-  });
+  beforeEach(resetDemoData);
 
   it('adds a stock from the list at its sample price', () => {
     const onClose = open();
@@ -61,7 +39,7 @@ describe('AddStockModal', () => {
     fireEvent.change(screen.getByLabelText('Cost per Share'), { target: { value: '182.50' } });
     add();
 
-    expect(store.getState().portfolio.holdings).toHaveLength(1);
+    expect(store.getState().portfolio.holdings).toHaveLength(5);
     expect(holding('AAPL')).toMatchObject({ shares: 20, avgCost: 152.5 });
   });
 
